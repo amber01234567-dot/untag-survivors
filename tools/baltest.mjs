@@ -14,7 +14,7 @@ const [c0, c1] = range.split('-').map(Number);
 export function profile(ch) {
   const P = process.env.PROFILE;
   if (P === 'none') return { m: 0, rank: 0 };
-  if (P === 'full') return { m: 1, rank: 10, evo: true, gear: [4, 5], subs: true };
+  if (P === 'full') return { m: 1, rank: 10, evo: true, gear: [4, 5], subs: true, charm: ['mark', 5] };      // 全加成：天賦全滿、熟練 10、進化、克制套裝 5 星、章節副武器、御守 5 星
   if (ch <= 6) return { m: [0, 0.12, 0.25, 0.4, 0.55, 0.7][ch - 1], rank: Math.min(10, ch), evo: ch >= 4 };
   const s = Math.floor((ch - 7) / 3), k = (ch - 7) % 3;                // s = 第幾個新系列（0..6），k = 系列內第幾章
   return { m: Math.min(1, 0.8 + s * 0.1), rank: 10, evo: true, gear: s === 0 ? null : [k === 0 ? 3 : 4, Math.min(5, 1 + k + (s > 3 ? 1 : 0))], subs: s > 0 };
@@ -24,8 +24,10 @@ function bonusOf(ch, charId) {
   const b = { hp: 0.9 * m + pf.rank * 0.03, dmg: 0.7 * m + pf.rank * 0.03, speed: 0.1 * m, cd: 0.1 * m, armor: Math.round(4 * m), regen: 1 * m, magnet: 0.6 * m, xp: 0.25 * m, crit: 0.1 * m, revives: Math.round(2 * m), rerolls: 0, ult: 0.3 * m, coin: 0 };
   if (pf.evo) { const w = WEAPONS[CHARS[charId].weapon]; if (w && w.evo) b.evo = w.evo.to; }
   const el = CHAPTER_EL[ch];
+  if (pf.gear && !el && process.env.PROFILE === 'full') { const st = pf.gear[1]; b.gear = { top: ['gold', st], pants: ['gold', st], shoes: ['gold', st], acc: ['gold', st] }; }
   if (pf.gear && el) { const g = BEATEN_BY[el], [n, st] = pf.gear; b.gear = { top: [g, st], pants: [g, st], shoes: [g, st] }; if (n > 3) b.gear.acc = [g, st]; }
   if (pf.subs) b.subs = ['sub_blades', 'sub_lightning', 'sub_icering', 'sub_drum'];
+  if (pf.charm) b.charm = pf.charm;
   return b;
 }
 function run(stage, chars, ch, seed) {

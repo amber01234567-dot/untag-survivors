@@ -223,8 +223,8 @@ export function loadEnemySprites() {
   const names = ENEMY_LIST.map((d) => d.id).filter((id) => id !== 'nest').concat(Object.values(NEST));
   return Promise.all(names.map((n) => new Promise((res) => {
     const im = new Image(); im.onload = () => { IMG[n] = im; res(); }; im.onerror = () => res();
-    im.src = (typeof window !== 'undefined' && window.__EN && window.__EN[n]) || new URL(`../../assets/enemies/${n}.png`, import.meta.url).href;      // 測試頁把怪物圖內嵌成一個檔
-  })));
+    im.src = (typeof window !== 'undefined' && window.__EN && window.__EN[n]) || new URL(`../../assets/enemies/${n}.webp`, import.meta.url).href;      // 測試頁把怪物圖內嵌成一個檔
+  }))).then(() => cache.clear());      // 圖載好之前畫過的（程式繪製的替代圖）要清掉重畫
 }
 export function enemySprite(idx, frame, flash) {
   const key = idx * 16 + frame * 2 + (flash ? 1 : 0);

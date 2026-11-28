@@ -215,13 +215,17 @@ export class Screens {
   lobby() {
     const ses = this.app.session, lb = ses.lobby, host = ses.isHost(), me = ses.me();
     const st = STAGES[lb.sel.stage], ch = CHAPTERS.find((c) => c.id === this.tab), cleared = lb.cleared || {};
+    const wantSets = [];      // 隊友穿的造型：頭像要等圖載好才畫得出來
     const slots = [0, 1, 2, 3].map((i) => {
       const p = lb.players[i];
       if (!p) return `<div class="slot empty">${ses.mode === 'solo' ? '' : '等待玩家加入…'}</div>`;
       const c = CHARS[p.charId] || CHARS.tingge;
-      return `<div class="slot" style="--c:${SLOT_COLORS[i]}">${P(c.id, 52)}<div><div class="nm">${esc(p.name)}${p.id === ses.myId ? '（你）' : ''}</div><div class="ch">${c.name}・${ROLES[c.role].name}　熟練 ${p.rank | 0}</div></div>
+      const cos = (p.bonus && p.bonus.cos) || '';
+      if (cos) wantSets.push([c.id, cos]);
+      return `<div class="slot" style="--c:${SLOT_COLORS[i]}"><i data-p="${c.id}" data-s="52" data-set="${cos}"></i><div><div class="nm">${esc(p.name)}${p.id === ses.myId ? '（你）' : ''}</div><div class="ch">${c.name}・${ROLES[c.role].name}　熟練 ${p.rank | 0}</div></div>
         <div class="st" style="color:${p.away ? '#ff9a5a' : p.host ? 'var(--gold2)' : p.ready ? 'var(--green)' : 'var(--dim)'}">${p.away ? '暫離中' : p.host ? '房主' : p.ready ? '已準備' : '未準備'}</div></div>`;
     }).join('');
+    { const key = wantSets.map((x) => x.join('_')).join(','); if (key && this._lobbySets !== key) { this._lobbySets = key; Promise.all(wantSets.map(([c, k]) => loadSet(c, k))).then(() => { if (this.cur === 'lobby') this.refresh(); }); } }
     const serId = ch.series || 1;
     const sers = SERIES.map((sr) => { const c0 = CHAPTERS.find((c) => (c.series || 1) === sr.id); return `<button class="sertab ${sr.id === serId ? 'on' : ''}" data-a="series" data-v="${sr.id}" ${c0 && nodeOpen(c0.nodes[0].id, cleared) ? '' : 'disabled'}><b>系列 ${'一二三四五六七八九'[sr.id - 1]}</b>　${sr.name}<i>${sr.sub}</i></button>`; }).join('');
     const tabs = CHAPTERS.filter((c) => (c.series || 1) === serId).map((c) => `<button class="chtab ${c.id === this.tab ? 'on' : ''}" data-a="tab" data-v="${c.id}" ${nodeOpen(c.nodes[0].id, cleared) ? '' : 'disabled'}>第 ${c.id} 章　${c.name}</button>`).join('');
@@ -359,7 +363,7 @@ export class Screens {
       const st = save.charmStar(c.id), max = st >= CHARM_MAX, cost = save.charmCost(c.id), on = sel === c.id;
       const stars = '★'.repeat(st) + '☆'.repeat(CHARM_MAX - st);
       return `<div class="shopc panel ${on ? 'on' : ''} ${st ? '' : 'locked'}" style="--c:${c.color}">
-        <div class="pic"><img src="assets/fx/charm_${c.id}.png" alt="" onerror="this.style.visibility='hidden'"></div>
+        <div class="pic"><img src="assets/fx/charm_${c.id}.webp" alt="" onerror="this.style.visibility='hidden'"></div>
         <div class="nm">${c.name}</div><div class="stars">${stars}</div>
         <div class="ds">${st ? charmDesc(c.id, st) : charmDesc(c.id, 1)}</div>
         ${st && !max ? `<div class="nx">下一星：${charmDesc(c.id, st + 1)}</div>` : ''}

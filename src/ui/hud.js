@@ -7,7 +7,7 @@ import { PASSIVES } from '../data/upgrades.js';
 import { ENEMY_LIST } from '../data/enemies.js';
 import { DIFFS, STAGES } from '../data/chapters.js';
 import { OBJ_TEXT } from '../sim/stagectl.js';
-import { portrait } from '../render/chibi.js';
+import { portrait, loadSet } from '../render/chibi.js';
 import { SLOT_COLORS } from '../render/renderer.js';
 import { fmt } from '../core/util.js';
 import { save } from '../core/save.js';
@@ -48,7 +48,7 @@ export class Hud {
         <button class="skbtn" id="btn-skill" style="--c:#2de2e6"><img class="ic" alt="" src="${ICON(def.skill.id)}" onerror="this.remove()"><div class="g">技</div><div class="cd"></div><div class="key">空白鍵</div><div class="nm">${def.skill.name}</div></button>
         <button class="skbtn ult" id="btn-ult" style="--c:#ffd76b"><img class="ic" alt="" src="${ICON(def.ult.id)}" onerror="this.remove()"><div class="g">寶</div><div class="fill"></div><div class="key">Q</div><div class="nm">${def.ult.name}</div></button>
       </div>`;
-    this.el.querySelector('#hp-port').replaceWith(portrait(def.id, 62));
+    { const cos = save.skinFor(def.id), slot = this.el.querySelector('#hp-port'), put = () => { const c = portrait(def.id, 62, cos); c.id = 'hp-port'; (this.el.querySelector('#hp-port') || slot).replaceWith(c); }; put(); if (cos) loadSet(def.id, cos).then(() => { if (this.rt === rt) put(); }); }      // 頭像顯示目前穿的造型
     // 章節屬性提示：這一關怪物的屬性、對我的影響、我的克制狀況
     this.stageEl = msg.el || null;
     if (this.stageEl) {
@@ -152,7 +152,7 @@ export class Hud {
     this.mode = 'pause'; this.rt.setPaused(true);
     const solo = this.app.session.mode === 'solo';
     this.showModal(`<div class="panel pausebox"><h2>${solo ? '暫停' : '選單'}</h2>
-      <div class="help"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 移動（攻擊全自動）<br><kbd>空白鍵</kbd> 技能：${this.def.skill.name}<br><kbd>Q</kbd> 寶具：${(this.ultDef || this.def.ult).name}<br>倒地的隊友：靠近 3 秒即可救起</div>
+      <div class="help"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 移動（攻擊全自動）<br><kbd>空白鍵</kbd> 技能：${this.def.skill.name}<br><kbd>Q</kbd> 寶具：${(this.ultDef || this.def.ult).name}<br>倒地的隊友：靠近約 3 秒即可救起（同一場倒越多次，救起越久）</div>
       ${solo ? '' : '<div class="dim" style="font-size:11px">連線遊戲不會暫停</div>'}
       ${window.__TEST ? `<div class="settest"><span>測試套裝：</span>${[['', '無'], ['ice', '冰'], ['fire', '火'], ['poison', '毒'], ['gold', '金'], ['wind', '風'], ['earth', '土'], ['thunder', '雷']].map(([v, n]) => `<button class="btn sm${(window.__SET || '') === v ? ' on' : ''}" data-a="settest" data-v="${v}">${n}</button>`).join('')}</div>` : ''}
       ${solo && window.__TEST ? `<div class="settest"><span>測試御守：</span>${[['', '無'], ['charge:1', '蓄力 1★'], ['charge:5', '蓄力 5★'], ['heal:1', '癒療 1★'], ['heal:5', '癒療 5★']].map(([v, n]) => `<button class="btn sm${(this.charmTest || '') === v ? ' on' : ''}" data-a="charmtest" data-v="${v}">${n}</button>`).join('')}</div>` : ''}

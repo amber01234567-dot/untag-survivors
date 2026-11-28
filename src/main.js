@@ -3,7 +3,7 @@ import { save, DEV } from './core/save.js';
 import { sfx, setVolume, setMusicVolume, music, unlockAudio } from './core/audio.js';
 import { Session } from './net/session.js';
 import { Renderer } from './render/renderer.js';
-import { loadSprites } from './render/chibi.js';
+import { loadSprites, loadSpritesRest } from './render/chibi.js';
 import { loadEnemySprites } from './render/enemySprites.js';
 import { loadMapTextures, mapReady, MapRenderer } from './render/map.js';
 import { loadFxSprites } from './render/fxsprites.js';
@@ -57,7 +57,7 @@ app.chat = new Chat(app);
 window.__app = app;                       // 方便除錯 / 自動化測試
 
 app.session.on('lobby', () => { if (app.rt && app.session.rt) return; if (app.rt) app.stopGame(); if (app.screens.cur === 'lobby' || !app.screens.cur) { app.screens.tabFromSel(); app.screens.show('lobby'); } });
-app.session.on('start', (rt, msg) => app.startGame(rt, msg));
+app.session.on('start', (rt, msg) => { const go = () => { if (app.session.rt === rt) app.startGame(rt, msg); }; if (app.assetsLoaded) go(); else { app.toast('載入中…'); (app.assetsReady || Promise.resolve()).then(() => { app.assetsLoaded = true; go(); }); } });
 app.session.on('note', (s) => { app.toast(s); if (app.chat.where) app.chat.system(s); });
 app.session.on('chat', (id, s) => app.chat.onMsg(id, s));
 app.session.on('dropped', (why) => { app.stopGame(); app.session.lobby.players = []; app.screens.show('home'); app.toast(why); });
@@ -101,7 +101,9 @@ function loop(t) {
 }
 requestAnimationFrame(loop);
 
-await Promise.all([loadSprites(), loadEnemySprites(), loadFxSprites()]);                      // 圖片立繪要先載好，選單上的頭像才畫得出來
+await loadSprites();
+// 其餘（怪物、特效、進化造型）在背景載入，不擋主選單；真的開打前會等它們載完
+app.assetsReady = Promise.all([loadEnemySprites(), loadFxSprites(), loadSpritesRest()]); app.assetsReady.then(() => { app.assetsLoaded = true; });                      // 圖片立繪要先載好，選單上的頭像才畫得出來
 // 啟動畫面。?quick=1-1,tingge 直接開一場單人（開發用）
 if (qs.get('set')) window.__SET = qs.get('set');
 if (qs.get('quick')) {

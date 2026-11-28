@@ -60,9 +60,12 @@ export class World {
     this.state = 'play'; this.picks = null; this.pickT = 0; this.endT = 0; this.pickLog = [];
     this.hash = new Hash(this.L.pxW, this.L.pxH, 64);
     this.flow = new FlowField(this.L);
-    const nMul = 1 + 0.65 * (this.n - 1);
+    // 組隊加成：每多一人，怪的血量 +80%、攻擊 +8%。困難 / 地獄再乘上 team 倍率——
+    //   普通難度維持「跟朋友一起打比較輕鬆」，高難度才要求整隊都有練
+    const tk = this.diff.team || 1, nMul = 1 + 0.8 * tk * (this.n - 1);
+    this.teamMul = nMul;
     this.hpMul = stage.diff * this.diff.hp * nMul;
-    this.dmgMul = Math.sqrt(stage.diff) * this.diff.dmg * (1 + 0.05 * (this.n - 1));      // 組隊：怪的攻擊小幅提高（4 人 +15%），仍然比單人輕鬆，只是不會太無聊
+    this.dmgMul = Math.sqrt(stage.diff) * this.diff.dmg * (1 + 0.08 * tk * (this.n - 1));
     this.rateMul = this.diff.rate * (1 + 0.5 * (this.n - 1));
     players.forEach((p, i) => this.players.push(makePlayer(this, p, i)));
     for (const p of this.players) this.lvQueue = Math.max(this.lvQueue, supply + (p.bonus.startLv | 0));
@@ -566,7 +569,7 @@ export class World {
         continue;
       }
       d.t -= dt; d.tk -= dt;
-      const pow = this.hpMul / (1 + 0.65 * (this.n - 1)) * this.devPow * (1 + 0.25 * (this.n - 1));
+      const pow = this.hpMul / this.teamMul * this.devPow * (1 + 0.25 * (this.n - 1));
       if (d.kind === 'ground' && d.tk <= 0) {                // 接地樁：範圍內隊友免疫麻痺，並把附近的電弧關掉
         d.tk = 0.5;
         this.playersIn(d.x, d.y, 320, (q) => { delete q.buffs.el_shock; addBuff(q, 'ground', { t: 1.0 }); });

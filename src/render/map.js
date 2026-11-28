@@ -191,7 +191,7 @@ export function loadMapTextures(theme) {
   if (!LOADING[theme]) LOADING[theme] = (async () => {
     let pack = null;
     if (typeof window !== 'undefined' && window.__MAPPACK) { try { pack = await (await fetch(`map/${theme}.json`)).json(); } catch (e) { pack = null; } }
-    const base = (n) => new URL(`../../assets/map/${theme}/${n}.png`, import.meta.url).href;
+    const base = (n) => new URL(`../../assets/map/${theme}/${n}.webp`, import.meta.url).href;
     const T = { props: {}, decals: [], signs: [] };
     const url = (n) => (pack ? pack[n] || 'data:,' : base(n));
     const jobs = [
