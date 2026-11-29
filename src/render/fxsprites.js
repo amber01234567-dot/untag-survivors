@@ -7,7 +7,8 @@ const NAMES = ['pk_g1', 'pk_g2', 'pk_g3', 'pk_c', 'pk_h', 'pk_k', 'pk_m', 'pk_x'
   'evo_rockspike', 'evo_chop', 'evo_bigcleaver', 'evo_fist', 'evo_thunderball',
   'evo_tracer', 'evo_lance', 'evo_glaive', 'evo_nuke', 'evo_mushroom', 'skull', 'bit',
   'evo_meatslice', 'evo_moneybag', 'evo_discoball', 'evo_cashnado', 'kebab', 'mothership', 'tiger', 'goldtank', 'dragon', 'evo_peel', 'coindart', 'charm_charge', 'charm_heal', 'charm_pick', 'charm_guard', 'charm_coin', 'charm_mark', 'charm_frost', 'charm_revive',
-  'gm_clang', 'gm_taunt', 'gm_guard', 'gm_dome', 'gm_bigwok', 'gm_firewave', 'yx_flame', 'yx_feather', 'yx_bubble', 'yx_wings', 'yx_circle', 'yx_owl', 'yx_lampburst'];
+  'gm_clang', 'gm_taunt', 'gm_guard', 'gm_dome', 'gm_bigwok', 'gm_firewave', 'yx_flame', 'yx_feather', 'yx_bubble', 'yx_wings', 'yx_circle', 'yx_owl', 'yx_lampburst',
+  'sub_cyclone', 'sub_drum', 'sub_frostring', 'sub_iceshard', 'sub_sporecloud', 'sub_thunder'];
 export function loadFxSprites() {
   return Promise.all(NAMES.map((n) => new Promise((res) => {
     const im = new Image(); im.onload = () => { FXS[n] = im; res(); }; im.onerror = () => res();

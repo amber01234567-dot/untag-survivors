@@ -16,6 +16,7 @@ import { FXS, tinted } from './fxsprites.js';
 // 子彈貼圖：[素材, 寬度, 旋轉方式, 染色]
 const PSPR = {
   bullet: ['bullet', 18, 'aim', '#ffe69a'], gatling: ['bullet', 18, 'aim', '#ffe69a'], revolver: ['bullet', 30, 'aim', '#fff1c4'], pistol: ['bullet', 15, 'aim', '#bff4ff'], dronebolt: ['bullet', 14, 'aim', '#2de2e6'],
+  iceshard: ['sub_iceshard', 46, 'aim'],
   lampfire: ['yx_flame', 44, 'aim'], firewave: ['gm_firewave', 104, 'aim'],
   knife: ['knife', 24, 'aim'], cleaver: ['cleaver', 24, 'spin'], blade: ['blade', 24, 'spin'], rune: ['rune', 17, ''], syringe: ['syringe', 28, 'aim'], skewer: ['skewer', 36, 'aim'], bead: ['bead', 15, ''],
   starwave: ['evo_starwave', 150, 'aim'], kamikaze: ['drone', 26, 'aim'], meatslice: ['evo_meatslice', 26, 'spin'], moneybag: ['evo_moneybag', 30, 'spin'], tracer: ['evo_tracer', 78, 'aim'], lance: ['evo_lance', 120, 'aim'], glaive: ['evo_glaive', 70, 'spin'], nuke: ['evo_nuke', 92, 'aim'], wheel: ['evo_wheel', 118, 'spin'],
@@ -406,7 +407,7 @@ export class Renderer {
       const s = (0.5 + z.p * 0.9) * 150; g.save(); g.translate(x, y - 30); g.rotate(z.id * 1.7); g.globalAlpha = Math.min(1, (1 - z.p) * 2.2); g.globalCompositeOperation = 'lighter'; g.drawImage(FXS.gm_clang, -s / 2, -s / 2, s, s); g.restore(); g.globalAlpha = 1;
     } else if (k === 'wokfeast' && FXS.flame) {    // 大鍋快炒：鍋裡竄起來的火舌
       const fade = Math.min(1, z.p * 6, (1 - z.p) * 5), im = FXS.flame; g.globalCompositeOperation = 'lighter';
-      for (let i = 0; i < 7; i++) { const a = i * 0.898 + t * 3.4, d = r * (0.35 + 0.5 * ((i * 37) % 10) / 10), fh = 90 + 60 * Math.abs(Math.sin(t * 7 + i * 1.9)), fw = fh * im.width / im.height; g.globalAlpha = fade * 0.6; g.drawImage(im, x + Math.cos(a) * d - fw / 2, y + Math.sin(a) * d * 0.86 - fh + 10, fw, fh); }
+      for (let i = 0; i < 7; i++) { const a = i * 0.898 + t * 3.4, d = r * (0.3 + 0.45 * ((i * 37) % 10) / 10), fh = 70 + 45 * Math.abs(Math.sin(t * 7 + i * 1.9)), fw = fh * im.width / im.height; g.globalAlpha = fade * 0.6; g.drawImage(im, x + Math.cos(a) * d - fw / 2, y + Math.sin(a) * d * 0.86 - fh + 10, fw, fh); }
       g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1;
     } else if (k === 'wardbubble' && FXS.yx_bubble) {   // 守夜之羽：羽毛收攏成護盾泡泡
       const k2 = Math.min(1, z.p * 2.6), s = 150 * (1.9 - 0.9 * k2); g.save(); g.translate(x, y - 30); g.rotate((1 - k2) * 2.4); g.globalAlpha = Math.min(1, z.p * 6, (1 - z.p) * 3.5); g.drawImage(FXS.yx_bubble, -s / 2, -s / 2, s, s); g.restore(); g.globalAlpha = 1;
@@ -418,9 +419,13 @@ export class Renderer {
       g.globalAlpha = 1;
     } else if (k === 'lampburst' && FXS.yx_lampburst) { // 提燈的光芒
       const s = r * 2 * (0.35 + 0.75 * Math.min(1, z.p * 2.2)); g.save(); g.translate(x, y - 34); g.rotate(t * 0.8); g.globalAlpha = Math.min(1, (1 - z.p) * 1.8) * 0.8; g.drawImage(FXS.yx_lampburst, -s / 2, -s / 2, s, s); g.restore(); g.globalAlpha = 1;
+    } else if (k === 'drumhit' && FXS.sub_drum) {    // 副武器・雷鼓：頭上的鼓被敲響
+      const big = z.aux === 1, s2 = (big ? 96 : 62) * (1.25 - 0.25 * Math.min(1, z.p * 5)); g.globalAlpha = Math.min(1, (1 - z.p) * 2.5); g.drawImage(FXS.sub_drum, x - s2 / 2, y - 82 - s2 / 2, s2, s2); g.globalAlpha = 1;
+    } else if (k === 'thunderbolt' && FXS.sub_thunder) {  // 副武器・雷鼓滿級：從天而降的落雷
+      const im = FXS.sub_thunder, h = 340, w = h * im.width / im.height * 1.15, fl = z.id % 2 ? 1 : -1; g.save(); g.translate(x, y + 6); g.scale(fl, 1); g.globalAlpha = Math.min(1, (1 - z.p) * 2); g.drawImage(im, -w / 2, -h, w, h); g.restore(); g.globalAlpha = 1;
     } else if (k === 'nightowl' && FXS.yx_owl) {   // 永夜守望：巨大的夜梟之靈在上空展翼
-      const im = FXS.yx_owl, rise = Math.min(1, z.p / 0.3), ease = 1 - (1 - rise) * (1 - rise), fade = Math.min(1, z.p * 5, (1 - z.p) * 3.5), w = 540 * (0.7 + 0.3 * ease) * (1 + Math.sin(t * 5) * 0.015), h = w * im.height / im.width;
-      g.globalAlpha = fade * 0.9; g.drawImage(im, x - w / 2, y - 190 - h / 2 - ease * 50, w, h); g.globalAlpha = 1;
+      const im = FXS.yx_owl, rise = Math.min(1, z.p / 0.3), ease = 1 - (1 - rise) * (1 - rise), fade = Math.min(1, z.p * 5, (1 - z.p) * 3.5), w = 380 * (0.7 + 0.3 * ease) * (1 + Math.sin(t * 5) * 0.015), h = w * im.height / im.width;
+      g.globalAlpha = fade * 0.9; g.drawImage(im, x - w / 2, y - 150 - h / 2 - ease * 40, w, h); g.globalAlpha = 1;
     }
   }
 
@@ -535,7 +540,7 @@ export class Renderer {
       } else break;
       case 'wokhold': if (FXS.gm_taunt) {             // 鍋蓋堅守：憤怒音波一圈圈往外擴，腳下亮起鍋蓋紋
         const fade = Math.min(1, z.p * 12, (1 - z.p) * 5);
-        for (let i = 0; i < 3; i++) { const q = (t * 0.9 + i / 3) % 1; disc(g, FXS.gm_taunt, x, y, r * (0.18 + 0.82 * q), t * 0.6 + i, fade * (1 - q) * 0.9); }
+        for (let i = 0; i < 3; i++) { const q = (t * 0.9 + i / 3) % 1; disc(g, FXS.gm_taunt, x, y, Math.min(r, 300) * (0.25 + 0.75 * q), t * 0.6 + i, fade * (1 - q) * 0.9); }
         if (FXS.gm_guard) disc(g, FXS.gm_guard, x, y, 78 + Math.sin(t * 10) * 4, -t * 1.6, fade * 0.85);
         break;
       } else break;
@@ -548,8 +553,8 @@ export class Renderer {
       }
       case 'wokfeast': if (FXS.gm_bigwok) {          // 大鍋快炒：腳下出現一口翻炒中的巨大鐵鍋
         const grow = Math.min(1, z.p * 5), ease = 1 - (1 - grow) * (1 - grow), fade = Math.min(1, (1 - z.p) * 5);
-        disc(g, FXS.gm_bigwok, x, y, r * 1.12 * ease, t * (2 + z.p * 9), fade);
-        g.globalCompositeOperation = 'lighter'; if (FXS.dragonring) disc(g, FXS.dragonring, x, y, r * 1.2 * ease, -t * 5, fade * 0.3); g.globalCompositeOperation = 'source-over';
+        disc(g, FXS.gm_bigwok, x, y, r * ease, t * (2 + z.p * 9), fade);
+        g.globalCompositeOperation = 'lighter'; if (FXS.dragonring) disc(g, FXS.dragonring, x, y, r * 1.05 * ease, -t * 5, fade * 0.3); g.globalCompositeOperation = 'source-over';
         break;
       } else break;
       case 'wardbubble': if (FXS.yx_circle) { disc(g, FXS.yx_circle, x, y, 58 * Math.min(1, z.p * 5), t * 2, Math.min(1, (1 - z.p) * 3) * 0.9); break; } else break;
@@ -561,11 +566,12 @@ export class Renderer {
       } else break;
       case 'nightowl': {                           // 永夜守望：夜幕降下，巨大的守護陣在地面展開
         const fade = Math.min(1, z.p * 6, (1 - z.p) * 4);
-        g.fillStyle = `rgba(6,14,34,${0.5 * fade})`; g.beginPath(); g.ellipse(x, y, r, r * 0.86, 0, 0, TAU); g.fill();
-        if (FXS.yx_circle) { const grow = Math.min(1, z.p * 3); disc(g, FXS.yx_circle, x, y, 400 * (1 - (1 - grow) * (1 - grow)), t * 0.35, fade * 0.8); disc(g, FXS.yx_circle, x, y, 150, -t * 0.9, fade * 0.7); }
+        g.fillStyle = `rgba(6,14,34,${0.45 * fade})`; g.beginPath(); g.ellipse(x, y, 320, 320 * 0.86, 0, 0, TAU); g.fill();
+        if (FXS.yx_circle) { const grow = Math.min(1, z.p * 3); disc(g, FXS.yx_circle, x, y, 300 * (1 - (1 - grow) * (1 - grow)), t * 0.35, fade * 0.8); disc(g, FXS.yx_circle, x, y, 120, -t * 0.9, fade * 0.7); }
         break;
       }
-      case 'wokclang': case 'lampburst': break;
+      case 'frostring': if (FXS.sub_frostring) { disc(g, FXS.sub_frostring, x, y, r * (0.35 + 0.85 * Math.min(1, z.p * 1.6)), z.id, Math.min(1, (1 - z.p) * 2.2)); break; } else break;
+      case 'wokclang': case 'lampburst': case 'drumhit': case 'thunderbolt': break;
       case 'aura': {                               // 增幅光環
         g.fillStyle = 'rgba(255,138,47,.06)'; g.beginPath(); g.ellipse(x, y, r, r * 0.86, 0, 0, TAU); g.fill();
         g.strokeStyle = 'rgba(255,170,80,.6)'; g.lineWidth = 2; g.setLineDash([14, 10]); g.beginPath(); g.ellipse(x, y, r, r * 0.86, 0, -t * 0.5, -t * 0.5 + TAU); g.stroke(); g.setLineDash([]);
@@ -679,7 +685,15 @@ export class Renderer {
         g.restore();
         break;
       }
-      case 'e_tornado': case 'cyclone': {                          // 龍捲風：一圈圈旋轉的弧線，往上變寬
+      case 'cyclone': if (FXS.sub_cyclone) {            // 副武器・旋風陣：手繪旋風（左右翻面 + 搖擺做出旋轉感），地上一圈吸力範圍
+        const im = FXS.sub_cyclone, fade = Math.min(1, z.p * 8, (1 - z.p) * 6), h = r * 1.7, w = h * im.width / im.height, flip = Math.sin(t * 16 + z.id) >= 0 ? 1 : -1;
+        g.fillStyle = `rgba(150,235,215,${0.14 * fade})`; g.beginPath(); g.ellipse(x, y, r, r * 0.86, 0, 0, TAU); g.fill();
+        g.strokeStyle = `rgba(190,255,240,${0.55 * fade})`; g.lineWidth = 2; g.setLineDash([9, 9]); g.beginPath(); g.ellipse(x, y, r, r * 0.86, 0, -t * 3, -t * 3 + TAU); g.stroke(); g.setLineDash([]);
+        g.save(); g.translate(x + Math.sin(t * 9 + z.id) * 4, y + 10); g.rotate(Math.sin(t * 5 + z.id) * 0.07); g.scale(flip * (0.92 + 0.08 * Math.sin(t * 16)), 1); g.globalAlpha = fade * 0.95; g.drawImage(im, -w / 2, -h, w, h); g.restore(); g.globalAlpha = 1;
+        break;
+      }
+      // eslint-disable-next-line no-fallthrough
+      case 'e_tornado': case 'cyclone_old': {                          // 龍捲風：一圈圈旋轉的弧線，往上變寬
         g.save(); g.translate(x, y);
         if (!z.on) { g.strokeStyle = 'rgba(200,255,240,.8)'; g.lineWidth = 2.5; g.setLineDash([10, 8]); g.beginPath(); g.ellipse(0, 0, r, r * 0.86, 0, 0, TAU); g.stroke(); g.setLineDash([]); }
         else {
@@ -694,7 +708,15 @@ export class Renderer {
         g.restore();
         break;
       }
-      case 'e_fog': case 'spore': {                              // 毒霧：預警時是虛線圈，成形後是一團翻滾的綠霧
+      case 'spore': if (FXS.sub_sporecloud) {          // 副武器・孢子雲：兩層反向慢轉的手繪毒雲，外圈標出範圍
+        const im = FXS.sub_sporecloud, fade = Math.min(1, z.p * 10, (1 - z.p) * 6), pu = 1 + Math.sin(t * 2.4 + z.id) * 0.05;
+        g.fillStyle = `rgba(70,110,30,${0.22 * fade})`; g.beginPath(); g.ellipse(x, y, r, r * 0.86, 0, 0, TAU); g.fill();
+        disc(g, im, x, y, r * 1.08 * pu, t * 0.35 + z.id, fade * 0.8); disc(g, im, x, y - 6, r * 0.72 / pu, -t * 0.55 + z.id * 2, fade * 0.7);
+        g.strokeStyle = `rgba(190,245,90,${0.7 * fade})`; g.lineWidth = 2; g.setLineDash([8, 8]); g.beginPath(); g.ellipse(x, y, r, r * 0.86, 0, t * 0.5, t * 0.5 + TAU); g.stroke(); g.setLineDash([]);
+        break;
+      }
+      // eslint-disable-next-line no-fallthrough
+      case 'e_fog': case 'spore_old': {                              // 毒霧：預警時是虛線圈，成形後是一團翻滾的綠霧
         if (!z.on) {
           g.strokeStyle = 'rgba(150,230,80,.85)'; g.lineWidth = 2.5; g.setLineDash([12, 8]); g.beginPath(); g.ellipse(x, y, r, r * 0.86, 0, 0, TAU); g.stroke(); g.setLineDash([]);
           g.fillStyle = 'rgba(120,210,60,.16)'; g.beginPath(); g.ellipse(x, y, r * z.dp, r * z.dp * 0.86, 0, 0, TAU); g.fill();
