@@ -357,12 +357,12 @@ W('woklid', {
 W('lantern', {
   name: '守夜提燈', glyph: '燈', beh: 'ward', proj: 'lampfire',
   base: { dmg: 24, cd: 0.8, count: 2, spread: 0.5, speed: 440, pierce: 1, life: 1.7, range: 520, homing: 6,
-    linkR: 460, linkN: 1, share: 0.3, shareCost: 0.5, soloDmg: 0.2, selfShield: 0.06, selfCd: 6 },
+    linkR: 460, linkN: 1, share: 0.3, shareCost: 0.5, soloDmg: 0.2, selfShield: 0.05, selfCd: 8 },
   lv: [
     ['傷害 +25%', { m: { dmg: 1.25 } }],
     ['燈火 +1', { a: { count: 1 } }],
     ['分擔比例提升至 40%，連結距離 +20%', { s: { share: 0.4 }, m: { linkR: 1.2 } }],
-    ['每 6 秒為自己與連結的隊友補上一層小護盾', { s: { linkShield: 1 } }],
+    ['定期的小護盾也會補給連結的隊友', { s: { linkShield: 1 } }],
     ['燈火 +1、冷卻 -12%', { a: { count: 1 }, m: { cd: 0.88 } }],
     ['同時連結 2 名隊友，自己承擔的部分再減半', { s: { linkN: 2, shareCost: 0.25 } }],
   ],
