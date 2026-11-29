@@ -185,7 +185,7 @@ C({
 // ───────── 守護（組隊向：坦克 / 護盾）─────────
 C({
   id: 'guomei', name: '鍋妹', en: 'GUO MEI', role: 'support', cls: 'Shielder', species: '現代普通少女',
-  hp: 210, speed: 140, armor: 5, weapon: 'woklid', unlock: 0,
+  hp: 210, speed: 140, armor: 5, weapon: 'woklid', unlock: 0, sheet: true,
   quote: '急什麼？先擋一下，等我這鍋炒完。',
   desc: '坦克型輔助。拿大鍋蓋當盾：附近的怪會優先打她，站在她身邊的隊友受到的傷害減少；被打到時鍋蓋會把傷害震回去。',
   skill: { id: 'gm_hold', name: '鍋蓋堅守', cd: 12, desc: '舉起鍋蓋 3 秒：自己受到的傷害 -70%，並敲鍋把大範圍的敵人全部引過來。' },
@@ -193,7 +193,7 @@ C({
 });
 C({
   id: 'yexiao', name: '夜梟', en: 'YE XIAO', role: 'support', cls: 'Guardian', species: '擬人化貓頭鷹',
-  hp: 125, speed: 150, armor: 1, weapon: 'lantern', unlock: 0,
+  hp: 125, speed: 150, armor: 1, weapon: 'lantern', unlock: 0, sheet: true,
   quote: '夜再長，燈在，人就在。',
   desc: '守護型輔助。提燈射出追蹤的燈火；自動與最近的隊友連結，替他分擔傷害。沒有隊友時，身上有護盾就會提升自己的傷害。',
   skill: { id: 'yx_ward', name: '守夜之羽', cd: 12, desc: '為附近所有隊友（含自己）套上一層護盾。' },
