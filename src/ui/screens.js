@@ -348,7 +348,7 @@ export class Screens {
         <div class="panel gleft"><div class="gport"><i data-p="${cid}" data-s="150" data-set="${sum.set || ''}"></i></div><div class="nm" style="font-weight:900;font-size:16px;text-align:center">${c.name}</div>
           <div class="gslots">${slots}</div><button class="btn small ghost" data-a="unequip">全部卸下</button>
           <div class="gfx">${fx.join('')}</div></div>
-        <div class="panel gright scroll"><div class="dim" style="font-size:12px;margin-bottom:8px">點裝備穿上／卸下；點左邊屬性名稱可整套穿上。防具穿滿同屬性三件才會改變外觀。重複取得會升星（上限 ${MAX_STAR} 星，每星效果 +15%）。${have ? '' : '<br>${c.name} 目前沒有任何裝備：用 ${c.name} 通關屬性章節有機率掉落防具，首領有機率掉落武器配件。'}</div>
+        <div class="panel gright scroll"><div class="dim" style="font-size:12px;margin-bottom:8px">點裝備穿上／卸下；點左邊屬性名稱可整套穿上。防具穿滿同屬性三件才會改變外觀。重複取得會升星（上限 ${MAX_STAR} 星，每星效果 +15%）。${have ? '' : `<br>${c.name} 目前沒有任何裝備：用 ${c.name} 通關屬性章節有機率掉落防具，首領有機率掉落武器配件。`}</div>
           <div class="ghead"><span></span>${SLOTS.map((s) => `<span>${s.name}</span>`).join('')}</div>${rows}
           <div class="dim" style="font-size:12px;margin-top:10px;line-height:1.8">克制關係：${['ice', 'fire', 'poison', 'gold', 'wind', 'earth', 'thunder', 'ice'].map((id) => `<b style="color:${EL[id].color}">${EL[id].name}</b>`).join(' → ')}（左邊克制右邊）<br>克制加成：防具每件 +${pct(ADV.piece)}、同屬性三件 +${pct(ADV.set3)}、武器配件 +${pct(ADV.acc)}、四件全 5 星再 +${pct(ADV.allFive)}（最高 20%）。防具每件抗性 ${pct(RESIST_PER_PIECE)}（隨星數提高）。</div></div>
       </div></div>`;

@@ -14,6 +14,7 @@ const [c0, c1] = range.split('-').map(Number);
 export function profile(ch) {
   const P = process.env.PROFILE;
   if (P === 'none') return { m: 0, rank: 0 };
+  if (P === 'talent') return { m: 1, rank: +(process.env.RANK || 6), evo: process.env.EVO === '1' };      // 剛踏進新系列的玩家：天賦點滿、沒有屬性裝備、沒有章節副武器與御守
   if (P === 'full') return { m: 1, rank: 10, evo: true, gear: [4, 5], subs: true, charm: ['mark', 5] };      // 全加成：天賦全滿、熟練 10、進化、克制套裝 5 星、章節副武器、御守 5 星
   if (ch <= 6) return { m: [0, 0.12, 0.25, 0.4, 0.55, 0.7][ch - 1], rank: Math.min(10, ch), evo: ch >= 4 };
   const s = Math.floor((ch - 7) / 3), k = (ch - 7) % 3;                // s = 第幾個新系列（0..6），k = 系列內第幾章

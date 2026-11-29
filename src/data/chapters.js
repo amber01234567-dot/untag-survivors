@@ -676,11 +676,12 @@ export const CHAPTERS = [
 //   CH_ADJ = 各章補正：地形與怪物組合讓某些章特別好打（開闊地形、近戰怪多）或特別難打（遠程怪多、地形窄），
 //            用 tools/baltest.mjs 讓機器人實測後，把通關率拉回「每個系列比前一個難一點」的目標曲線。
 //   首領關的倍率打七折次方，首領才不會變成血牛。
-const CH_ADJ = { 7: 1.38, 8: 1.05, 9: 0.7, 10: 1.7, 11: 0.74, 12: 0.8, 13: 0.93, 14: 1.45, 15: 0.7, 16: 0.7, 17: 0.92, 18: 0.75, 19: 1.05, 20: 1.45, 21: 1.45, 22: 1.45, 23: 1.12, 24: 0.66, 25: 0.8, 26: 1.45, 27: 1.3 };
+const CH_ADJ = { 7: 0.95, 8: 1.0, 9: 0.7, 10: 1.7, 11: 0.74, 12: 0.8, 13: 0.93, 14: 1.45, 15: 0.7, 16: 0.7, 17: 0.92, 18: 0.75, 19: 1.05, 20: 1.45, 21: 1.45, 22: 1.45, 23: 1.12, 24: 0.66, 25: 0.8, 26: 1.45, 27: 1.3 };
 for (const ch of CHAPTERS) {
   if (ch.id < 7) continue;
   const k = (6.2 + 0.33 * (ch.id - 7)) * (CH_ADJ[ch.id] || 1) / ch.nodes[0].diff;
-  for (const n of ch.nodes) { n.dens = n.diff; n.diff = Math.round(n.diff * (n.kind === 'boss' ? Math.pow(k, 0.7) : k) * 100) / 100; }
+  const entry = (ch.id - 7) % 3 === 0;      // 每個新系列的第一章第一關是暖身：剛換屬性、還沒有對應的裝備，強度打 85 折
+  for (const n of ch.nodes) { n.dens = n.diff; n.diff = Math.round(n.diff * (n.kind === 'boss' ? Math.pow(k, 0.7) : k) * (entry && n === ch.nodes[0] ? 0.85 : 1) * 100) / 100; }
 }
 export const STAGES = {};
 for (const ch of CHAPTERS) for (const n of ch.nodes) { n.chapter = ch.id; n.theme = ch.theme; n.outdoor = !!ch.outdoor; n.devices = ch.devices || null; n.hazard = ch.hazard || null; n.shapes = n.shapes || ch.shapes || null; n.coinMul = ch.coinMul || 1; n.series = ch.series || 1; STAGES[n.id] = n; }
