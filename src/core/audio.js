@@ -64,6 +64,7 @@ const SFX = {
   // ── 攻擊 ──
   shot: () => { noise(0.07, { type: 'highpass', freq: 2600, gain: 0.07 }); tone(520, 0.07, { type: 'square', gain: 0.045, to: 140, lp: 2400 }); tone(150, 0.06, { gain: 0.09, to: 60 }); },
   slash: () => { noise(0.16, { type: 'bandpass', freq: 5200, freqTo: 1100, q: 1.4, gain: 0.13, a: 0.015 }); tone(2100, 0.07, { type: 'triangle', gain: 0.022, to: 3200, delay: 0.03 }); },
+  clang: () => { tone(1250, 0.2, { gain: 0.15, to: 880 }); tone(2150, 0.13, { gain: 0.07, to: 1700 }); noise(0.03, { type: 'highpass', freq: 4200, gain: 0.1 }); },
   punch: () => { tone(190, 0.11, { gain: 0.26, to: 48 }); noise(0.05, { type: 'bandpass', freq: 1500, q: 0.9, gain: 0.14 }); noise(0.012, { type: 'highpass', freq: 5000, gain: 0.08 }); },
   zap: () => { noise(0.13, { type: 'highpass', freq: 4200, gain: 0.1 }); tone(2400, 0.11, { type: 'sawtooth', gain: 0.045, to: 300, lp: 5200 }); tone(1300, 0.06, { type: 'square', gain: 0.03, to: 2600, delay: 0.02, lp: 4200 }); },
   boom: () => { noise(0.03, { type: 'highpass', freq: 3000, gain: 0.16 }); noise(0.5, { freq: 1400, freqTo: 160, gain: 0.3, rev: 0.5 }); tone(120, 0.42, { gain: 0.32, to: 30 }); },

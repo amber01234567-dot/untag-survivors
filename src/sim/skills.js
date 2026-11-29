@@ -482,7 +482,8 @@ export const SKILLS = {
     const R = 460;
     W.hash.query(p.x, p.y, R, (e) => { if (e.def.boss || e.def.structure) return; e.tgt = p; });
     W.addZone({ kind: 'shadow', owner: p, follow: p, r: R, dur: 0.9, tick: 0.1, pull: 260, dmg: 0, hitOpt: { quiet: true, slow: 0.3, slowDur: 0.4 } });
-    W.emit('r', p.x | 0, p.y | 0, R, 3); W.emit('t', p.x | 0, (p.y - 70) | 0, '來啊！', 1); W.emit('sh', 5);
+    W.addZone({ kind: 'wokhold', owner: p, follow: p, r: R, dur: 3, tick: 9, upd() {} });
+    W.emit('t', p.x | 0, (p.y - 70) | 0, '來啊！', 1); W.emit('sh', 5);
   },
   gm_wall(W, p) {
     const R = 210;
@@ -499,22 +500,25 @@ export const SKILLS = {
   gm_feast(W, p) {
     const R = 620, d = wdmg(p);
     W.addZone({ kind: 'shadow', owner: p, follow: p, r: R, dur: 1.0, tick: 0.1, pull: 520, dmg: 0, hitOpt: { quiet: true, slow: 0.5, slowDur: 0.4 } });
+    W.addZone({ kind: 'wokfeast', owner: p, follow: p, r: 240, dur: 2.5, tick: 9, upd() {} });
     addBuff(p, 'hold', { t: 2.4, dr: 0.7 });
-    for (let k = 0; k < 4; k++) channel(W, p, 1.0 + k * 0.3 + 0.02, 1.0 + k * 0.3, (W2) => { W2.aoe(p.x, p.y, 230, d * (k === 3 ? 9 : 4), p, { kb: k === 3 ? 500 : 0, stun: k === 3 ? 3 : 0.5, dot: 16, dotEl: 1, dotDur: 4, fx: 1 }); W2.emit('sh', k === 3 ? 14 : 6); });
-    allies(W, p, 0, (q) => { q.shield = Math.max(q.shield, 30 + q.st.maxHp * 0.3 * p.st.heal); W.emit('r', q.x | 0, q.y | 0, 80, 3); });
+    for (let k = 0; k < 4; k++) channel(W, p, 1.0 + k * 0.3 + 0.02, 1.0 + k * 0.3, (W2) => { W2.aoe(p.x, p.y, 230, d * (k === 3 ? 9 : 4), p, { kb: k === 3 ? 500 : 0, stun: k === 3 ? 3 : 0.5, dot: 16, dotEl: 1, dotDur: 4, fx: 1, noFx: k < 3 }); W2.emit('sh', k === 3 ? 14 : 6); });
+    allies(W, p, 0, (q) => { q.shield = Math.max(q.shield, 30 + q.st.maxHp * 0.3 * p.st.heal); W.addZone({ kind: 'wardbubble', owner: p, follow: q, r: 40, dur: 1.1, tick: 9, aux: 1, upd() {} }); });
   },
   // ── 夜梟 ──
   yx_ward(W, p) {
-    allies(W, p, 620, (q) => { q.shield = Math.max(q.shield, 20 + q.st.maxHp * 0.22 * p.st.heal); if (q !== p) W.emit('l', p.x | 0, (p.y - 30) | 0, q.x | 0, (q.y - 26) | 0, 2); W.emit('r', q.x | 0, q.y | 0, 70, 5); });
+    allies(W, p, 620, (q) => { q.shield = Math.max(q.shield, 20 + q.st.maxHp * 0.22 * p.st.heal); if (q !== p) W.emit('l', p.x | 0, (p.y - 34) | 0, q.x | 0, (q.y - 28) | 0, 8); W.addZone({ kind: 'wardbubble', owner: p, follow: q, r: 40, dur: 1.1, tick: 9, upd() {} }); });
+    W.addZone({ kind: 'lampburst', owner: p, x: p.x, y: p.y, r: 85, dur: 0.6, tick: 9, upd() {} });
   },
   yx_aegis(W, p) {
-    for (const q of W.players) { if (q.gone) continue; if (q.down) { W.revive(q, 0.5, true); W.emit('t', q.x | 0, (q.y - 60) | 0, '站起來！', 2); } addBuff(q, 'aegis', { t: 8, ult: 1 }); W.heal(q, q.st.maxHp * 0.2, p); W.emit('r', q.x | 0, q.y | 0, 120, 5); }
+    for (const q of W.players) { if (q.gone) continue; if (q.down) { W.revive(q, 0.5, true); W.emit('t', q.x | 0, (q.y - 60) | 0, '站起來！', 2); } addBuff(q, 'aegis', { t: 8, ult: 1 }); W.heal(q, q.st.maxHp * 0.2, p); aegisFx(W, p, q, 8); }
+    W.addZone({ kind: 'lampburst', owner: p, x: p.x, y: p.y, r: 190, dur: 1.0, tick: 9, upd() {} });
     W.emit('sh', 8);
   },
   yx_night(W, p) {
-    W.hash.query(p.x, p.y, 800, (e) => W.strike(p, e, wdmg(p) * 12, { stun: 3.5, mark: 4 }));
-    for (const q of W.players) { if (q.gone) continue; if (q.down) { W.revive(q, 0.6, true); W.emit('t', q.x | 0, (q.y - 60) | 0, '站起來！', 2); } addBuff(q, 'aegis', { t: 10, ult: 1 }); q.shield = Math.max(q.shield, 40 + q.st.maxHp * 0.3 * p.st.heal); W.heal(q, q.st.maxHp * 0.3, p); W.emit('r', q.x | 0, q.y | 0, 120, 5); }
-    W.emit('r', p.x | 0, p.y | 0, 800, 5); W.emit('sh', 14);
+    W.addZone({ kind: 'nightowl', owner: p, follow: p, r: 800, dur: 2.8, tick: 9, upd() {} });
+    channel(W, p, 0.95, 0.9, (W2) => { W2.hash.query(p.x, p.y, 800, (e) => W2.strike(p, e, wdmg(p) * 12, { stun: 3.5, mark: 4 })); W2.addZone({ kind: 'lampburst', owner: p, x: p.x, y: p.y, r: 330, dur: 1.1, tick: 9, upd() {} }); W2.emit('sh', 14); });
+    for (const q of W.players) { if (q.gone) continue; if (q.down) { W.revive(q, 0.6, true); W.emit('t', q.x | 0, (q.y - 60) | 0, '站起來！', 2); } addBuff(q, 'aegis', { t: 10, ult: 1 }); q.shield = Math.max(q.shield, 40 + q.st.maxHp * 0.3 * p.st.heal); W.heal(q, q.st.maxHp * 0.3, p); aegisFx(W, p, q, 10); }
   },
   // ── 起秋 ──
   qq_morale(W, p) {
@@ -551,6 +555,9 @@ export const SKILLS = {
     W.emit('sh', 12);
   },
 };
+
+// 不落之燈：守護之翼跟著隊友，擋下致命傷（增益消失）就收起來
+function aegisFx(W, p, q, dur) { W.addZone({ kind: 'aegis', owner: p, follow: q, r: 46, dur, tick: 9, upd(W2, z) { if (!q.buffs.aegis || q.down) z.dead = true; } }); }
 
 // 通用近戰召喚物：追最近的敵人並撲咬
 export function minion(W, p, kind, x, y, o) {

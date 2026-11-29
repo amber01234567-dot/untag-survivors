@@ -16,6 +16,7 @@ import { FXS, tinted } from './fxsprites.js';
 // 子彈貼圖：[素材, 寬度, 旋轉方式, 染色]
 const PSPR = {
   bullet: ['bullet', 18, 'aim', '#ffe69a'], gatling: ['bullet', 18, 'aim', '#ffe69a'], revolver: ['bullet', 30, 'aim', '#fff1c4'], pistol: ['bullet', 15, 'aim', '#bff4ff'], dronebolt: ['bullet', 14, 'aim', '#2de2e6'],
+  lampfire: ['yx_flame', 44, 'aim'], firewave: ['gm_firewave', 104, 'aim'],
   knife: ['knife', 24, 'aim'], cleaver: ['cleaver', 24, 'spin'], blade: ['blade', 24, 'spin'], rune: ['rune', 17, ''], syringe: ['syringe', 28, 'aim'], skewer: ['skewer', 36, 'aim'], bead: ['bead', 15, ''],
   starwave: ['evo_starwave', 150, 'aim'], kamikaze: ['drone', 26, 'aim'], meatslice: ['evo_meatslice', 26, 'spin'], moneybag: ['evo_moneybag', 30, 'spin'], tracer: ['evo_tracer', 78, 'aim'], lance: ['evo_lance', 120, 'aim'], glaive: ['evo_glaive', 70, 'spin'], nuke: ['evo_nuke', 92, 'aim'], wheel: ['evo_wheel', 118, 'spin'],
   baseball: ['ball', 15, 'spin'], missile: ['missile', 26, 'aim'], molotov: ['molotov', 17, 'spin'], grenade: ['grenade', 15, 'spin'],
@@ -99,6 +100,7 @@ export class Renderer {
         g.save(); g.translate(z.x, z.y - 40); if (Math.cos(z.a) < 0) g.scale(-1, 1); g.rotate(Math.sin(t * 5) * 0.06); g.globalAlpha = fade; g.shadowColor = '#ff8a2f'; g.shadowBlur = 30; g.drawImage(im, -w * 0.7, -hgt / 2, w, hgt); g.restore(); g.globalAlpha = 1; g.shadowBlur = 0;
       }
     }
+    for (const z of f.zones) this.zoneOver(g, z, t);      // 鍋妹、夜梟：畫在角色之上的部分
     for (const z of f.zones) if (ZONE_KINDS[z.k] === 'mushroom' && FXS.evo_mushroom) {      // 蕈狀雲：畫在角色之上，往上升並淡出
       const im = FXS.evo_mushroom, big = z.aux === 1, hgt = (big ? 380 : 150) * (0.55 + 0.45 * Math.min(1, z.p * 3)), w = hgt * im.width / im.height;
       g.globalAlpha = Math.min(1, (1 - z.p) * 2.2); g.drawImage(im, z.x - w / 2, z.y - hgt + 18, w, hgt); g.globalAlpha = 1;
@@ -391,6 +393,37 @@ export class Renderer {
     }
   }
 
+  // 鍋妹、夜梟的技能中，要蓋在角色上面的部分
+  zoneOver(g, z, t) {
+    const k = ZONE_KINDS[z.k], { x, y, r } = z;
+    if (k === 'wokdome' && FXS.gm_dome) {          // 大鍋從天上扣下來，半透明罩住裡面的人
+      const im = FXS.gm_dome, drop = Math.min(1, z.p / 0.05), fade = Math.min(1, (1 - z.p) * 6), w = r * 2.16, h = w * im.height / im.width * 1.25;
+      const oy = (1 - drop * drop) * -420, wob = z.p < 0.09 && drop >= 1 ? Math.sin(t * 60) * 3 : 0;
+      g.globalAlpha = fade * (drop < 1 ? 0.95 : 0.5 + 0.06 * Math.sin(t * 3)); g.drawImage(im, x - w / 2 + wob, y + r * 0.86 * 0.42 - h + oy, w, h);
+      g.globalCompositeOperation = 'lighter'; g.strokeStyle = '#ffd08a'; g.lineWidth = 3; g.globalAlpha = fade * (0.35 + 0.25 * Math.sin(t * 6)); g.beginPath(); g.ellipse(x, y, r, r * 0.86, 0, 0, Math.PI); g.stroke();
+      g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1;
+    } else if (k === 'wokclang' && FXS.gm_clang) { // 反震：鍋蓋被敲響的金屬火花
+      const s = (0.5 + z.p * 0.9) * 150; g.save(); g.translate(x, y - 30); g.rotate(z.id * 1.7); g.globalAlpha = Math.min(1, (1 - z.p) * 2.2); g.globalCompositeOperation = 'lighter'; g.drawImage(FXS.gm_clang, -s / 2, -s / 2, s, s); g.restore(); g.globalAlpha = 1;
+    } else if (k === 'wokfeast' && FXS.flame) {    // 大鍋快炒：鍋裡竄起來的火舌
+      const fade = Math.min(1, z.p * 6, (1 - z.p) * 5), im = FXS.flame; g.globalCompositeOperation = 'lighter';
+      for (let i = 0; i < 7; i++) { const a = i * 0.898 + t * 3.4, d = r * (0.35 + 0.5 * ((i * 37) % 10) / 10), fh = 90 + 60 * Math.abs(Math.sin(t * 7 + i * 1.9)), fw = fh * im.width / im.height; g.globalAlpha = fade * 0.6; g.drawImage(im, x + Math.cos(a) * d - fw / 2, y + Math.sin(a) * d * 0.86 - fh + 10, fw, fh); }
+      g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1;
+    } else if (k === 'wardbubble' && FXS.yx_bubble) {   // 守夜之羽：羽毛收攏成護盾泡泡
+      const k2 = Math.min(1, z.p * 2.6), s = 150 * (1.9 - 0.9 * k2); g.save(); g.translate(x, y - 30); g.rotate((1 - k2) * 2.4); g.globalAlpha = Math.min(1, z.p * 6, (1 - z.p) * 3.5); g.drawImage(FXS.yx_bubble, -s / 2, -s / 2, s, s); g.restore(); g.globalAlpha = 1;
+      if (FXS.yx_feather && z.p > 0.35) for (let i = 0; i < 5; i++) { const a = i * 1.257 + z.id, d = 30 + (z.p - 0.35) * 90, im = FXS.yx_feather; g.save(); g.translate(x + Math.cos(a) * d, y - 30 + Math.sin(a) * d * 0.7 - (z.p - 0.35) * 40); g.rotate(a + t * 3); g.globalAlpha = Math.min(1, (1 - z.p) * 2.5); g.drawImage(im, -7, -15, 14, 30); g.restore(); }
+      g.globalAlpha = 1;
+    } else if (k === 'aegis' && FXS.yx_feather) {  // 不落之燈：身邊緩緩環繞的羽毛
+      const fade = Math.min(1, z.p * 20, (1 - z.p) * 8), im = FXS.yx_feather;
+      for (let i = 0; i < 3; i++) { const a = t * 1.8 + i * 2.094 + z.id; if (Math.sin(a) < 0) continue; g.save(); g.translate(x + Math.cos(a) * 30, y - 34 + Math.sin(a) * 8 + Math.sin(t * 3 + i) * 5); g.rotate(Math.cos(a) * 0.5); g.globalAlpha = fade * 0.9; g.drawImage(im, -6, -13, 12, 26); g.restore(); }
+      g.globalAlpha = 1;
+    } else if (k === 'lampburst' && FXS.yx_lampburst) { // 提燈的光芒
+      const s = r * 2 * (0.35 + 0.75 * Math.min(1, z.p * 2.2)); g.save(); g.translate(x, y - 34); g.rotate(t * 0.8); g.globalAlpha = Math.min(1, (1 - z.p) * 1.8) * 0.8; g.drawImage(FXS.yx_lampburst, -s / 2, -s / 2, s, s); g.restore(); g.globalAlpha = 1;
+    } else if (k === 'nightowl' && FXS.yx_owl) {   // 永夜守望：巨大的夜梟之靈在上空展翼
+      const im = FXS.yx_owl, rise = Math.min(1, z.p / 0.3), ease = 1 - (1 - rise) * (1 - rise), fade = Math.min(1, z.p * 5, (1 - z.p) * 3.5), w = 540 * (0.7 + 0.3 * ease) * (1 + Math.sin(t * 5) * 0.015), h = w * im.height / im.width;
+      g.globalAlpha = fade * 0.9; g.drawImage(im, x - w / 2, y - 190 - h / 2 - ease * 50, w, h); g.globalAlpha = 1;
+    }
+  }
+
   // ───────── 地面區域效果 ─────────
   zoneGround(g, z, t) {
     const k = ZONE_KINDS[z.k], { x, y, r } = z;
@@ -495,17 +528,44 @@ export class Renderer {
         if (z.p > 0.75) { g.strokeStyle = '#ff5a6b'; g.lineWidth = 2; g.beginPath(); g.arc(x, y - 6, 22 * (1 - (z.p - 0.75) * 4) + 6, 0, TAU); g.stroke(); }
         break;
       }
-      case 'wokdome': {                            // 鍋妹：倒扣的大鍋屏障
-        const fade = Math.min(1, z.p * 8, (1 - z.p) * 6), rr = r * Math.min(1, z.p * 10 + 0.2);
-        g.save(); g.globalAlpha = fade;
-        g.fillStyle = 'rgba(190,205,220,.10)'; g.beginPath(); g.ellipse(x, y, rr, rr * 0.86, 0, 0, TAU); g.fill();
-        const gr = g.createLinearGradient(x, y - rr, x, y + rr * 0.3); gr.addColorStop(0, 'rgba(235,242,250,.42)'); gr.addColorStop(1, 'rgba(150,165,185,.05)');
-        g.fillStyle = gr; g.beginPath(); g.ellipse(x, y, rr, rr * 0.86, 0, Math.PI, TAU); g.ellipse(x, y, rr, rr * 0.3, 0, 0, Math.PI); g.fill();
-        g.strokeStyle = 'rgba(230,240,250,.85)'; g.lineWidth = 3; g.beginPath(); g.ellipse(x, y, rr, rr * 0.86, 0, 0, TAU); g.stroke();
-        g.strokeStyle = 'rgba(255,255,255,.35)'; g.lineWidth = 2; for (let i = 1; i < 3; i++) { g.beginPath(); g.ellipse(x, y, rr * i / 3, rr * 0.86 * i / 3, 0, 0, TAU); g.stroke(); }
-        g.strokeStyle = 'rgba(255,214,120,.8)'; g.lineWidth = 2; g.setLineDash([16, 12]); g.beginPath(); g.ellipse(x, y, rr * 1.03, rr * 0.89, 0, t * 0.8, t * 0.8 + TAU); g.stroke(); g.setLineDash([]);
-        g.restore(); break;
+      case 'wokguard': if (FXS.gm_guard && !z.aux) {     // 鍋妹：守護範圍（站在裡面的隊友減傷）
+        disc(g, FXS.gm_guard, x, y, r, t * 0.15, 0.13 + 0.03 * Math.sin(t * 2));
+        g.strokeStyle = 'rgba(255,170,70,.5)'; g.lineWidth = 2; g.setLineDash([12, 10]); g.beginPath(); g.ellipse(x, y, r, r * 0.86, 0, t * 0.4, t * 0.4 + TAU); g.stroke(); g.setLineDash([]);
+        break;
+      } else break;
+      case 'wokhold': if (FXS.gm_taunt) {             // 鍋蓋堅守：憤怒音波一圈圈往外擴，腳下亮起鍋蓋紋
+        const fade = Math.min(1, z.p * 12, (1 - z.p) * 5);
+        for (let i = 0; i < 3; i++) { const q = (t * 0.9 + i / 3) % 1; disc(g, FXS.gm_taunt, x, y, r * (0.18 + 0.82 * q), t * 0.6 + i, fade * (1 - q) * 0.9); }
+        if (FXS.gm_guard) disc(g, FXS.gm_guard, x, y, 78 + Math.sin(t * 10) * 4, -t * 1.6, fade * 0.85);
+        break;
+      } else break;
+      case 'wokdome': {                            // 銅牆鐵鍋：地面的鍋蓋紋（鍋體畫在角色之上）
+        const fade = Math.min(1, z.p * 8, (1 - z.p) * 6);
+        g.fillStyle = `rgba(20,24,34,${0.28 * fade})`; g.beginPath(); g.ellipse(x, y, r, r * 0.86, 0, 0, TAU); g.fill();
+        if (FXS.gm_guard) disc(g, FXS.gm_guard, x, y, r * 1.02, t * 0.25, fade * 0.5);
+        g.strokeStyle = `rgba(255,190,90,${0.9 * fade})`; g.lineWidth = 4; g.beginPath(); g.ellipse(x, y, r, r * 0.86, 0, 0, TAU); g.stroke();
+        break;
       }
+      case 'wokfeast': if (FXS.gm_bigwok) {          // 大鍋快炒：腳下出現一口翻炒中的巨大鐵鍋
+        const grow = Math.min(1, z.p * 5), ease = 1 - (1 - grow) * (1 - grow), fade = Math.min(1, (1 - z.p) * 5);
+        disc(g, FXS.gm_bigwok, x, y, r * 1.12 * ease, t * (2 + z.p * 9), fade);
+        g.globalCompositeOperation = 'lighter'; if (FXS.dragonring) disc(g, FXS.dragonring, x, y, r * 1.2 * ease, -t * 5, fade * 0.3); g.globalCompositeOperation = 'source-over';
+        break;
+      } else break;
+      case 'wardbubble': if (FXS.yx_circle) { disc(g, FXS.yx_circle, x, y, 58 * Math.min(1, z.p * 5), t * 2, Math.min(1, (1 - z.p) * 3) * 0.9); break; } else break;
+      case 'aegis': if (FXS.yx_circle) {              // 不落之燈：腳下的守護陣 + 背後的守護之翼（畫在角色後面）
+        const fade = Math.min(1, z.p * 20, (1 - z.p) * 8);
+        disc(g, FXS.yx_circle, x, y, 50, t * 0.9, fade * 0.8);
+        if (FXS.yx_wings) { const im = FXS.yx_wings, flap = 1 + Math.sin(t * 4 + z.id) * 0.08, w = 132 * flap, h = 132 * im.height / im.width; g.globalAlpha = fade * 0.9; g.drawImage(im, x - w / 2, y - 66 - h / 2 + Math.sin(t * 4 + z.id) * 2, w, h); g.globalAlpha = 1; }
+        break;
+      } else break;
+      case 'nightowl': {                           // 永夜守望：夜幕降下，巨大的守護陣在地面展開
+        const fade = Math.min(1, z.p * 6, (1 - z.p) * 4);
+        g.fillStyle = `rgba(6,14,34,${0.5 * fade})`; g.beginPath(); g.ellipse(x, y, r, r * 0.86, 0, 0, TAU); g.fill();
+        if (FXS.yx_circle) { const grow = Math.min(1, z.p * 3); disc(g, FXS.yx_circle, x, y, 400 * (1 - (1 - grow) * (1 - grow)), t * 0.35, fade * 0.8); disc(g, FXS.yx_circle, x, y, 150, -t * 0.9, fade * 0.7); }
+        break;
+      }
+      case 'wokclang': case 'lampburst': break;
       case 'aura': {                               // 增幅光環
         g.fillStyle = 'rgba(255,138,47,.06)'; g.beginPath(); g.ellipse(x, y, r, r * 0.86, 0, 0, TAU); g.fill();
         g.strokeStyle = 'rgba(255,170,80,.6)'; g.lineWidth = 2; g.setLineDash([14, 10]); g.beginPath(); g.ellipse(x, y, r, r * 0.86, 0, -t * 0.5, -t * 0.5 + TAU); g.stroke(); g.setLineDash([]);

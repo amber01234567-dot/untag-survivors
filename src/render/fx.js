@@ -60,7 +60,7 @@ export class Fx {
         break;
       }
       case 'h': this.sfx('hit'); if (FXS.hit && this.hits.length < 30) this.hits.push({ x: ev[1], y: ev[2], a: Math.random() * TAU, life: 0.14, max: 0.14 }); else this.spark(ev[1], ev[2], 3, '#fff5c4', 110, 0.2, 2.2); break;
-      case 'l': this.lines.push({ x1: ev[1], y1: ev[2], x2: ev[3], y2: ev[4], st: ev[5], life: ev[5] === 4 ? 0.38 : 0.22, max: ev[5] === 4 ? 0.38 : 0.22, seed: Math.random() * 99 }); if (ev[5] === 4) { this.sfx('shot'); this.sfx('zap'); this.light(ev[1], ev[2], 150, 0.2); } if (ev[5] === 1 || ev[5] === 3) { this.light(ev[3], ev[4], 160, 0.2); this.sfx('zap'); } else if (ev[5] === 0) this.sfx('shot'); break;
+      case 'l': this.lines.push({ x1: ev[1], y1: ev[2], x2: ev[3], y2: ev[4], st: ev[5], life: ev[5] === 4 ? 0.38 : ev[5] === 8 ? 0.34 : 0.22, max: ev[5] === 4 ? 0.38 : ev[5] === 8 ? 0.34 : 0.22, seed: Math.random() * 99 }); if (ev[5] === 4) { this.sfx('shot'); this.sfx('zap'); this.light(ev[1], ev[2], 150, 0.2); } if (ev[5] === 1 || ev[5] === 3) { this.light(ev[3], ev[4], 160, 0.2); this.sfx('zap'); } else if (ev[5] === 0) this.sfx('shot'); break;
       case 't': this.text(ev[1], ev[2], ev[3], ['#ffffff', '#ffd23c', '#5dff9d', '#ff5a6b', '#b7a6ff'][ev[4]] || '#fff', 17, 1.1); break;
       case 'r': this.ring(ev[1], ev[2], ev[3], RING[ev[4]] || RING[0], ev[3] > 500 ? 0.8 : 0.45, ev[3] > 300 ? 8 : 4); if (ev[4] === 2) this.spark(ev[1], ev[2] - 20, 6, '#5dff9d', 60, 0.6, 3); if (ev[4] === 7) this.light(ev[1], ev[2], 900, 0.6); break;
       case 'sp': this.rings.push({ x: ev[1], y: ev[2], r: ev[3] * 1.6, col: '#b56bff', life: 0.5, max: 0.5, w: 2.5, inv: true }); this.spark(ev[1], ev[2], 4, '#b56bff', 50, 0.5, 2.5); break;
@@ -139,8 +139,8 @@ export class Fx {
     for (const l of this.lines) {
       const k = l.life / l.max;
       g.globalAlpha = k;
-      if (l.st >= 5 && l.st <= 7) {            // 進化：聖療光鏈（5 金鏈傷害 / 6 綠鏈治療）、母艦雷射（7）
-        const col = l.st === 5 ? '#ffd76b' : l.st === 6 ? '#7dffb0' : '#7cf6ff', dx = l.x2 - l.x1, dy = l.y2 - l.y1, len = Math.hypot(dx, dy) || 1, nx = -dy / len, ny = dx / len;
+      if (l.st >= 5 && l.st <= 8) {            // 進化：聖療光鏈（5 金鏈傷害 / 6 綠鏈治療）、母艦雷射（7）
+        const col = l.st === 5 ? '#ffd76b' : l.st === 6 ? '#7dffb0' : l.st === 8 ? '#3dffd9' : '#7cf6ff', dx = l.x2 - l.x1, dy = l.y2 - l.y1, len = Math.hypot(dx, dy) || 1, nx = -dy / len, ny = dx / len;
         g.strokeStyle = col; g.shadowColor = col; g.shadowBlur = 10; g.lineWidth = l.st === 7 ? 4 : 3; g.lineCap = 'round'; g.beginPath(); g.moveTo(l.x1, l.y1);
         if (l.st === 7) g.lineTo(l.x2, l.y2); else for (let i = 1; i <= 10; i++) { const w2 = Math.sin(i * 1.3 + l.seed + this.t * 14) * 7 * Math.sin(i / 10 * Math.PI); g.lineTo(l.x1 + dx * i / 10 + nx * w2, l.y1 + dy * i / 10 + ny * w2); }
         g.stroke(); g.strokeStyle = '#fff'; g.lineWidth = 1.2; g.stroke(); g.shadowBlur = 0; g.lineCap = 'butt';

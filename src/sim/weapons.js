@@ -123,6 +123,8 @@ export const BEH = {
     p.tauntR = (hold ? 460 : s.tauntR) * (p.st.area * 0.5 + 0.5);
     p.guardR = s.guardR * (p.st.area * 0.5 + 0.5); p.guardV = s.guardV;
     p.thorn = s.thorn * s.dmg; p.thornR = s.thornR; p.thornStun = s.thornStun || 0;
+    if (!w.zone || w.zone.dead) w.zone = W.addZone({ kind: 'wokguard', owner: p, follow: p, r: p.guardR, dur: 1e9, tick: 9, upd() {} });
+    w.zone.r = p.guardR; w.zone.aux = p.down ? 1 : 0;
     BEH.melee(W, p, w, dt);
   },
   // 夜梟：追蹤燈火 + 守護連結（替連結的隊友分擔傷害）
@@ -137,8 +139,7 @@ export const BEH = {
       cand.sort((a, b) => a[0] - b[0]);
       w.links = cand.slice(0, s.linkN).map((c) => c[1]);
       for (const q of w.links) { q.ward = { src: p, t: W.time + 0.6, share: s.share, cost: s.shareCost }; if (s.linkRegen) addBuff(q, 'lamp', { t: 0.6, regen: s.linkRegen * p.st.heal }); }
-      w.fxT = (w.fxT || 0) - 0.25;
-      if (w.fxT <= 0) { w.fxT = 1; for (const q of w.links) W.emit('l', p.x | 0, (p.y - 30) | 0, q.x | 0, (q.y - 26) | 0, 2); }
+      for (const q of w.links) W.emit('l', p.x | 0, (p.y - 34) | 0, q.x | 0, (q.y - 28) | 0, 8);      // 守護連結：持續的羽光鎖鏈
       if (!w.links.length && p.shield > 0) addBuff(p, 'vigil', { t: 0.5, dmg: s.soloDmg });       // 單人：有護盾時傷害提升
     }
     w.st = (w.st === undefined ? 3 : w.st) - dt;
@@ -319,7 +320,7 @@ export const BEH = {
       else { const cx = p.x + Math.cos(a) * 40, cy = p.y + Math.sin(a) * 40; W.aoe(cx, cy, r, s.dmg * s.comboMul * (forceCombo && w.n % s.combo ? 0.6 : 1), p, { kb: s.kb * 3, stun: s.comboStun, fx: 5 }); }
     }
     if (s.starWave) W.shoot(p, { kind: 'starwave', a, speed: 680, dmg: s.dmg * s.starWave, pierce: 99, life: 1.4, r: 64, kb: 90, x: p.x + Math.cos(a) * 30, y: p.y - 14 + Math.sin(a) * 30 });   // 進化：星穹光刃
-    if (s.waveEvery && w.n % s.waveEvery === 0) W.shoot(p, { kind: 'wave', a, speed: 540, dmg: s.dmg * s.waveDmg, pierce: 99, life: 0.75, r: 30, kb: 60 });
+    if (s.waveEvery && w.n % s.waveEvery === 0) W.shoot(p, { kind: s.waveKind || 'wave', a, speed: 540, dmg: s.dmg * s.waveDmg, pierce: 99, life: 0.75, r: s.waveKind ? 40 : 30, kb: 60, dot: s.waveKind ? s.dot : 0, dotEl: s.dotEl, dotDur: s.dotDur });
     if (s.throwEvery && w.n % s.throwEvery === 0) { const c = 1 + (s.throwCount || 0); for (let i = 0; i < c; i++) W.shoot(p, { kind: 'cleaver', a: a + (c > 1 ? (i / (c - 1) - 0.5) * 0.6 : 0), speed: 480, dmg: s.dmg * s.throwDmg, pierce: 4, life: 0.8, r: 14, dot: s.dot, dotEl: s.dotEl || 3, dotDur: s.dotDur }); }
     if (s.comet && w.n % s.ballEvery === 0) W.shoot(p, { kind: 'thunderball', a, speed: 630, dmg: s.dmg * s.ballDmg, pierce: 99, life: 1.86, r: 24, kb: 220, stun: 0.3 });
     else if (s.ballEvery && w.n % s.ballEvery === 0) W.shoot(p, { kind: 'baseball', a, speed: 760, dmg: s.dmg * s.ballDmg, bounce: 2 + (s.ballBounce || 0), life: 1.2, r: 9, kb: 160 });

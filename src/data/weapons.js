@@ -525,7 +525,7 @@ EVO('woklid', 'firewok', 'armor', {
   name: '鑊氣大鐵鍋', glyph: '鑊', fx: 'heavy',
   evoDesc: '鍋蓋換成一口燒得通紅的大鐵鍋：每次盾擊都甩出一道火焰並點燃敵人，挑釁範圍更大、反震更痛',
   ult: { id: 'gm_feast', name: '大鍋快炒', desc: '把全場的敵人吸到面前，掄起大鐵鍋一口氣翻炒：巨量傷害並暈眩，全隊獲得護盾。' },
-  mod: { m: { dmg: 1.35, tauntR: 1.3, thorn: 1.8, range: 1.1 }, s: { waveEvery: 1, waveDmg: 0.7, dot: 12, dotEl: 1, dotDur: 3, guardV: 0.28 } },
+  mod: { m: { dmg: 1.35, tauntR: 1.3, thorn: 1.8, range: 1.1 }, s: { waveEvery: 1, waveKind: 'firewave', waveDmg: 0.7, dot: 12, dotEl: 1, dotDur: 3, guardV: 0.28 } },
 });
 EVO('lantern', 'everlamp', 'mend', {
   name: '長明燈', glyph: '明', proj: 'lampfire',
