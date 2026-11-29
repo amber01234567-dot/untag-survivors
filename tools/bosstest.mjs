@@ -18,7 +18,7 @@ for (const c of list) {
     if (W.state === 'levelup') W.choose(0, 0);
     p.hp = p.st.maxHp; p.down = false; p.invuln = 1;
     if (!boss) { boss = W.enemies.find((e) => e.def.boss); if (boss) { hp0 = boss.maxHp; t0 = W.time; } }
-    if (boss && !boss.dead) { const dx = boss.x - p.x, dy = boss.y - p.y, d = Math.hypot(dx, dy) || 1; const want = p.def.role === 'melee' || ['qiqiu', 'allen', 'xiaoshunzi'].includes(c) ? 40 : 200; p.in.mx = d > want ? dx / d : 0; p.in.my = d > want ? dy / d : 0; }
+    if (boss && !boss.dead) { const dx = boss.x - p.x, dy = boss.y - p.y, d = Math.hypot(dx, dy) || 1; const want = p.def.role === 'melee' || ['qiqiu', 'allen', 'xiaoshunzi', 'guomei'].includes(c) ? 40 : 200; p.in.mx = d > want ? dx / d : 0; p.in.my = d > want ? dy / d : 0; }
     const before = boss ? boss.hp : 0, hadUlt = p.ult >= p.ultMax;
     p.in.k = boss && boss.spawnT <= 0 ? 3 : 0;
     W.step(1 / 60); W.ev.length = 0;

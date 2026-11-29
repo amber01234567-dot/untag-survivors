@@ -166,7 +166,7 @@ export class World {
     this._dmgEv = Math.max(0, this._dmgEv - 0.5);
     if (this.tickN % 12 === 0) this.flow.compute(this.players);
     this.hash.clear();
-    for (const e of this.enemies) if (!e.dead) this.hash.insert(e);
+    for (const e of this.enemies) if (!e.dead) { if (!(e.x === e.x) || !(e.y === e.y)) { e.dead = true; continue; } this.hash.insert(e); }      // 保險：座標壞掉的怪直接移除，不讓整場當掉
     for (const p of this.players) if (!p.gone) updatePlayer(this, p, dt);
     for (let i = 0; i < this.enemies.length; i++) { const e = this.enemies[i]; if (!e.dead) updateEnemy(this, e, dt); }
     this.updateProjs(dt);

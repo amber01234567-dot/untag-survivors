@@ -99,7 +99,7 @@ const AI = {
   },
   shooter(W, e, dt, sp) {
     if (!e.tgt) return wander(W, e, dt, sp);
-    const p = e.tgt, def = e.def, d = Math.hypot(p.x - e.x, p.y - e.y);
+    const p = e.tgt, def = e.def, d = Math.hypot(p.x - e.x, p.y - e.y) || 1;      // 被吸到跟玩家完全重疊時距離是 0：不擋的話後面的除法會算出 NaN
     const ai = e.ai;
     if (ai.t === undefined) ai.t = W.rng.range(1, def.shotCd);
     if (e.st === 1) {                       // 預備動作

@@ -27,7 +27,7 @@ function subPanel() {
   const sel = save.data.subSel || [], on = (id) => sel.includes(id);
   const cards = SUB_WEAPONS.map((id) => { const w = WEAPONS[id], un = save.subUnlocked(id), e = w.el && EL[w.el];
     return un ? `<button class="subc ${on(id) ? 'on' : ''}" data-a="subsel" data-v="${id}" style="--c:${e ? e.color : '#ff8ad8'}">${icon('icons/w_' + id, w.glyph, e ? e.color : '#ff8ad8')}<b>${w.name}</b>${e ? `<i>${e.name}</i>` : ''}</button>`
-      : `<button class="subc lock" disabled>${icon('icons/none', '？', '#5a6274')}<b>？？？</b></button>`; }).join('');
+      : `<button class="subc lock" disabled><span class="glyph" style="--c:#5a6274"><b>？</b></span><b>？？？</b></button>`; }).join('');
   return `<div class="kit" style="display:block"><b>副武器池</b>　<span class="dim">全角色共用・每場最多帶 2 把　${sel.length ? `已選 ${sel.length}/4` : '未指定：全部已解鎖的都會出現'}</span>
     <div class="subgrid">${cards}</div><div class="dim" style="font-size:11px;line-height:1.6">點選最多 4 把放進這場的抽卡池。「？？？」要打倒某個首領後才會取得。帶屬性的副武器上場時，對被該屬性克制的怪傷害 +1%。</div></div>`;
 }
