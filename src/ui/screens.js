@@ -90,7 +90,7 @@ export class Screens {
         case 'loadout': this.back = this.loBack = this.cur === 'lobby' ? 'lobby' : 'home'; this.show('loadout'); break;
         case 'lpick': if (save.isUnlocked(v)) { save.data.char = v; this.sel = v; save.write(); if (ses.lobby.players.length) ses.updateMe(); this.refresh(); } break;
         case 'ltab': this.ltab = v; this.refresh(); break;
-        case 'roster': case 'gear': this.back = this.loBack = this.cur === 'lobby' ? 'lobby' : 'home'; this.show('loadout'); break;      // 舊的角色頁 / 裝備頁都併進整備頁
+        case 'roster': case 'gear': this.back = this.loBack = this.cur === 'lobby' ? 'lobby' : 'home'; this.show('loadout'); break;      // 舊的角色頁 / 裝備頁都併進角色頁
         case 'talents': this.back = this.cur; this.show('talents'); break;
         case 'evosel': save.setEvoSel(this.sel, v); sfx('click'); if (ses.lobby.players.length && this.sel === save.data.char) ses.updateMe(); this.refresh(); break;
         case 'subsel': if (!save.toggleSub(v)) app.toast('最多選 4 把'); else sfx('click'); if (ses.lobby.players.length) ses.updateMe(); this.refresh(); break;
@@ -213,7 +213,7 @@ export class Screens {
         <button class="btn wide" data-a="host">建立房間（最多 4 人）</button>
         <input class="field" id="code" maxlength="5" placeholder="輸入房號" value="${esc(room)}" style="width:100%;text-transform:uppercase;letter-spacing:.2em">
         <button class="btn" data-a="join">加入房間</button>
-        <button class="btn ghost" data-a="loadout">整備</button>
+        <button class="btn ghost" data-a="loadout">角色</button>
         <button class="btn ghost" data-a="talents">天賦強化</button>
         <button class="btn ghost" data-a="shop">商城</button>
         <button class="btn ghost" data-a="help">遊戲說明</button>
@@ -256,7 +256,7 @@ export class Screens {
     const allReady = ses.canLaunch();
     return `<div class="page">
       <div class="topbar"><button class="btn small ghost" data-a="leave">← 離開</button><div class="title">${ses.mode === 'solo' ? '單人出擊' : '作戰大廳'}</div><div class="sp"></div><div class="coin gold" style="font-weight:700">${save.data.coins}</div>
-        <button class="btn small" data-a="loadout">整備</button><button class="btn small" data-a="talents">天賦</button><button class="btn small" data-a="shop">商城</button><button class="btn small ghost" data-a="help">說明</button></div>
+        <button class="btn small" data-a="loadout">角色</button><button class="btn small" data-a="talents">天賦</button><button class="btn small" data-a="shop">商城</button><button class="btn small ghost" data-a="help">說明</button></div>
       <div class="lobby-grid ${!this.mapZoom && host ? 'world' : ''}">
         <div class="panel party">${ses.mode !== 'solo' ? `<div class="roomcode"><div class="sub">ROOM CODE</div><b>${ses.code}</b><div><button class="btn small ghost" data-a="copy" style="margin-top:6px">複製邀請連結</button></div></div>` : ''}${slots}
           ${ses.mode !== 'solo' ? '<div class="dim" style="font-size:11px;line-height:1.6">把房號或邀請連結傳給朋友即可加入。房主的瀏覽器就是主機，請保持分頁開啟。</div>' : ''}</div>
@@ -299,7 +299,7 @@ export class Screens {
     }
   }
 
-  // ───────── 整備：一個角色的所有配置都在這一頁（角色 / 武器 / 裝備 / 御守 / 造型）─────────
+  // ───────── 角色頁（內部名稱 loadout）：一個角色的所有配置都在這一頁（角色 / 武器 / 裝備 / 御守 / 造型）─────────
   loadout() {
     const cid = CHARS[save.data.char] ? save.data.char : 'tingge', c = CHARS[cid], col = ROLES[c.role].color, tab = this.ltab || 'weapon';
     this.sel = cid;
@@ -372,7 +372,7 @@ export class Screens {
         ${own.length ? '' : '<div class="lempty">還沒有造型，可以到商城看看。</div>'}`;
     }
     return `<div class="page">
-      <div class="topbar"><button class="btn small ghost" data-a="back">← 返回</button><div class="title">整備</div><div class="dim" style="font-size:12px">選角色，然後在右邊調整武器、裝備、御守和造型</div><div class="sp"></div><div class="coin gold" style="font-weight:700">${save.data.coins}</div></div>
+      <div class="topbar"><button class="btn small ghost" data-a="back">← 返回</button><div class="title">角色</div><div class="dim" style="font-size:12px">選角色，然後在右邊調整武器、裝備、御守和造型</div><div class="sp"></div><div class="coin gold" style="font-weight:700">${save.data.coins}</div></div>
       <div class="lo-grid">
         <div class="panel lo-chars scroll">${chars}</div>
         <div class="panel lo-mid scroll">${mid}</div>
@@ -399,7 +399,7 @@ export class Screens {
         </div></div>`;
     }).join('');
     return `<div class="page">
-      <div class="topbar"><button class="btn small ghost" data-a="back">← 返回</button><div class="title">商城</div><div class="dim" style="font-size:12px">御守：出戰時帶 1 個，全角色共用。重複購買或首領掉落都會升星。買了之後到「整備」裝備</div><div class="sp"></div><div class="coin gold" style="font-weight:700">${coins}</div></div>
+      <div class="topbar"><button class="btn small ghost" data-a="back">← 返回</button><div class="title">商城</div><div class="dim" style="font-size:12px">御守：出戰時帶 1 個，全角色共用。重複購買或首領掉落都會升星。買了之後到「角色」頁裝備</div><div class="sp"></div><div class="coin gold" style="font-weight:700">${coins}</div></div>
       <div class="chtabs" style="padding:0 0 0 2px"><button class="chtab on" data-a="shoptab" data-v="charm">御守</button><button class="chtab" data-a="shoptab" data-v="skin">造型</button></div>
       <div class="shopgrid scroll">${cards}</div></div>`;
   }
@@ -418,7 +418,7 @@ export class Screens {
     }).join('');
     const chars = CHAR_LIST.filter((c) => save.isUnlocked(c.id)).map((c) => `<button class="chtab ${c.id === ch ? 'on' : ''}" data-a="skinchar" data-v="${c.id}">${c.name}</button>`).join('');
     return `<div class="page">
-      <div class="topbar"><button class="btn small ghost" data-a="back">← 返回</button><div class="title">商城</div><div class="dim" style="font-size:12px">造型：純外觀，買一次全角色都能穿。上方選角色可以預覽；買了之後到「整備」穿上</div><div class="sp"></div><div class="coin gold" style="font-weight:700">${coins}</div></div>
+      <div class="topbar"><button class="btn small ghost" data-a="back">← 返回</button><div class="title">商城</div><div class="dim" style="font-size:12px">造型：純外觀，買一次全角色都能穿。上方選角色可以預覽；買了之後到「角色」頁穿上</div><div class="sp"></div><div class="coin gold" style="font-weight:700">${coins}</div></div>
       <div class="chtabs" style="padding:0 0 0 2px"><button class="chtab" data-a="shoptab" data-v="charm">御守</button><button class="chtab on" data-a="shoptab" data-v="skin">造型</button></div>
       <div class="chtabs skinchars scroll" style="padding:0 0 0 2px">${chars}</div>
       <div class="shopgrid scroll">${cards}</div></div>`;
@@ -441,7 +441,7 @@ export class Screens {
         <h3>變強的方法</h3>
         <ul><li><b>天賦</b>：用金幣買，永久生效、全角色共用。</li>
         <li><b>熟練度</b>：用哪個角色打，那個角色就累積經驗，每階生命與傷害 +3%。</li>
-        <li><b>武器進化</b>：專屬武器升滿＋指定被動 3 級，下一次升級會出現金色的進化卡。進化過一次就永久解鎖，之後可以在整備頁選擇開場直接帶進化武器。</li>
+        <li><b>武器進化</b>：專屬武器升滿＋指定被動 3 級，下一次升級會出現金色的進化卡。進化過一次就永久解鎖，之後可以在角色頁選擇開場直接帶進化武器。</li>
         <li><b>屬性裝備、御守、章節副武器</b>：見另外兩頁。</li></ul>`,
       gear: `<h3>屬性克制</h3>
         <p>${ring}（左邊克制右邊）</p>
@@ -460,14 +460,14 @@ export class Screens {
       extra: `<h3>御守</h3>
         <ul><li>出戰時帶 1 個，飄在角色旁邊，<b>全角色共用</b>。都是輔助效果，不會直接攻擊。</li>
         <li>各系列的首領有機率掉落，也可以在商城用金幣買。重複取得升星，最高 ${CHARM_MAX} 星。</li>
-        <li>在「整備」的御守分頁選擇要帶哪一個。</li></ul>
+        <li>在「角色」頁的御守分頁選擇要帶哪一個。</li></ul>
         <h3>造型</h3>
         <ul><li>純外觀，不影響任何數值。在商城買一次，全部角色都能穿。</li>
         <li>每個角色各自決定穿哪一套；穿著造型時，屬性套裝的效果照常生效，只是外觀顯示造型。</li>
         <li>部分造型只在特定期間販售，買過就永久保有。</li></ul>
         <h3>章節副武器</h3>
         <ul><li>打倒某些首領會解鎖新的副武器，之後升級抽卡時就有機會出現。</li>
-        <li>在「整備」的武器分頁可以勾選最多 4 把放進抽卡池；每一場最多帶 2 把副武器。</li>
+        <li>在「角色」頁的武器分頁可以勾選最多 4 把放進抽卡池；每一場最多帶 2 把副武器。</li>
         <li>章節副武器帶屬性：帶著上場時，對被它克制的怪傷害 +1%。</li></ul>
         <h3>存檔</h3>
         <ul><li>進度存在這個瀏覽器裡。換裝置或清除瀏覽資料前，到主選單下方的「存檔備份」匯出存檔碼。</li></ul>`,
