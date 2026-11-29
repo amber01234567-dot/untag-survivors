@@ -66,6 +66,7 @@ export function updateEnemy(W, e, dt) {
 // 誘餌優先：在吸引範圍內的一般敵人會改追誘餌
 function pickTarget(W, e) {
   if (W.decoys.length && !e.def.boss && !e.def.structure) for (const d of W.decoys) if (!d.gone && dist2(e.x, e.y, d.x, d.y) < d.r * d.r) return d;
+  if (!e.def.boss && !e.def.structure) for (const q of W.players) if (q.tauntR && !q.down && !q.gone && dist2(e.x, e.y, q.x, q.y) < q.tauntR * q.tauntR) return q;      // 挑釁
   return W.nearestPlayer(e.x, e.y);
 }
 function seek(W, e, dt, speed, tx, ty) {

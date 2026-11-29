@@ -52,7 +52,7 @@ for (let ch = c0; ch <= c1; ch++) {
     const stage = STAGES[ch + '-' + sx]; if (!stage) continue;
     let sw = 0, sn = 0;
     for (const c of chars) for (let s = 0; s < +seedsN; s++) {
-      let r; try { r = run(stage, Array.from({ length: +nP }, (_, i) => +nP > 1 ? chars[(chars.indexOf(c) + i) % chars.length] : c), ch, 1000 + s * 77 + ch); } catch (e) { console.log('ERROR', ch + '-' + sx, c, e.stack.split('\n').slice(0, 3).join(' | ')); continue; }
+      let r; try { r = run(stage, c.includes('+') ? c.split('+') : Array.from({ length: +nP }, (_, i) => +nP > 1 ? chars[(chars.indexOf(c) + i) % chars.length] : c), ch, 1000 + s * 77 + ch); } catch (e) { console.log('ERROR', ch + '-' + sx, c, e.stack.split('\n').slice(0, 3).join(' | ')); continue; }
       n++; sn++; won += r.won; sw += r.won; if (r.won) t += r.t; mh += r.minHp; dn += r.downs; tk += r.taken;
     }
     per[sx] = sn ? Math.round(sw / sn * 100) : 0;

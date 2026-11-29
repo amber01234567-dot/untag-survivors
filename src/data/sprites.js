@@ -6049,5 +6049,27 @@ export const SPRITE_SHEETS = {
    254
   ],
   "one": 1
+ },
+ "guomei": {
+  "px": 250,
+  "walk": [
+   174,
+   254
+  ],
+  "attack": [
+   305,
+   254
+  ]
+ },
+ "yexiao": {
+  "px": 250,
+  "walk": [
+   223,
+   254
+  ],
+  "attack": [
+   273,
+   262
+  ]
  }
 };

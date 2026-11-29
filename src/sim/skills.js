@@ -476,6 +476,46 @@ export const SKILLS = {
     allies(W, p, 0, (q) => { addBuff(q, 'judgment', { t: 10, dmg: 0.5, ult: 1 }); W.emit('r', q.x | 0, q.y | 0, 110, 1); });
     W.emit('sh', 14);
   },
+  // ── 鍋妹 ──
+  gm_hold(W, p) {
+    addBuff(p, 'hold', { t: 3, dr: 0.7 });
+    const R = 460;
+    W.hash.query(p.x, p.y, R, (e) => { if (e.def.boss || e.def.structure) return; e.tgt = p; });
+    W.addZone({ kind: 'shadow', owner: p, follow: p, r: R, dur: 0.9, tick: 0.1, pull: 260, dmg: 0, hitOpt: { quiet: true, slow: 0.3, slowDur: 0.4 } });
+    W.emit('r', p.x | 0, p.y | 0, R, 3); W.emit('t', p.x | 0, (p.y - 70) | 0, '來啊！', 1); W.emit('sh', 5);
+  },
+  gm_wall(W, p) {
+    const R = 210;
+    W.aoe(p.x, p.y, R, wdmg(p) * 4, p, { kb: 420, stun: 1, fx: 9 });
+    W.addZone({ kind: 'wokdome', owner: p, x: p.x, y: p.y, r: R, dur: 6, tick: 0.25, tk: 0,
+      upd(W2, z, dt) {
+        for (const pr of W2.projs) if (pr.team !== 0 && !pr.dead && dist2(pr.x, pr.y, z.x, z.y) <= R * R) { pr.dead = true; W2.emit('h', pr.x | 0, pr.y | 0, pr.k); }
+        z.tk -= dt; if (z.tk > 0) return; z.tk += z.tick;
+        W2.playersIn(z.x, z.y, R, (q) => addBuff(q, 'dome', { t: 0.5, dr: 0.5 }));
+        W2.hash.query(z.x, z.y, R, (e) => { if (e.def.boss || e.def.structure) return; const dx = e.x - z.x, dy = e.y - z.y, d = Math.hypot(dx, dy) || 1; if (d > R * 0.55) return; e.x += dx / d * 14; e.y += dy / d * 14; });
+      } });
+    W.emit('sh', 12);
+  },
+  gm_feast(W, p) {
+    const R = 620, d = wdmg(p);
+    W.addZone({ kind: 'shadow', owner: p, follow: p, r: R, dur: 1.0, tick: 0.1, pull: 520, dmg: 0, hitOpt: { quiet: true, slow: 0.5, slowDur: 0.4 } });
+    addBuff(p, 'hold', { t: 2.4, dr: 0.7 });
+    for (let k = 0; k < 4; k++) channel(W, p, 1.0 + k * 0.3 + 0.02, 1.0 + k * 0.3, (W2) => { W2.aoe(p.x, p.y, 230, d * (k === 3 ? 9 : 4), p, { kb: k === 3 ? 500 : 0, stun: k === 3 ? 3 : 0.5, dot: 16, dotEl: 1, dotDur: 4, fx: 1 }); W2.emit('sh', k === 3 ? 14 : 6); });
+    allies(W, p, 0, (q) => { q.shield = Math.max(q.shield, 30 + q.st.maxHp * 0.3 * p.st.heal); W.emit('r', q.x | 0, q.y | 0, 80, 3); });
+  },
+  // ── 夜梟 ──
+  yx_ward(W, p) {
+    allies(W, p, 620, (q) => { q.shield = Math.max(q.shield, 20 + q.st.maxHp * 0.22 * p.st.heal); if (q !== p) W.emit('l', p.x | 0, (p.y - 30) | 0, q.x | 0, (q.y - 26) | 0, 2); W.emit('r', q.x | 0, q.y | 0, 70, 5); });
+  },
+  yx_aegis(W, p) {
+    for (const q of W.players) { if (q.gone) continue; if (q.down) { W.revive(q, 0.5, true); W.emit('t', q.x | 0, (q.y - 60) | 0, '站起來！', 2); } addBuff(q, 'aegis', { t: 8, ult: 1 }); W.heal(q, q.st.maxHp * 0.2, p); W.emit('r', q.x | 0, q.y | 0, 120, 5); }
+    W.emit('sh', 8);
+  },
+  yx_night(W, p) {
+    W.hash.query(p.x, p.y, 800, (e) => W.strike(p, e, wdmg(p) * 12, { stun: 3.5, mark: 4 }));
+    for (const q of W.players) { if (q.gone) continue; if (q.down) { W.revive(q, 0.6, true); W.emit('t', q.x | 0, (q.y - 60) | 0, '站起來！', 2); } addBuff(q, 'aegis', { t: 10, ult: 1 }); q.shield = Math.max(q.shield, 40 + q.st.maxHp * 0.3 * p.st.heal); W.heal(q, q.st.maxHp * 0.3, p); W.emit('r', q.x | 0, q.y | 0, 120, 5); }
+    W.emit('r', p.x | 0, p.y | 0, 800, 5); W.emit('sh', 14);
+  },
   // ── 起秋 ──
   qq_morale(W, p) {
     allies(W, p, 620, (q) => { addBuff(q, 'morale', { t: 6, dmg: 0.3, haste: 0.25, speed: 0.2 }); W.emit('r', q.x | 0, q.y | 0, 70, 1); });

@@ -495,6 +495,17 @@ export class Renderer {
         if (z.p > 0.75) { g.strokeStyle = '#ff5a6b'; g.lineWidth = 2; g.beginPath(); g.arc(x, y - 6, 22 * (1 - (z.p - 0.75) * 4) + 6, 0, TAU); g.stroke(); }
         break;
       }
+      case 'wokdome': {                            // 鍋妹：倒扣的大鍋屏障
+        const fade = Math.min(1, z.p * 8, (1 - z.p) * 6), rr = r * Math.min(1, z.p * 10 + 0.2);
+        g.save(); g.globalAlpha = fade;
+        g.fillStyle = 'rgba(190,205,220,.10)'; g.beginPath(); g.ellipse(x, y, rr, rr * 0.86, 0, 0, TAU); g.fill();
+        const gr = g.createLinearGradient(x, y - rr, x, y + rr * 0.3); gr.addColorStop(0, 'rgba(235,242,250,.42)'); gr.addColorStop(1, 'rgba(150,165,185,.05)');
+        g.fillStyle = gr; g.beginPath(); g.ellipse(x, y, rr, rr * 0.86, 0, Math.PI, TAU); g.ellipse(x, y, rr, rr * 0.3, 0, 0, Math.PI); g.fill();
+        g.strokeStyle = 'rgba(230,240,250,.85)'; g.lineWidth = 3; g.beginPath(); g.ellipse(x, y, rr, rr * 0.86, 0, 0, TAU); g.stroke();
+        g.strokeStyle = 'rgba(255,255,255,.35)'; g.lineWidth = 2; for (let i = 1; i < 3; i++) { g.beginPath(); g.ellipse(x, y, rr * i / 3, rr * 0.86 * i / 3, 0, 0, TAU); g.stroke(); }
+        g.strokeStyle = 'rgba(255,214,120,.8)'; g.lineWidth = 2; g.setLineDash([16, 12]); g.beginPath(); g.ellipse(x, y, rr * 1.03, rr * 0.89, 0, t * 0.8, t * 0.8 + TAU); g.stroke(); g.setLineDash([]);
+        g.restore(); break;
+      }
       case 'aura': {                               // 增幅光環
         g.fillStyle = 'rgba(255,138,47,.06)'; g.beginPath(); g.ellipse(x, y, r, r * 0.86, 0, 0, TAU); g.fill();
         g.strokeStyle = 'rgba(255,170,80,.6)'; g.lineWidth = 2; g.setLineDash([14, 10]); g.beginPath(); g.ellipse(x, y, r, r * 0.86, 0, -t * 0.5, -t * 0.5 + TAU); g.stroke(); g.setLineDash([]);
@@ -742,6 +753,12 @@ export class Renderer {
         break;
       }
       case 'rune': rune(g, 0, 0, 5, t + p.id, 1); break;
+      case 'lampfire': {                           // 夜梟的燈火：青色小火苗
+        const fl = 1 + Math.sin(t * 22 + p.id) * 0.15;
+        g.rotate(p.a); g.shadowColor = '#3dffd9'; g.shadowBlur = 14;
+        g.fillStyle = 'rgba(61,255,217,.55)'; g.beginPath(); g.moveTo(-18 * fl, 0); g.quadraticCurveTo(-4, -8, 7, 0); g.quadraticCurveTo(-4, 8, -18 * fl, 0); g.fill();
+        g.fillStyle = '#eafffb'; g.beginPath(); g.arc(2, 0, 4.2, 0, TAU); g.fill(); g.shadowBlur = 0; break;
+      }
       case 'wisp': wisp(g, 0, 0, 9, p.aux, t + p.id); break;
       case 'syringe': g.rotate(p.a); g.fillStyle = '#e9eef2'; g.strokeStyle = '#2a2d35'; g.lineWidth = 1; g.beginPath(); g.roundRect(-9, -2.6, 12, 5.2, 1.5); g.fill(); g.stroke(); g.fillStyle = '#7dff6b'; g.fillRect(-6, -1.4, 7, 2.8); g.strokeStyle = '#cfd6de'; g.beginPath(); g.moveTo(3, 0); g.lineTo(10, 0); g.stroke(); g.fillStyle = '#ff5a8a'; g.fillRect(-12, -3.4, 3, 6.8); break;
       case 'skewer': g.rotate(p.a); g.strokeStyle = '#c9a56b'; g.lineWidth = 2; g.beginPath(); g.moveTo(-16, 0); g.lineTo(18, 0); g.stroke(); for (let i = 0; i < 3; i++) { g.fillStyle = i === 1 ? '#6fbf4a' : '#b5562a'; g.strokeStyle = '#3a1a0a'; g.lineWidth = 1; g.beginPath(); g.roundRect(-6 + i * 7, -3.4, 6, 6.8, 1.6); g.fill(); g.stroke(); } break;

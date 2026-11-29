@@ -117,6 +117,37 @@ function railShot(W, p, a, s) {
 }
 
 export const BEH = {
+  // 鍋妹：近戰盾擊 + 挑釁（附近的怪優先打她）+ 守護光環（身邊隊友減傷）+ 反震
+  shield(W, p, w, dt) {
+    const s = w.s, hold = p.buffs.hold;
+    p.tauntR = (hold ? 460 : s.tauntR) * (p.st.area * 0.5 + 0.5);
+    p.guardR = s.guardR * (p.st.area * 0.5 + 0.5); p.guardV = s.guardV;
+    p.thorn = s.thorn * s.dmg; p.thornR = s.thornR; p.thornStun = s.thornStun || 0;
+    BEH.melee(W, p, w, dt);
+  },
+  // 夜梟：追蹤燈火 + 守護連結（替連結的隊友分擔傷害）
+  ward(W, p, w, dt) {
+    const s = w.s;
+    BEH.gun(W, p, w, dt);
+    w.lt = (w.lt || 0) - dt;
+    if (w.lt <= 0) {
+      w.lt = 0.25;
+      const R = s.linkR, cand = [];
+      for (const q of W.players) { if (q === p || q.gone || q.down) continue; const d = dist2(p.x, p.y, q.x, q.y); if (d <= R * R) cand.push([d, q]); }
+      cand.sort((a, b) => a[0] - b[0]);
+      w.links = cand.slice(0, s.linkN).map((c) => c[1]);
+      for (const q of w.links) { q.ward = { src: p, t: W.time + 0.6, share: s.share, cost: s.shareCost }; if (s.linkRegen) addBuff(q, 'lamp', { t: 0.6, regen: s.linkRegen * p.st.heal }); }
+      w.fxT = (w.fxT || 0) - 0.25;
+      if (w.fxT <= 0) { w.fxT = 1; for (const q of w.links) W.emit('l', p.x | 0, (p.y - 30) | 0, q.x | 0, (q.y - 26) | 0, 2); }
+      if (!w.links.length && p.shield > 0) addBuff(p, 'vigil', { t: 0.5, dmg: s.soloDmg });       // 單人：有護盾時傷害提升
+    }
+    w.st = (w.st === undefined ? 3 : w.st) - dt;
+    if (w.st <= 0) {                               // 定期的小護盾（單人時也有，才吃得到上面的加成）
+      w.st = s.selfCd;
+      const give = (q) => { q.shield = Math.min(q.st.maxHp * 0.4, q.shield + q.st.maxHp * s.selfShield * p.st.heal); W.emit('r', q.x | 0, q.y | 0, 40, 5); };
+      give(p); if (s.linkShield) for (const q of w.links || []) give(q);
+    }
+  },
   // 進化：聖療光鏈 —— 持續連住附近敵人（傷害）與最需要治療的隊友（補血）
   chain(W, p, w, dt) {
     const s = w.s;

@@ -182,5 +182,23 @@ C({
   ult: { id: 'nf_judgment', name: '爐天焚世・龍炎天誅', charge: 210, desc: '巨大龍炎吞沒周圍 8 秒，全隊傷害提升 50%。' },
 });
 
+// ───────── 守護（組隊向：坦克 / 護盾）─────────
+C({
+  id: 'guomei', name: '鍋妹', en: 'GUO MEI', role: 'support', cls: 'Shielder', species: '現代普通少女',
+  hp: 210, speed: 140, armor: 5, weapon: 'woklid', unlock: 0,
+  quote: '急什麼？先擋一下，等我這鍋炒完。',
+  desc: '坦克型輔助。拿大鍋蓋當盾：附近的怪會優先打她，站在她身邊的隊友受到的傷害減少；被打到時鍋蓋會把傷害震回去。',
+  skill: { id: 'gm_hold', name: '鍋蓋堅守', cd: 12, desc: '舉起鍋蓋 3 秒：自己受到的傷害 -70%，並敲鍋把大範圍的敵人全部引過來。' },
+  ult: { id: 'gm_wall', name: '銅牆鐵鍋', charge: 200, desc: '大鍋倒扣成屏障 6 秒：擋下所有飛進來的敵方子彈，屏障內隊友受到的傷害 -50%，並震退周圍敵人。' },
+});
+C({
+  id: 'yexiao', name: '夜梟', en: 'YE XIAO', role: 'support', cls: 'Guardian', species: '擬人化貓頭鷹',
+  hp: 125, speed: 150, armor: 1, weapon: 'lantern', unlock: 0,
+  quote: '夜再長，燈在，人就在。',
+  desc: '守護型輔助。提燈射出追蹤的燈火；自動與最近的隊友連結，替他分擔傷害。沒有隊友時，身上有護盾就會提升自己的傷害。',
+  skill: { id: 'yx_ward', name: '守夜之羽', cd: 12, desc: '為附近所有隊友（含自己）套上一層護盾。' },
+  ult: { id: 'yx_aegis', name: '不落之燈', charge: 210, desc: '拉起倒地的隊友；8 秒內全隊每人可以擋下一次致命傷並回復生命。' },
+});
+
 // 角色熟練度：每一階的累積需求與加成（之後要加專屬天賦可直接擴充這張表）
 export const MASTERY = { maxRank: 10, need: (rank) => 80 + rank * 70, perRank: { hp: 0.03, dmg: 0.03 } };

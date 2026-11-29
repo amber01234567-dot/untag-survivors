@@ -341,6 +341,33 @@ W('sub_nova', {
   ],
 });
 
+// ───────── 守護型角色 ─────────
+W('woklid', {
+  name: '大鍋蓋', glyph: '蓋', beh: 'shield', fx: 'heavy',
+  base: { dmg: 24, cd: 0.95, range: 100, arc: 2.7, kb: 320, tauntR: 230, guardR: 190, guardV: 0.15, thorn: 0.6, thornR: 90, armorAdd: 0 },
+  lv: [
+    ['傷害 +25%', { m: { dmg: 1.25 } }],
+    ['挑釁範圍 +25%、守護範圍 +20%', { m: { tauntR: 1.25, guardR: 1.2 } }],
+    ['反震傷害 +60%，並短暫暈眩', { m: { thorn: 1.6 }, s: { thornStun: 0.4 } }],
+    ['身邊隊友減傷提升至 22%', { s: { guardV: 0.22 } }],
+    ['護甲 +3、攻擊範圍 +20%', { a: { armorAdd: 3 }, m: { range: 1.2 } }],
+    ['傷害 +35%，每 3 次盾擊震出一圈衝擊波', { m: { dmg: 1.35 }, s: { combo: 3, comboMul: 1.5, comboR: 150, comboSpin: 1, comboStun: 0.5 } }],
+  ],
+});
+W('lantern', {
+  name: '守夜提燈', glyph: '燈', beh: 'ward', proj: 'lampfire',
+  base: { dmg: 15, cd: 0.85, count: 2, spread: 0.5, speed: 440, pierce: 0, life: 1.7, range: 520, homing: 6,
+    linkR: 460, linkN: 1, share: 0.3, shareCost: 0.5, soloDmg: 0.2, selfShield: 0.06, selfCd: 6 },
+  lv: [
+    ['傷害 +25%', { m: { dmg: 1.25 } }],
+    ['燈火 +1', { a: { count: 1 } }],
+    ['分擔比例提升至 40%，連結距離 +20%', { s: { share: 0.4 }, m: { linkR: 1.2 } }],
+    ['每 6 秒為自己與連結的隊友補上一層小護盾', { s: { linkShield: 1 } }],
+    ['燈火 +1、冷卻 -12%', { a: { count: 1 }, m: { cd: 0.88 } }],
+    ['同時連結 2 名隊友，自己承擔的部分再減半', { s: { linkN: 2, shareCost: 0.25 } }],
+  ],
+});
+
 // ───────── 武器進化 ─────────
 // 條件：專屬武器升滿 + 指定被動達 EVO_NEED 級 → 下次升級保證出現金色「進化」卡。
 // EVO(原武器, 新武器 id, 對應被動, def)：新武器以原武器滿級數值為底，再套 mod（m 乘 / a 加 / s 設定）。
@@ -492,6 +519,19 @@ EVO('beads', 'dharmawheel', 'armor', {
   evoDesc: '佛珠合成一個巨大的金色法輪：環繞範圍更大、碾過的敵人被緩速，並定期飛出去輾過敵群再飛回來',
   ult: { id: 'al_wheel', name: '法輪常轉', desc: '巨大法輪從天而降碾壓戰場並持續轉動，全場敵人定身，隊友獲得護盾。' },
   mod: { m: { dmg: 4.2, radius: 1.25 }, s: { count: 1, hitCd: 0.24, wheelR: 58, throwCd: 4.5, throwDist: 430, throwDmg: 1.6 } },
+});
+
+EVO('woklid', 'firewok', 'armor', {
+  name: '鑊氣大鐵鍋', glyph: '鑊', fx: 'heavy',
+  evoDesc: '鍋蓋換成一口燒得通紅的大鐵鍋：每次盾擊都甩出一道火焰並點燃敵人，挑釁範圍更大、反震更痛',
+  ult: { id: 'gm_feast', name: '大鍋快炒', desc: '把全場的敵人吸到面前，掄起大鐵鍋一口氣翻炒：巨量傷害並暈眩，全隊獲得護盾。' },
+  mod: { m: { dmg: 1.35, tauntR: 1.3, thorn: 1.8, range: 1.1 }, s: { waveEvery: 1, waveDmg: 0.7, dot: 12, dotEl: 1, dotDur: 3, guardV: 0.28 } },
+});
+EVO('lantern', 'everlamp', 'mend', {
+  name: '長明燈', glyph: '明', proj: 'lampfire',
+  evoDesc: '提燈化為懸在頭上的長明燈：燈火更多、會貫穿敵人；同時連結所有隊友，被連結的隊友持續回血',
+  ult: { id: 'yx_night', name: '永夜守望', desc: '長明燈照亮全場：敵人被震懾暈眩並受傷，倒地的隊友站起，全隊獲得護盾與一次擋下致命傷的守護。' },
+  mod: { m: { dmg: 1.3, cd: 0.9, linkR: 1.3 }, a: { count: 2, pierce: 2 }, s: { linkN: 3, share: 0.45, linkRegen: 2.5, linkShield: 1 } },
 });
 
 // ───── 章節副武器：打倒特定首領後永久解鎖（unlock = 關卡 id，玩家事先不知道是哪一隻）。帶屬性 el：帶著上場時，對被該屬性克制的怪傷害 +1% ─────

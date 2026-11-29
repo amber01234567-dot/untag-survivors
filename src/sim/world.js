@@ -335,6 +335,14 @@ export class World {
     let foeRes = 0;
     if (this.foe) { foeRes = Math.min(0.75, (p.gs && p.gs.resist[this.el]) || 0); amount *= (1 + (this.foe.dmg || 0)) * (1 - foeRes); }      // 屬性怪：金屬性較痛；同屬性防具減傷
     amount = Math.max(1, amount - p.st.armor);
+    // 減傷：自己的減傷增益、鍋妹的守護光環（取最高的一個，不疊加）
+    { let dr = 0; for (const k in p.buffs) if (p.buffs[k].dr > dr) dr = p.buffs[k].dr;
+      let g = 0; for (const q of this.players) if (q !== p && q.guardV && !q.down && !q.gone && dist2(p.x, p.y, q.x, q.y) <= q.guardR * q.guardR && q.guardV > g) g = q.guardV;
+      if (dr || g) amount = Math.max(1, amount * (1 - dr) * (1 - g)); }
+    // 夜梟的守護連結：一部分傷害轉給夜梟（他只吃其中一部分，而且不會因此倒地）
+    if (p.ward && p.ward.t >= this.time) { const s2 = p.ward.src; if (s2 && !s2.down && !s2.gone) { const sh = amount * p.ward.share; amount -= sh; const c = sh * p.ward.cost; if (s2.shield > 0) { const a = Math.min(s2.shield, c); s2.shield -= a; s2.hp = Math.max(1, s2.hp - (c - a)); } else s2.hp = Math.max(1, s2.hp - c); s2.stats.taken += c; s2.stats.guard = (s2.stats.guard || 0) + sh; s2.hurt = Math.max(s2.hurt, 0.1); } }
+    // 鍋妹的反震
+    if (p.thorn && !(p.thornCd > this.time)) { p.thornCd = this.time + 0.35; this.aoe(p.x, p.y, p.thornR, p.thorn, p, { kb: 180, stun: p.thornStun, noFx: true }); this.emit('r', p.x | 0, p.y | 0, p.thornR, 3); }
     if (this.foe) this.foeDebuff(p, amount, 1 - foeRes);
     if (p.shield > 0) { const a = Math.min(p.shield, amount); p.shield -= a; amount -= a; }
     if (amount <= 0) return;
@@ -342,7 +350,8 @@ export class World {
     this.emit('d', p.x | 0, (p.y - 40) | 0, Math.round(amount), 3);
     if (p.hp <= 0) {
       p.hp = 0;
-      if (p.revives > 0) { p.revives--; this.revive(p, 0.5, true); this.emit('t', p.x | 0, (p.y - 60) | 0, '不死鳥！', 3); }
+      if (p.buffs.aegis) { delete p.buffs.aegis; p.hp = p.st.maxHp * 0.35; p.invuln = 2; this.emit('t', p.x | 0, (p.y - 60) | 0, '不落之燈！', 2); this.emit('r', p.x | 0, p.y | 0, 120, 5); }
+      else if (p.revives > 0) { p.revives--; this.revive(p, 0.5, true); this.emit('t', p.x | 0, (p.y - 60) | 0, '不死鳥！', 3); }
       else { p.down = true; p.reviveP = 0; p.stats.downs++; this.emit('t', p.x | 0, (p.y - 60) | 0, '倒地', 3); this.emit('a', 'down'); }
     }
   }
