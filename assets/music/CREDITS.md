@@ -12,5 +12,7 @@
 | series5.mp3 | 系列五 瘴氣毒沼（13–15 章） | Q…BGM |
 | series6.mp3 | 系列六 黃金神殿（16–18 章） | Q…BGM |
 | series7.mp3 | 系列七 浮空風島（19–21 章） | Q…BGM |
+| series8.mp3 | 系列八 巨岩峽谷（22–24 章） | Q…BGM_2 |
+| series9.mp3 | 系列九 雷雲尖塔（25–27 章） | Q…BGM_1 |
 
 首領戰沿用該關的戰鬥曲。換歌或調整對應：改 `src/core/audio.js` 的 `TRACKS`。
