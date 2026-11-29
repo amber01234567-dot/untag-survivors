@@ -134,7 +134,7 @@ export function setVolume(v) { vol = v; if (sfxBus) sfxBus.gain.value = v * SFX_
 
 // ───── 背景音樂 ─────
 // TRACKS：情境 → assets/music/ 內的檔名。檔案不存在時安靜略過。換歌只要換檔案或改這張表。
-export const TRACKS = { menu: 'menu', s1: 'series1', s2: 'series2' };      // 沒有列出的情境（例如 boss）沿用當下正在播的曲子      // 兩個情境指到同一個檔案時不會重播
+export const TRACKS = { menu: 'menu', s1: 'series1', s2: 'series2', s3: 'series3', s4: 'series4', s5: 'series5', s6: 'series6', s7: 'series7' };      // 沒有列出的情境（例如 boss）沿用當下正在播的曲子      // 兩個情境指到同一個檔案時不會重播
 const MUSIC_GAIN = 0.38, SFX_GAIN = 1.7;      // 音樂壓低、音效拉高，打擊聲才不會被蓋住
 const players = {};
 let want = null, cur = null;
