@@ -1,4 +1,0 @@
-Use your image generation tool to create ONE image and save it as evo_tiger.png in the current directory. Do not write code to draw it; generate it with the image tool.
-Image: a game summon sprite of a TIGER that is the matching PARTNER of the lion in the first attached image. Copy the lion's exact drawing style, pose, viewing angle, proportions, body size, line weight and level of detail, but make it a tiger: orange fur with black stripes, white muzzle and belly, no mane, a golden bell collar instead of the lion's accessories, same fierce-but-cute expression. Same facing direction as the lion, same canvas framing, so the two look like a pair standing side by side.
-Art style: 2D ANIME / cartoon animation style: clean dark lineart, CEL SHADING with 2-3 flat tones. NOT 3D. The background MUST be fully transparent (alpha 0): no backdrop, no ground, no shadow, no text.
-After saving, print the file path.
