@@ -11,7 +11,7 @@ export const SKINS = [
   { id: 'pjstar', name: '星月睡衣', price: 25000 },
   { id: 'pjdino', name: '恐龍睡衣', price: 25000 },
   { id: 'pjlazy', name: '居家懶人', price: 25000 },
-  { id: 'xmas', name: '聖誕限定', price: 35000, limited: [12, 1, 1, 5], scale: 1.04 },
+  { id: 'xmas', name: '聖誕限定', price: 35000, limited: [12, 20, 1, 5], scale: 1.04 },
   { id: 'untaga', name: 'UNTAG・NÏ MA JIAO', price: 35000, brand: true },
   { id: 'untagb', name: 'UNTAG・NO TAG', price: 35000, brand: true },
   { id: 'untagc', name: 'UNTAG・404', price: 35000, brand: true },

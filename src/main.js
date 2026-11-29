@@ -103,7 +103,7 @@ requestAnimationFrame(loop);
 
 await loadSprites();
 // 其餘（怪物、特效、進化造型）在背景載入，不擋主選單；真的開打前會等它們載完
-app.assetsReady = Promise.all([loadEnemySprites(), loadFxSprites(), loadSpritesRest()]); app.assetsReady.then(() => { app.assetsLoaded = true; });                      // 圖片立繪要先載好，選單上的頭像才畫得出來
+app.assetsReady = Promise.all([loadEnemySprites(), loadFxSprites()]); app.assetsReady.then(() => { app.assetsLoaded = true; loadSpritesRest(); });      // 進化造型（約 4MB）不擋開場：等怪物與特效載完才在背景抓，還沒到就先用原造型                      // 圖片立繪要先載好，選單上的頭像才畫得出來
 // 啟動畫面。?quick=1-1,tingge 直接開一場單人（開發用）
 if (qs.get('set')) window.__SET = qs.get('set');
 if (qs.get('quick')) {

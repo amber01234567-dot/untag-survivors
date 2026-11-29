@@ -13,8 +13,8 @@ open(os.path.join(ROOT, 'dist/play.html'), 'w').write('<title>LUHAI 測試版</t
 import base64, glob, json
 ui = {}
 for d in ('icons', 'skills'):
-    for f in sorted(glob.glob(os.path.join(ROOT, 'assets/ui', d, '*.png'))):
-        ui[d + '/' + os.path.basename(f)[:-4]] = 'data:image/png;base64,' + base64.b64encode(open(f, 'rb').read()).decode()
+    for f in sorted(glob.glob(os.path.join(ROOT, 'assets/ui', d, '*.webp'))):
+        ui[d + '/' + os.path.basename(f)[:-5]] = 'data:image/webp;base64,' + base64.b64encode(open(f, 'rb').read()).decode()
 en = {os.path.basename(f)[:-5]: 'data:image/webp;base64,' + base64.b64encode(open(f, 'rb').read()).decode() for f in sorted(glob.glob(os.path.join(ROOT, 'assets/enemies/*.webp')))}
 open(os.path.join(ROOT, 'dist/ui-inline.js'), 'w').write('window.__UI = ' + json.dumps(ui) + ';\nwindow.__EN = ' + json.dumps(en) + ';')
 print('內嵌怪物圖', len(en))

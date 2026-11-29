@@ -170,7 +170,7 @@ export class Screens {
     for (const n of ch.nodes) for (const id of n.next) { const m = STAGES[id], on = cleared[n.id]; roads += `<line x1="${px(n)}%" y1="${py(n)}%" x2="${px(m)}%" y2="${py(m)}%" class="${on ? 'on' : ''}"/>`; }
     const nodes = ch.nodes.map((n) => {
       const cl = cleared[n.id] || 0, un = nodeOpen(n.id, cleared);
-      const ic = `<img src="assets/ui/nodes/n_${un ? n.kind : 'lock'}.png" alt="">`, stars = '★'.repeat(cl) + '☆'.repeat(3 - cl);
+      const ic = `<img src="assets/ui/nodes/n_${un ? n.kind : 'lock'}.webp" alt="">`, stars = '★'.repeat(cl) + '☆'.repeat(3 - cl);
       const cls = `${un ? (cl ? 'cleared' : 'open') : 'locked'} ${n.id === lb.sel.stage ? 'sel' : ''} k-${n.kind}`, pos = `left:${px(n)}%;top:${py(n)}%;--c:${KIND_COL[n.kind]}`;
       return `<button class="rnode nmed ${cls}" style="${pos}" data-a="node" data-v="${n.id}"><div class="badge">${ic}</div><div class="nm"><b>${n.id}</b> ${n.name}</div><div class="stars">${stars}</div></button>`;
     }).join('');
