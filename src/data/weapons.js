@@ -356,7 +356,7 @@ W('woklid', {
 });
 W('lantern', {
   name: '守夜提燈', glyph: '燈', beh: 'ward', proj: 'lampfire',
-  base: { dmg: 15, cd: 0.85, count: 2, spread: 0.5, speed: 440, pierce: 0, life: 1.7, range: 520, homing: 6,
+  base: { dmg: 24, cd: 0.8, count: 2, spread: 0.5, speed: 440, pierce: 1, life: 1.7, range: 520, homing: 6,
     linkR: 460, linkN: 1, share: 0.3, shareCost: 0.5, soloDmg: 0.2, selfShield: 0.06, selfCd: 6 },
   lv: [
     ['傷害 +25%', { m: { dmg: 1.25 } }],
@@ -531,7 +531,7 @@ EVO('lantern', 'everlamp', 'mend', {
   name: '長明燈', glyph: '明', proj: 'lampfire',
   evoDesc: '提燈化為懸在頭上的長明燈：燈火更多、會貫穿敵人；同時連結所有隊友，被連結的隊友持續回血',
   ult: { id: 'yx_night', name: '永夜守望', desc: '長明燈照亮全場：敵人被震懾暈眩並受傷，倒地的隊友站起，全隊獲得護盾與一次擋下致命傷的守護。' },
-  mod: { m: { dmg: 1.3, cd: 0.9, linkR: 1.3 }, a: { count: 2, pierce: 2 }, s: { linkN: 3, share: 0.45, linkRegen: 2.5, linkShield: 1 } },
+  mod: { m: { dmg: 1.0, cd: 0.9, linkR: 1.3 }, a: { count: 1, pierce: 1 }, s: { linkN: 3, share: 0.45, linkRegen: 2.5, linkShield: 1 } },
 });
 
 // ───── 章節副武器：打倒特定首領後永久解鎖（unlock = 關卡 id，玩家事先不知道是哪一隻）。帶屬性 el：帶著上場時，對被該屬性克制的怪傷害 +1% ─────
