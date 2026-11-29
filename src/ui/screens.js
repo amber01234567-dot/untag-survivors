@@ -46,6 +46,15 @@ function mount(root) { root.querySelectorAll('i[data-p]').forEach((el) => el.rep
 const objLine = (o) => (o.t === 'kill' ? `殲滅 ${Math.round(o.n * 1.8)} 名敵人` : o.t === 'survive' ? `撐過 ${o.s} 秒` : o.t === 'nests' ? `摧毀 ${o.n} 個巢穴` : o.t === 'elite' ? `擊敗菁英「${ENEMIES[o.who].name}」` : o.t === 'boss' ? `擊敗首領「${ENEMIES[o.who].name}」` : o.t === 'goblins' ? `${o.s} 秒內盡量攔截運鈔鼠` : '寶藏');
 
 const nodeOpen = (id, cleared) => DEV || nodeUnlocked(id, cleared);      // 測試模式：所有關卡都能選
+// 大廳玩家欄的配置小圖示：武器屬性、套裝、御守、造型
+function slotCfg(p) {
+  const b = p.bonus || {}, gs = gearSummary(b.gear), out = [];
+  if (gs.acc) out.push(`<span class="cfg" style="--c:${EL[gs.acc].color}" title="武器屬性">${EL[gs.acc].name}</span>`);
+  if (gs.set) out.push(`<span class="cfg" style="--c:${EL[gs.set].color}" title="套裝">${EL[gs.set].set}</span>`);
+  if (b.charm && CHARM[b.charm[0]]) out.push(`<span class="cfg" style="--c:${CHARM[b.charm[0]].color}" title="御守"><img src="assets/fx/charm_${b.charm[0]}.webp" alt="">${CHARM[b.charm[0]].name}</span>`);
+  if (b.cos && SKIN[b.cos]) out.push(`<span class="cfg" style="--c:#3df2d2" title="造型">${SKIN[b.cos].name}</span>`);
+  return out.length ? `<div class="cfgs">${out.join('')}</div>` : '';
+}
 // 選關畫面：世界地圖上九個系列的位置（百分比）；SER_ART = 已經有主視覺圖的系列
 const SER_POS = { 1: [14, 70], 2: [49, 72], 3: [85, 68], 4: [83, 40], 5: [53, 42], 6: [16, 40], 7: [21, 13], 8: [50, 15], 9: [85, 13] };
 const SER_ART = { 1: 1, 2: 1, 3: 1, 4: 1, 5: 1, 6: 1, 7: 1, 8: 1, 9: 1 };
@@ -78,12 +87,11 @@ export class Screens {
         case 'solo': ses.startSolo(); this.tabFromSel(); this.show('lobby'); break;
         case 'host': app.toast('建立房間中…'); await ses.startHost(); this.tabFromSel(); this.show('lobby'); break;
         case 'join': { const code = (document.getElementById('code').value || '').trim(); if (code.length < 4) return app.toast('請輸入房號'); app.toast('連線中…'); await ses.join(code); this.tabFromSel(); this.show('lobby'); break; }
-        case 'loadout': this.back = this.cur; this.show('loadout'); break;
+        case 'loadout': this.back = this.loBack = this.cur === 'lobby' ? 'lobby' : 'home'; this.show('loadout'); break;
         case 'lpick': if (save.isUnlocked(v)) { save.data.char = v; this.sel = v; save.write(); if (ses.lobby.players.length) ses.updateMe(); this.refresh(); } break;
         case 'ltab': this.ltab = v; this.refresh(); break;
-        case 'roster': this.back = this.cur; this.sel = save.data.char; this.show('roster'); break;
+        case 'roster': case 'gear': this.back = this.loBack = this.cur === 'lobby' ? 'lobby' : 'home'; this.show('loadout'); break;      // 舊的角色頁 / 裝備頁都併進整備頁
         case 'talents': this.back = this.cur; this.show('talents'); break;
-        case 'gear': this.back = this.cur; this.show('gear'); break;
         case 'evosel': save.setEvoSel(this.sel, v); sfx('click'); if (ses.lobby.players.length && this.sel === save.data.char) ses.updateMe(); this.refresh(); break;
         case 'subsel': if (!save.toggleSub(v)) app.toast('最多選 4 把'); else sfx('click'); if (ses.lobby.players.length) ses.updateMe(); this.refresh(); break;
         case 'gchar': save.data.char = v; save.write(); if (ses.lobby.players.length) ses.updateMe(); this.refresh(); break;
@@ -91,7 +99,7 @@ export class Screens {
         case 'equipset': { const c = save.data.char; for (const s of SLOTS) if (save.star(c, v, s.id)) save.setEquip(c, s.id, v); if (ses.lobby.players.length) ses.updateMe(); this.refresh(); break; }
         case 'unequip': { const c = save.data.char; for (const s of SLOTS) save.setEquip(c, s.id, null); if (ses.lobby.players.length) ses.updateMe(); this.refresh(); break; }
         case 'geartest': { const c = save.data.char; if (v === 'clear') { delete save.data.gear[c]; delete save.data.equip[c]; } else for (const e of ELEMENTS) for (const s of SLOTS) { if (v === 'max') (save.data.gear[c] || (save.data.gear[c] = {}))[e.id + '_' + s.id] = MAX_STAR; else save.addGear(c, e.id, s.id); } save.write(); if (ses.lobby.players.length) ses.updateMe(); this.refresh(); break; }
-        case 'back': this.show(this.back === 'lobby' && ses.lobby.players.length ? 'lobby' : 'home'); break;
+        case 'back': if (this.cur === 'shop' && this.back === 'loadout') { this.back = this.loBack || 'home'; this.show('loadout'); break; } this.show(this.back === 'lobby' && ses.lobby.players.length ? 'lobby' : 'home'); break;
         case 'leave': ses.leave(); ses.lobby.players = []; this.show('home'); break;
         case 'tab': this.tab = +v; this.show('lobby'); break;
         case 'series': { const c0 = CHAPTERS.find((c) => (c.series || 1) === +v); if (c0) { this.tab = c0.id; this.show('lobby'); } break; }
@@ -102,9 +110,7 @@ export class Screens {
         case 'ready': ses.updateMe(!ses.me().ready); break;
         case 'launch': ses.launch(); break;
         case 'copy': { const url = location.origin + location.pathname + '?room=' + ses.code + (NET_KIND === 'local' ? '&net=local' : ''); try { await navigator.clipboard.writeText(url); app.toast('已複製邀請連結'); } catch (e) { app.toast('房號：' + ses.code); } break; }
-        case 'pick': this.sel = v; this.show('roster'); break;
-        case 'use': save.data.char = v; save.write(); if (ses.lobby.players.length) ses.updateMe(); this.show('roster'); break;
-        case 'buy': if (save.unlock(v)) { app.toast('已解鎖 ' + CHARS[v].name); sfx('chest'); } else app.toast('金幣不足'); this.show('roster'); break;
+        case 'buy': if (save.unlock(v)) { app.toast('已解鎖 ' + CHARS[v].name); sfx('chest'); } else app.toast('金幣不足'); this.show('loadout'); break;
         case 'talent': if (save.buyTalent(v)) { sfx('levelup'); if (ses.lobby.players.length) ses.updateMe(); } else app.toast('金幣不足'); this.refresh(); break;
         case 'sheet': { const lb = document.createElement('div'); lb.className = 'lightbox'; lb.innerHTML = `<img src="assets/sheets/${v}.jpg" alt="">`; lb.onclick = () => lb.remove(); document.body.appendChild(lb); break; }
         case 'reset': if (confirm('確定要清除所有存檔進度嗎？\n（建議先到「存檔備份」匯出一份）')) { save.reset(); this.show('home'); } break;
@@ -117,6 +123,9 @@ export class Screens {
         case 'skinset': { const c = CHARS[this.sel] ? this.sel : save.data.char; save.setSkin(c, save.skinFor(c) === v ? '' : v); if (ses.lobby.players.length) ses.updateMe(); this.refresh(); break; }
         case 'wzoom': this.mapZoom = true; this.tab = (CHAPTERS.filter((c) => (c.series || 1) === +v).filter((c) => nodeOpen(c.nodes[0].id, ses.lobby.cleared || {})).pop() || CHAPTERS.find((c) => (c.series || 1) === +v)).id; this.show('lobby'); break;
         case 'wback': this.mapZoom = false; this.show('lobby'); break;
+        case 'help': this.back = this.cur; this.show('help'); break;
+        case 'htab': this.htab = v; this.refresh(); break;
+        case 'goshop': this.back = 'loadout'; this.shopTab = v; this.show('shop'); if (v === 'skin') this.loadSkinPics(); break;
         case 'backup': this.back = 'home'; this.bkMsg = ''; this.show('backup'); break;
         case 'bkcopy': {
           const code = save.exportCode(), ta = this.el.querySelector('#bkout');
@@ -204,11 +213,10 @@ export class Screens {
         <button class="btn wide" data-a="host">建立房間（最多 4 人）</button>
         <input class="field" id="code" maxlength="5" placeholder="輸入房號" value="${esc(room)}" style="width:100%;text-transform:uppercase;letter-spacing:.2em">
         <button class="btn" data-a="join">加入房間</button>
-        <button class="btn ghost wide" data-a="loadout" style="border-color:var(--teal);color:var(--teal)">整備（新・試作）</button>
-        <button class="btn ghost" data-a="roster">角色</button>
+        <button class="btn ghost" data-a="loadout">整備</button>
         <button class="btn ghost" data-a="talents">天賦強化</button>
-        <button class="btn ghost" data-a="gear">裝備</button>
         <button class="btn ghost" data-a="shop">商城</button>
+        <button class="btn ghost" data-a="help">遊戲說明</button>
       </div>
       <div class="sound"><button class="btn small ghost" data-a="vol" data-v="music">♪ 音樂：${lv(st.music)}</button><button class="btn small ghost" data-a="vol" data-v="sfx">🔊 音效：${lv(st.sfx)}</button></div>
       <div class="foot">WASD / 方向鍵移動・自動攻擊・空白鍵 技能・Q 寶具　｜　<a data-a="backup" style="cursor:pointer;text-decoration:underline">存檔備份</a>　｜　<a data-a="reset" style="cursor:pointer;text-decoration:underline">清除存檔</a>　｜　© 2026 LUHAI 倖存戰線・版權所有</div>
@@ -226,7 +234,7 @@ export class Screens {
       const c = CHARS[p.charId] || CHARS.tingge;
       const cos = (p.bonus && p.bonus.cos) || '';
       if (cos) wantSets.push([c.id, cos]);
-      return `<div class="slot" style="--c:${SLOT_COLORS[i]}"><i data-p="${c.id}" data-s="52" data-set="${cos}"></i><div><div class="nm">${esc(p.name)}${p.id === ses.myId ? '（你）' : ''}</div><div class="ch">${c.name}・${ROLES[c.role].name}　熟練 ${p.rank | 0}</div></div>
+      return `<div class="slot" style="--c:${SLOT_COLORS[i]}"><i data-p="${c.id}" data-s="52" data-set="${cos}"></i><div><div class="nm">${esc(p.name)}${p.id === ses.myId ? '（你）' : ''}</div><div class="ch">${c.name}・${ROLES[c.role].name}　熟練 ${p.rank | 0}</div>${slotCfg(p)}</div>
         <div class="st" style="color:${p.away ? '#ff9a5a' : p.host ? 'var(--gold2)' : p.ready ? 'var(--green)' : 'var(--dim)'}">${p.away ? '暫離中' : p.host ? '房主' : p.ready ? '已準備' : '未準備'}</div></div>`;
     }).join('');
     { const key = wantSets.map((x) => x.join('_')).join(','); if (key && this._lobbySets !== key) { this._lobbySets = key; Promise.all(wantSets.map(([c, k]) => loadSet(c, k))).then(() => { if (this.cur === 'lobby') this.refresh(); }); } }
@@ -248,7 +256,7 @@ export class Screens {
     const allReady = ses.canLaunch();
     return `<div class="page">
       <div class="topbar"><button class="btn small ghost" data-a="leave">← 離開</button><div class="title">${ses.mode === 'solo' ? '單人出擊' : '作戰大廳'}</div><div class="sp"></div><div class="coin gold" style="font-weight:700">${save.data.coins}</div>
-        <button class="btn small" data-a="loadout" style="border-color:var(--teal);color:var(--teal)">整備（新）</button><button class="btn small" data-a="roster">更換角色</button><button class="btn small" data-a="talents">天賦</button><button class="btn small" data-a="shop">商城</button><button class="btn small" data-a="gear">裝備</button></div>
+        <button class="btn small" data-a="loadout">整備</button><button class="btn small" data-a="talents">天賦</button><button class="btn small" data-a="shop">商城</button><button class="btn small ghost" data-a="help">說明</button></div>
       <div class="lobby-grid ${!this.mapZoom && host ? 'world' : ''}">
         <div class="panel party">${ses.mode !== 'solo' ? `<div class="roomcode"><div class="sub">ROOM CODE</div><b>${ses.code}</b><div><button class="btn small ghost" data-a="copy" style="margin-top:6px">複製邀請連結</button></div></div>` : ''}${slots}
           ${ses.mode !== 'solo' ? '<div class="dim" style="font-size:11px;line-height:1.6">把房號或邀請連結傳給朋友即可加入。房主的瀏覽器就是主機，請保持分頁開啟。</div>' : ''}</div>
@@ -291,37 +299,6 @@ export class Screens {
     }
   }
 
-  // ───────── 角色圖鑑 ─────────
-  roster() {
-    const cur = save.data.char, sel = CHARS[this.sel] || CHARS[cur];
-    const groups = Object.keys(ROLES).map((r) => `<div class="role-h" style="--c:${ROLES[r].color}">${ROLES[r].name}</div><div class="cgrid">${CHAR_LIST.filter((c) => c.role === r).map((c) => {
-      const un = save.isUnlocked(c.id);
-      return `<button class="ccard ${c.id === sel.id ? 'sel' : ''} ${c.id === cur ? 'cur' : ''} ${un ? '' : 'lock'}" style="--c:${ROLES[r].color}" data-a="pick" data-v="${c.id}">${P(c.id, 72)}<div class="nm">${c.name}</div><div class="${un ? 'wp' : 'cost coin'}">${un ? WEAPONS[c.weapon].name : c.unlock}</div></button>`;
-    }).join('')}</div>`).join('');
-    const w = WEAPONS[sel.weapon], un = save.isUnlocked(sel.id), rank = save.rank(sel.id), need = MASTERY.need(rank), xp = save.charXp(sel.id), col = ROLES[sel.role].color;
-    return `<div class="page">
-      <div class="topbar"><button class="btn small ghost" data-a="back">← 返回</button><div class="title">角色</div><div class="sp"></div><div class="coin gold" style="font-weight:700">${save.data.coins}</div></div>
-      <div class="roster-grid">
-        <div class="panel cards scroll">${groups}</div>
-        <div class="panel detail scroll" style="--c:${col}">
-          <div class="head">${P(sel.id, 110)}<div><div class="sub">${sel.en}</div><h2>${sel.name}</h2><div style="margin-top:4px"><span class="tag" style="--c:${col}">${ROLES[sel.role].name}</span> <span class="tag">${sel.cls}</span>${sel.species !== '—' ? ` <span class="tag">${sel.species}</span>` : ''}</div></div></div>
-          ${sel.quote ? `<div class="quote">「${sel.quote}」</div>` : ''}
-          <div style="font-size:13px;line-height:1.6">${sel.desc}</div>
-          ${hasLook(sel.id) ? '' : '<div class="tag" style="--c:var(--gold2);align-self:flex-start">外觀待補：收到設定圖後繪製</div>'}
-          <div class="stats"><div><b>${sel.hp}</b>生命</div><div><b>${sel.speed}</b>移速</div><div><b>${sel.armor}</b>護甲</div></div>
-          <div><div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:3px"><span>熟練度 <b style="color:var(--teal)">Rank ${rank}</b>　<span class="dim">每階 生命 / 傷害 +3%</span></span><span class="dim">${rank >= MASTERY.maxRank ? 'MAX' : xp + ' / ' + need}</span></div><div class="bar"><i style="width:${rank >= MASTERY.maxRank ? 100 : xp / need * 100}%"></i></div></div>
-          <div class="kit">${icon('icons/w_' + w.id, w.glyph, col)}<div><b>${w.name}</b>　<span class="dim">專屬武器・自動攻擊</span><ul class="lvlist">${w.lv.map((l, i) => `<li data-l="${i + 2}">${l[0]}</li>`).join('')}</ul></div></div>
-          ${evoKit(w, sel.id)}
-          ${(w.branch || []).map((bid) => { const bw = WEAPONS[bid]; return `<div class="kit">${icon('icons/w_' + bid, bw.glyph, '#ff8a5a')}<div><b>${bw.name}</b>　<span class="dim">路線分支（二選一）</span><br>${bw.branchDesc}<ul class="lvlist">${bw.lv.map((l, i) => `<li data-l="${i + 2}">${l[0]}</li>`).join('')}</ul></div></div>${evoKit(bw, sel.id)}`; }).join('')}
-          <div class="kit">${icon('skills/' + sel.skill.id, '技', '#2de2e6')}<div><b>${sel.skill.name}</b>　<span class="dim">冷卻 ${sel.skill.cd} 秒</span><br>${sel.skill.desc}</div></div>
-          <div class="kit">${icon('skills/' + sel.ult.id, '寶', 'var(--gold2)')}<div><b>${sel.ult.name}</b>　<span class="dim">寶具・擊殺充能</span><br>${sel.ult.desc}</div></div>
-          ${subPanel()}
-          ${sel.sheet ? `<img class="sheet-thumb" src="assets/sheets/${sel.id}.jpg" data-a="sheet" data-v="${sel.id}" alt="${sel.name} 設定圖">` : ''}
-          <div style="margin-top:auto">${un ? `<button class="btn primary" style="width:100%" data-a="use" data-v="${sel.id}" ${sel.id === cur ? 'disabled' : ''}>${sel.id === cur ? '目前出戰中' : '選擇出戰'}</button>` : `<button class="btn primary" style="width:100%" data-a="buy" data-v="${sel.id}" ${save.data.coins >= sel.unlock ? '' : 'disabled'}>解鎖　${sel.unlock} 金幣</button>`}</div>
-        </div>
-      </div></div>`;
-  }
-
   // ───────── 整備：一個角色的所有配置都在這一頁（角色 / 武器 / 裝備 / 御守 / 造型）─────────
   loadout() {
     const cid = CHARS[save.data.char] ? save.data.char : 'tingge', c = CHARS[cid], col = ROLES[c.role].color, tab = this.ltab || 'weapon';
@@ -330,7 +307,7 @@ export class Screens {
     const w = WEAPONS[c.weapon], rank = save.rank(cid), need = MASTERY.need(rank), xp = save.charXp(cid);
     const pct = (x) => Math.round(x * 100) + '%', stars = (n, max = MAX_STAR) => `<span class="gst">${'★'.repeat(n)}${'☆'.repeat(max - n)}</span>`;
     // 要顯示的造型圖用到才載入：載好後重畫一次
-    { const want = (tab === 'skin' ? SKINS.map((x) => x.id) : []).concat(look ? [look] : []), key = cid + ':' + want.join(',');
+    { const want = (tab === 'skin' ? SKINS.filter((x) => save.skinOwned(x.id)).map((x) => x.id) : []).concat(look ? [look] : []), key = cid + ':' + want.join(',');
       if (want.length && this._loKey !== key) { this._loKey = key; Promise.all(want.map((k) => loadSet(cid, k))).then(() => { if (this.cur === 'loadout') this.refresh(); }); } }
     // 左：角色清單
     const chars = Object.keys(ROLES).map((r) => `<div class="role-h" style="--c:${ROLES[r].color}">${ROLES[r].name}</div><div class="lchars">${CHAR_LIST.filter((x) => x.role === r && save.isUnlocked(x.id)).map((x) => `<button class="lchar ${x.id === cid ? 'on' : ''}" style="--c:${ROLES[r].color}" data-a="lpick" data-v="${x.id}">${P(x.id, 56)}<span>${x.name}</span></button>`).join('')}</div>`).join('');
@@ -349,7 +326,10 @@ export class Screens {
           ${chip('御守', cm ? `${CHARM[cm[0]].name} ${'★'.repeat(cm[1])}` : '', cm ? CHARM[cm[0]].color : '', 'charm')}
           ${chip('造型', cos ? SKIN[cos].name : sum.set ? `${EL[sum.set].set}（套裝外觀）` : '原造型', cos ? '#3df2d2' : sum.set ? EL[sum.set].color : '#8f9ab2', 'skin')}
         </div>
-        <div class="dim" style="font-size:11.5px;line-height:1.6">選到的角色就是出戰角色。${c.desc}</div></div>`;
+        ${c.quote ? `<div class="quote" style="width:100%;text-align:left">「${c.quote}」</div>` : ''}
+        <div class="dim" style="font-size:11.5px;line-height:1.6;text-align:left">${c.desc}</div>
+        ${c.sheet ? `<img class="sheet-thumb" src="assets/sheets/${cid}.jpg" data-a="sheet" data-v="${cid}" alt="${c.name} 設定圖">` : ''}
+        <div class="dim" style="font-size:11px">左邊選到的角色就是出戰角色</div></div>`;
     // 右：分頁
     const tabs = [['weapon', '武器'], ['gear', '裝備'], ['charm', '御守'], ['skin', '造型']].map(([v, n]) => `<button class="chtab ${tab === v ? 'on' : ''}" data-a="ltab" data-v="${v}">${n}</button>`).join('');
     let body = '';
@@ -376,17 +356,20 @@ export class Screens {
         <div class="dim" style="font-size:12px;margin-top:10px;line-height:1.8">每個角色有自己的裝備：用哪個角色通關屬性章節，掉的就是那個角色的。點左邊屬性名稱可整套穿上；防具穿滿同屬性三件會換成套裝外觀。<br>克制關係：${['ice', 'fire', 'poison', 'gold', 'wind', 'earth', 'thunder', 'ice'].map((id) => `<b style="color:${EL[id].color}">${EL[id].name}</b>`).join(' → ')}（左邊克制右邊）</div>
         ${DEV ? '<div style="display:flex;gap:6px;margin-top:8px"><button class="btn small" data-a="geartest" data-v="add">測試：全部 +1 星</button><button class="btn small" data-a="geartest" data-v="max">測試：全部 5 星</button><button class="btn small ghost" data-a="geartest" data-v="clear">清空</button></div>' : ''}`;
     } else if (tab === 'charm') {
-      const sel = save.data.charmSel;
-      body = `<div class="dim" style="font-size:12px;margin-bottom:8px">御守全角色共用，出戰時帶 1 個。首領有機率掉落，也可以用金幣購買；重複取得會升星。</div><div class="lcards">${CHARMS.map((x) => {
-        const st = save.charmStar(x.id), max = st >= CHARM_MAX, cost = save.charmCost(x.id), on = sel === x.id;
-        return `<div class="lcard ${on ? 'on' : ''} ${st ? '' : 'locked'}" style="--c:${x.color}"><img src="assets/fx/charm_${x.id}.webp" alt=""><div class="lt"><b>${x.name}</b> ${stars(st, CHARM_MAX)}<div class="ds">${charmDesc(x.id, Math.max(1, st))}</div></div>
-          <div class="la">${st ? `<button class="btn small ${on ? 'primary' : ''}" data-a="charmset" data-v="${x.id}">${on ? '裝備中' : '裝備'}</button>` : ''}${max ? '' : `<button class="btn small ghost" data-a="charmbuy" data-v="${x.id}" ${save.data.coins < cost ? 'disabled' : ''}>${st ? '升星' : '購買'} <span class="coin">${cost}</span></button>`}</div></div>`; }).join('')}</div>`;
+      const sel = save.data.charmSel, own = CHARMS.filter((x) => save.charmStar(x.id) > 0);
+      body = `<div class="lnote"><span>御守全角色共用，出戰時帶 1 個。這裡只列出已經擁有的；購買和升星請到商城。</span><button class="btn small" data-a="goshop" data-v="charm">前往商城</button></div>
+        ${own.length ? `<div class="lcards">${own.map((x) => { const st = save.charmStar(x.id), on = sel === x.id;
+          return `<div class="lcard ${on ? 'on' : ''}" style="--c:${x.color}"><img src="assets/fx/charm_${x.id}.webp" alt=""><div class="lt"><b>${x.name}</b> ${stars(st, CHARM_MAX)}<div class="ds">${charmDesc(x.id, st)}</div></div>
+            <div class="la"><button class="btn small ${on ? 'primary' : ''}" data-a="charmset" data-v="${x.id}">${on ? '裝備中（點擊取下）' : '裝備'}</button></div></div>`; }).join('')}</div>`
+          : '<div class="lempty">還沒有御守。打倒各系列的首領有機率掉落，也可以到商城用金幣購買。</div>'}`;
     } else {
+      const own = SKINS.filter((x) => save.skinOwned(x.id));
       const card = (id, name, sub, act) => `<div class="lskin ${cos === id ? 'on' : ''}"><div class="pic">${id === '' || SPRITE_SHEETS[cid + '_' + id] ? `<i data-p="${cid}" data-s="112" data-set="${id || (sum.set || '-')}"></i>` : '<span class="dim">製作中</span>'}</div><b>${name}</b>${sub ? `<i>${sub}</i>` : ''}${act}</div>`;
-      body = `<div class="dim" style="font-size:12px;margin-bottom:8px">造型是純外觀，買一次全角色都能穿，每個角色各自決定穿哪一套。穿著時屬性套裝的效果照常生效。</div><div class="lskins">
+      body = `<div class="lnote"><span>造型是純外觀，買過的全角色都能穿，每個角色各自決定穿哪一套。這裡只列出已經擁有的；其他款式請到商城。</span><button class="btn small" data-a="goshop" data-v="skin">前往商城</button></div>
+        <div class="lskins">
         ${card('', sum.set ? EL[sum.set].set : '原造型', sum.set ? '套裝外觀' : '', `<button class="btn small ${cos ? '' : 'primary'}" data-a="skinset" data-v="${cos}" ${cos ? '' : 'disabled'}>${cos ? '換回' : '穿著中'}</button>`)}
-        ${SKINS.map((x) => { const own = save.skinOwned(x.id), sale = skinOnSale(x), on = cos === x.id;
-          return card(x.id, x.name, x.limited ? saleText(x) : '', own ? `<button class="btn small ${on ? 'primary' : ''}" data-a="skinset" data-v="${x.id}">${on ? '穿著中' : '穿上'}</button>` : sale ? `<button class="btn small ghost" data-a="skinbuy" data-v="${x.id}" ${save.data.coins < x.price ? 'disabled' : ''}>購買 <span class="coin">${x.price}</span></button>` : '<span class="dim" style="font-size:11px">目前未販售</span>'); }).join('')}</div>`;
+        ${own.map((x) => { const on = cos === x.id; return card(x.id, x.name, '', `<button class="btn small ${on ? 'primary' : ''}" data-a="skinset" data-v="${x.id}">${on ? '穿著中' : '穿上'}</button>`); }).join('')}</div>
+        ${own.length ? '' : '<div class="lempty">還沒有造型，可以到商城看看。</div>'}`;
     }
     return `<div class="page">
       <div class="topbar"><button class="btn small ghost" data-a="back">← 返回</button><div class="title">整備</div><div class="dim" style="font-size:12px">選角色，然後在右邊調整武器、裝備、御守和造型</div><div class="sp"></div><div class="coin gold" style="font-weight:700">${save.data.coins}</div></div>
@@ -394,42 +377,6 @@ export class Screens {
         <div class="panel lo-chars scroll">${chars}</div>
         <div class="panel lo-mid scroll">${mid}</div>
         <div class="panel lo-right"><div class="chtabs" style="padding:0 0 8px">${tabs}</div><div class="lo-body scroll">${body}</div></div>
-      </div></div>`;
-  }
-
-  // ───────── 裝備 ─────────
-  gear() {
-    const cid = save.data.char, c = CHARS[cid], g = save.gearFor(cid), sum = gearSummary(g);
-    const pct = (x) => Math.round(x * 100) + '%', stars = (n) => `<span class="gst">${'★'.repeat(n)}${'☆'.repeat(MAX_STAR - n)}</span>`;
-    if (sum.set && this._gearKey !== cid + sum.set) { const key = cid + sum.set; loadSet(cid, sum.set).then(() => { this._gearKey = key; if (this.cur === 'gear') this.refresh(); }); }      // 套裝圖載入後重畫一次預覽
-    const slots = SLOTS.map((s) => { const it = g[s.id]; return `<div class="gslot" style="--c:${it ? EL[it[0]].color : 'var(--line)'}">${it ? gicon(it[0], s.id, s.glyph) : `<span class="gg">${s.glyph}</span>`}<div><div class="dim" style="font-size:11px">${s.name}</div>${it ? `<b>${gearName(it[0], s.id)}</b> ${stars(it[1])}` : '<span class="dim">未裝備</span>'}</div></div>`; }).join('');
-    // 效果說明
-    const fx = [];
-    if (sum.acc) {
-      const a = ACC[sum.acc], m = sum.accMul, e = EL[sum.acc];
-      const d = { ice: `命中緩速 ${pct(Math.min(0.6, a.slow * m))}，連續命中 ${a.hits} 次凍結 ${a.freeze} 秒`, fire: `命中點燃：每秒造成該次傷害 ${pct(a.dot * m)}，持續 ${a.dur} 秒`, poison: `命中腐蝕 ${a.dur} 秒：每秒 ${pct(a.dot * m)} 傷害，且敵人承受傷害 +${pct(a.vuln * m)}`, gold: `攻擊力 +${pct(a.dmg * m)}`, wind: `移動速度 +${pct(a.speed * m)}`, earth: `防禦 +${Math.round(a.armor * m)}，命中有 ${pct(a.kbChance * m)} 機率擊退`, thunder: `命中有 ${pct(a.chance * m)} 機率連鎖 ${a.targets} 個敵人（${pct(a.frac)} 傷害）並暈眩` }[sum.acc];
-      fx.push(`<div style="color:${e.color}"><b>武器屬性：${e.name}</b>　${d}${sum.set === sum.acc ? `　<span class="tag" style="--c:${e.color}">三件套強化 ×${SET_MUL}</span>` : ''}</div>`);
-      fx.push(`<div class="dim">打 <b style="color:${EL[BEATS[sum.acc]].color}">${EL[BEATS[sum.acc]].name}</b> 屬性怪有克制加成；打 <b style="color:${EL[BEATEN_BY[sum.acc]].color}">${EL[BEATEN_BY[sum.acc]].name}</b> 屬性怪傷害 −${pct(ADV.weak)}</div>`);
-    } else fx.push('<div class="dim">沒有武器配件：武器無屬性</div>');
-    for (const el in sum.adv) fx.push(`<div>對 <b style="color:${EL[BEATS[el]].color}">${EL[BEATS[el]].name}</b> 屬性怪傷害 <b>+${pct(sum.adv[el])}</b>　<span class="dim">（${EL[el].name}裝備）</span></div>`);
-    for (const el in sum.resist) fx.push(`<div><b style="color:${EL[el].color}">${EL[el].name}</b> 屬性怪對你的傷害與負面效果 <b>−${pct(Math.min(0.75, sum.resist[el]))}</b></div>`);
-    if (sum.set) fx.push(`<div style="color:${EL[sum.set].color}"><b>套裝外觀：${EL[sum.set].set}</b></div>`);
-    const have = save.gearCount(cid);
-    const rows = ELEMENTS.map((e) => `<div class="grow" style="--c:${e.color}"><button class="gel" data-a="equipset" data-v="${e.id}" title="整套穿上"><b>${e.name}</b><span>${e.set}</span></button>${SLOTS.map((s) => {
-      const st = save.star(cid, e.id, s.id), on = save.equipped(cid, s.id) === e.id;
-      return `<button class="gitem ${st ? '' : 'none'} ${on ? 'on' : ''}" data-a="equip" data-v="${e.id}_${s.id}" ${st ? '' : 'disabled'}>${gicon(e.id, s.id, s.glyph)}<span class="gn">${s.name}</span>${st ? stars(st) : '<span class="gst dim">未取得</span>'}${on ? '<i>裝備中</i>' : ''}</button>`;
-    }).join('')}</div>`).join('');
-    return `<div class="page">
-      <div class="topbar"><button class="btn small ghost" data-a="back">← 返回</button><div class="title">裝備</div><div class="dim" style="font-size:12px">每個角色有自己的裝備：用哪個角色通關，掉的就是那個角色的</div><div class="sp"></div>
-        ${DEV ? '<button class="btn small" data-a="geartest" data-v="add">測試：全部 +1 星</button><button class="btn small" data-a="geartest" data-v="max">測試：全部 5 星</button><button class="btn small ghost" data-a="geartest" data-v="clear">清空</button>' : ''}</div>
-      <div class="gchars">${CHAR_LIST.filter((x) => save.isUnlocked(x.id)).map((x) => `<button class="gchar ${x.id === cid ? 'on' : ''}" data-a="gchar" data-v="${x.id}" title="${x.name}">${P(x.id, 44)}<span>${save.gearCount(x.id) || ''}</span></button>`).join('')}</div>
-      <div class="gearpage">
-        <div class="panel gleft"><div class="gport"><i data-p="${cid}" data-s="150" data-set="${sum.set || ''}"></i></div><div class="nm" style="font-weight:900;font-size:16px;text-align:center">${c.name}</div>
-          <div class="gslots">${slots}</div><button class="btn small ghost" data-a="unequip">全部卸下</button>
-          <div class="gfx">${fx.join('')}</div></div>
-        <div class="panel gright scroll"><div class="dim" style="font-size:12px;margin-bottom:8px">點裝備穿上／卸下；點左邊屬性名稱可整套穿上。防具穿滿同屬性三件才會改變外觀。重複取得會升星（上限 ${MAX_STAR} 星，每星效果 +15%）。${have ? '' : `<br>${c.name} 目前沒有任何裝備：用 ${c.name} 通關屬性章節有機率掉落防具，首領有機率掉落武器配件。`}</div>
-          <div class="ghead"><span></span>${SLOTS.map((s) => `<span>${s.name}</span>`).join('')}</div>${rows}
-          <div class="dim" style="font-size:12px;margin-top:10px;line-height:1.8">克制關係：${['ice', 'fire', 'poison', 'gold', 'wind', 'earth', 'thunder', 'ice'].map((id) => `<b style="color:${EL[id].color}">${EL[id].name}</b>`).join(' → ')}（左邊克制右邊）<br>克制加成：防具每件 +${pct(ADV.piece)}、同屬性三件 +${pct(ADV.set3)}、武器配件 +${pct(ADV.acc)}、四件全 5 星再 +${pct(ADV.allFive)}（最高 20%）。防具每件抗性 ${pct(RESIST_PER_PIECE)}（隨星數提高）。</div></div>
       </div></div>`;
   }
 
@@ -447,12 +394,12 @@ export class Screens {
         <div class="ds">${st ? charmDesc(c.id, st) : charmDesc(c.id, 1)}</div>
         ${st && !max ? `<div class="nx">下一星：${charmDesc(c.id, st + 1)}</div>` : ''}
         <div class="acts">
-          ${st ? `<button class="btn small ${on ? 'primary' : ''}" data-a="charmset" data-v="${c.id}">${on ? '裝備中' : '裝備'}</button>` : ''}
+          ${on ? '<span class="tag" style="--c:var(--gold2)">裝備中</span>' : st ? '<span class="dim" style="font-size:11px">已擁有</span>' : ''}
           ${max ? '<span class="dim">已滿星</span>' : `<button class="btn small" data-a="charmbuy" data-v="${c.id}" ${coins < cost ? 'disabled' : ''}>${st ? '升星' : '購買'} <span class="coin">${cost}</span></button>`}
         </div></div>`;
     }).join('');
     return `<div class="page">
-      <div class="topbar"><button class="btn small ghost" data-a="back">← 返回</button><div class="title">商城</div><div class="dim" style="font-size:12px">御守：出戰時帶 1 個，全角色共用。重複購買或首領掉落都會升星</div><div class="sp"></div><div class="coin gold" style="font-weight:700">${coins}</div></div>
+      <div class="topbar"><button class="btn small ghost" data-a="back">← 返回</button><div class="title">商城</div><div class="dim" style="font-size:12px">御守：出戰時帶 1 個，全角色共用。重複購買或首領掉落都會升星。買了之後到「整備」裝備</div><div class="sp"></div><div class="coin gold" style="font-weight:700">${coins}</div></div>
       <div class="chtabs" style="padding:0 0 0 2px"><button class="chtab on" data-a="shoptab" data-v="charm">御守</button><button class="chtab" data-a="shoptab" data-v="skin">造型</button></div>
       <div class="shopgrid scroll">${cards}</div></div>`;
   }
@@ -465,16 +412,83 @@ export class Screens {
         <div class="nm">${s.name}</div>
         ${s.limited ? `<div class="nx" style="color:#ff9a9a">${saleText(s)}</div>` : ''}
         <div class="acts">
-          ${own ? (ready ? `<button class="btn small ${on ? 'primary' : ''}" data-a="skinset" data-v="${s.id}">${on ? '穿著中（點擊脫下）' : '穿上'}</button>` : '<span class="dim">已擁有</span>')
+          ${own ? `<span class="tag" style="--c:${on ? 'var(--gold2)' : 'var(--teal)'}">${on ? '已擁有・穿著中' : '已擁有'}</span>`
             : sale ? `<button class="btn small" data-a="skinbuy" data-v="${s.id}" ${coins < s.price ? 'disabled' : ''}>購買 <span class="coin">${s.price}</span></button>` : '<span class="dim">目前未販售</span>'}
         </div></div>`;
     }).join('');
     const chars = CHAR_LIST.filter((c) => save.isUnlocked(c.id)).map((c) => `<button class="chtab ${c.id === ch ? 'on' : ''}" data-a="skinchar" data-v="${c.id}">${c.name}</button>`).join('');
     return `<div class="page">
-      <div class="topbar"><button class="btn small ghost" data-a="back">← 返回</button><div class="title">商城</div><div class="dim" style="font-size:12px">造型：純外觀，買一次全角色都能穿；穿著時屬性套裝的效果照常生效</div><div class="sp"></div><div class="coin gold" style="font-weight:700">${coins}</div></div>
+      <div class="topbar"><button class="btn small ghost" data-a="back">← 返回</button><div class="title">商城</div><div class="dim" style="font-size:12px">造型：純外觀，買一次全角色都能穿。上方選角色可以預覽；買了之後到「整備」穿上</div><div class="sp"></div><div class="coin gold" style="font-weight:700">${coins}</div></div>
       <div class="chtabs" style="padding:0 0 0 2px"><button class="chtab" data-a="shoptab" data-v="charm">御守</button><button class="chtab on" data-a="shoptab" data-v="skin">造型</button></div>
       <div class="chtabs skinchars scroll" style="padding:0 0 0 2px">${chars}</div>
       <div class="shopgrid scroll">${cards}</div></div>`;
+  }
+  // ───────── 遊戲說明 ─────────
+  help() {
+    const tab = this.htab || 'basic', pct = (x) => Math.round(x * 100) + '%';
+    const ring = ['ice', 'fire', 'poison', 'gold', 'wind', 'earth', 'thunder', 'ice'].map((id) => `<b style="color:${EL[id].color}">${EL[id].name}</b>`).join(' → ');
+    const P2 = {
+      basic: `<h3>怎麼玩</h3>
+        <ul><li><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 或方向鍵移動，<b>攻擊全自動</b>。手機用左半邊的虛擬搖桿。</li>
+        <li><kbd>空白鍵</kbd> 放技能（有冷卻），<kbd>Q</kbd> 放寶具（打怪充能，滿了才能放）。</li>
+        <li>撿經驗寶石升級，每次升級三選一：強化專屬武器、拿副武器或被動。</li>
+        <li>每一關分成幾個區域，照畫面上方的目標完成（殲滅、撐過時間、摧毀巢穴、擊敗菁英或首領），閘門才會打開。</li>
+        <li><kbd>Esc</kbd> 開選單；單人遊玩時會暫停。</li></ul>
+        <h3>選關</h3>
+        <ul><li>世界地圖上有九個區域（系列），每個系列三章，每章最後一關是首領。</li>
+        <li>通關後可以挑戰<b>困難</b>、<b>地獄</b>：怪更強，金幣、經驗和掉落機率也更高。</li>
+        <li>第 7 章起每個系列有一種<b>屬性</b>，怪物會帶該屬性的效果，也會掉該屬性的裝備。</li></ul>
+        <h3>變強的方法</h3>
+        <ul><li><b>天賦</b>：用金幣買，永久生效、全角色共用。</li>
+        <li><b>熟練度</b>：用哪個角色打，那個角色就累積經驗，每階生命與傷害 +3%。</li>
+        <li><b>武器進化</b>：專屬武器升滿＋指定被動 3 級，下一次升級會出現金色的進化卡。進化過一次就永久解鎖，之後可以在整備頁選擇開場直接帶進化武器。</li>
+        <li><b>屬性裝備、御守、章節副武器</b>：見另外兩頁。</li></ul>`,
+      gear: `<h3>屬性克制</h3>
+        <p>${ring}（左邊克制右邊）</p>
+        <ul><li>穿<b>克制該章屬性</b>的裝備，對那一章的怪傷害提高：防具每件 +${pct(ADV.piece)}、同屬性三件 +${pct(ADV.set3)}、武器配件 +${pct(ADV.acc)}、四件全 5 星再 +${pct(ADV.allFive)}，最高 20%。</li>
+        <li>武器配件如果<b>被該章屬性克制</b>，傷害會 −${pct(ADV.weak)}。</li>
+        <li>每件防具讓同屬性的怪對你的傷害與負面效果降低 ${pct(RESIST_PER_PIECE)}（隨星數提高）。</li></ul>
+        <h3>裝備怎麼來</h3>
+        <ul><li>通關屬性章節有機率掉<b>防具</b>（衣服、褲子、鞋子），首領關必掉；<b>武器配件</b>只有首領有機率掉。</li>
+        <li>掉的是<b>你當場使用的那個角色</b>的裝備，每個角色各自收集。</li>
+        <li>重複取得會升星，最高 ${MAX_STAR} 星，每星效果 +15%。</li>
+        <li>防具穿滿同屬性三件，角色會換成該屬性的套裝外觀，武器配件的效果也會強化。</li></ul>
+        <h3>七種屬性的武器配件</h3>
+        <ul>${ELEMENTS.map((e) => `<li><b style="color:${e.color}">${e.name}</b>：${e.acc}</li>`).join('')}</ul>
+        <h3>屬性怪會對你做什麼</h3>
+        <ul>${ELEMENTS.map((e) => `<li><b style="color:${e.color}">${e.name}</b>：${FOE[e.id].text}</li>`).join('')}</ul>`,
+      extra: `<h3>御守</h3>
+        <ul><li>出戰時帶 1 個，飄在角色旁邊，<b>全角色共用</b>。都是輔助效果，不會直接攻擊。</li>
+        <li>各系列的首領有機率掉落，也可以在商城用金幣買。重複取得升星，最高 ${CHARM_MAX} 星。</li>
+        <li>在「整備」的御守分頁選擇要帶哪一個。</li></ul>
+        <h3>造型</h3>
+        <ul><li>純外觀，不影響任何數值。在商城買一次，全部角色都能穿。</li>
+        <li>每個角色各自決定穿哪一套；穿著造型時，屬性套裝的效果照常生效，只是外觀顯示造型。</li>
+        <li>部分造型只在特定期間販售，買過就永久保有。</li></ul>
+        <h3>章節副武器</h3>
+        <ul><li>打倒某些首領會解鎖新的副武器，之後升級抽卡時就有機會出現。</li>
+        <li>在「整備」的武器分頁可以勾選最多 4 把放進抽卡池；每一場最多帶 2 把副武器。</li>
+        <li>章節副武器帶屬性：帶著上場時，對被它克制的怪傷害 +1%。</li></ul>
+        <h3>存檔</h3>
+        <ul><li>進度存在這個瀏覽器裡。換裝置或清除瀏覽資料前，到主選單下方的「存檔備份」匯出存檔碼。</li></ul>`,
+      team: `<h3>組隊</h3>
+        <ul><li>主選單「建立房間」，把房號或邀請連結傳給朋友，最多 4 人。房主的瀏覽器就是主機，請保持分頁開著。</li>
+        <li>由房主選關，其他人按「準備」後房主才能出擊。</li>
+        <li>人越多，怪的血量和攻擊越高、數量也越多；困難和地獄難度加得更多。</li>
+        <li>升級時每個人各選各的，全員選完才繼續。</li></ul>
+        <h3>倒地與救人</h3>
+        <ul><li>隊友倒地時，靠近他約 3 秒就能救起；同一場倒越多次，救起要越久。</li>
+        <li>全員同時倒地就算失敗。</li></ul>
+        <h3>聊天</h3>
+        <ul><li>大廳直接在左下角打字；戰鬥中按 <kbd>Enter</kbd> 打開（手機點左下角的 💬），可以打字，也可以點快捷語。</li></ul>
+        <h3>斷線</h3>
+        <ul><li>連線中斷會自動重連，角色會留在場上待機一段時間。手機切到背景也一樣，回來就會接上。</li></ul>`,
+    };
+    const tabs = [['basic', '基本玩法'], ['gear', '屬性與裝備'], ['extra', '御守・造型・副武器'], ['team', '組隊']].map(([v, n]) => `<button class="chtab ${tab === v ? 'on' : ''}" data-a="htab" data-v="${v}">${n}</button>`).join('');
+    return `<div class="page">
+      <div class="topbar"><button class="btn small ghost" data-a="back">← 返回</button><div class="title">遊戲說明</div></div>
+      <div class="chtabs" style="padding:0 0 0 2px">${tabs}</div>
+      <div class="panel helpbody scroll">${P2[tab]}</div></div>`;
   }
   // ───────── 存檔備份（匯出 / 匯入）─────────
   backup() {
