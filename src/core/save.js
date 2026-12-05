@@ -8,12 +8,13 @@ import { EL, EL_IDS, SLOTS, ARMOR_SLOTS, MAX_STAR, DROP, gearId } from '../data/
 import { CHARMS, CHARM, CHARM_MAX, CHARM_PRICE, CHARM_DROP } from '../data/charms.js';
 import { SKIN, skinOnSale } from '../data/skins.js';
 import { SAVE_KEY } from './config.js';
+import { BRANCHES, BRANCH_NODES, branchPoints, cleanAlloc } from '../data/branches.js';
 const KEY = SAVE_KEY;      // v3：新的存檔名稱，不讀寫現行版本的存檔
 export const SAVE_VERSION = 2;
 const DEV = new URLSearchParams(location.search).get('dev') === '1' || (typeof window !== 'undefined' && !!window.__TEST);
 
 function fresh() {
-  return { v: SAVE_VERSION, name: '', coins: 0, talents: {}, chars: {}, gear: {}, equip: {}, evos: {}, evoSel: {}, subSel: [], charms: {}, charmSel: '', skins: [], skinSel: {}, unlocked: [], cleared: {}, char: 'tingge',
+  return { v: SAVE_VERSION, name: '', coins: 0, talents: {}, chars: {}, gear: {}, equip: {}, evos: {}, evoSel: {}, subSel: [], charms: {}, charmSel: '', skins: [], skinSel: {}, branch: {}, unlocked: [], cleared: {}, char: 'tingge',
     settings: { sfx: 0.5, music: 0.35, shake: true, dmgNum: true }, stats: { runs: 0, wins: 0, kills: 0 } };
 }
 function migrate(s) {
@@ -35,6 +36,7 @@ function b64dec(str) { const b = atob(str.replace(/-/g, '+').replace(/_/g, '/'))
 function checksum(str) { let h = 2166136261; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36); }
 // 匯入的資料不可信：型別不對的欄位換回預設值，數字夾在合理範圍內，不認得的角色 / 天賦 / 關卡丟掉
 function sanitize(s) {
+  { const br = {}; if (s.branch && typeof s.branch === 'object' && !Array.isArray(s.branch)) for (const c in s.branch) if (BRANCHES[c] && Array.isArray(s.branch[c])) br[c] = cleanAlloc(c, s.branch[c]); s.branch = br; }
   const f = fresh(), obj = (v) => v && typeof v === 'object' && !Array.isArray(v), int = (v, lo, hi) => Math.max(lo, Math.min(hi, Math.floor(+v) || 0));
   for (const k of ['talents', 'chars', 'gear', 'equip', 'evos', 'evoSel', 'cleared', 'settings', 'stats']) if (!obj(s[k])) s[k] = f[k];
   for (const k of ['subSel', 'unlocked']) if (!Array.isArray(s[k])) s[k] = [];
@@ -75,6 +77,11 @@ export const save = {
   },
   write() { if (DEV) return; try { localStorage.setItem(KEY, JSON.stringify(this.data)); } catch (e) { /* 無痕模式等情況：忽略 */ } if (this.onWrite) this.onWrite(); },
   wipe() { const keep = this.data.settings; this.data = fresh(); this.data.settings = keep; this.data.name = '玩家' + Math.floor(100 + Math.random() * 900); try { localStorage.setItem(KEY, JSON.stringify(this.data)); } catch (e) { /* 忽略 */ } },
+  // ── 打法分支 ──
+  branch(charId) { return cleanAlloc(charId, (this.data.branch || {})[charId], this.rank(charId)); },
+  branchLeft(charId) { return branchPoints(this.rank(charId)) - this.branch(charId).reduce((a, b) => a + b, 0); },
+  branchAdd(charId, i) { const a = this.branch(charId); if (!BRANCHES[charId] || this.branchLeft(charId) <= 0 || a[i] >= BRANCH_NODES) return false; a[i]++; (this.data.branch || (this.data.branch = {}))[charId] = a; this.write(); return true; },
+  branchReset(charId) { if (this.data.branch) delete this.data.branch[charId]; this.write(); },
   // 用雲端的存檔取代目前的（登入、換裝置、另一台裝置比較新時）
   replace(d) { try { this.data = sanitize(migrate(d)); if (!this.data.name) this.data.name = '玩家' + Math.floor(100 + Math.random() * 900); localStorage.setItem(KEY, JSON.stringify(this.data)); } catch (e) { /* 資料有問題就維持原狀 */ } },
   // ── 御守（夥伴）：全角色共用。重複取得升星 ──
@@ -200,6 +207,7 @@ export const save = {
     const r = this.rank(charId);
     b.hp += r * MASTERY.perRank.hp; b.dmg += r * MASTERY.perRank.dmg;
     b.gear = this.gearFor(charId); b.evo = this.evoSel(charId); b.subs = this.subPool(); b.charm = this.charmEquipped(); b.cos = this.skinFor(charId);
+    b.br = this.branch(charId);
     return b;
   },
   // 結算：回傳這一場拿到的東西

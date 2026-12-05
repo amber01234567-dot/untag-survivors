@@ -607,7 +607,7 @@ W('sub_rockspike', {
 });
 export const SUB_WEAPONS = Object.values(WEAPONS).filter((w) => w.sub).map((w) => w.id);
 
-export function weaponStats(def, level) {
+export function weaponStats(def, level, bw) {
   const s = Object.assign({}, def.base);
   for (let i = 0; i < level - 1 && i < def.lv.length; i++) {
     const mod = def.lv[i][1];
@@ -620,6 +620,11 @@ export function weaponStats(def, level) {
     if (em.m) for (const k in em.m) s[k] = (s[k] || 0) * em.m[k];
     if (em.a) for (const k in em.a) s[k] = (s[k] || 0) + em.a[k];
     if (em.s) for (const k in em.s) s[k] = em.s[k];
+  }
+  if (bw && !def.sub) {      // 打法分支：只改專屬武器（含進化後的型態）
+    for (const k in bw.m) if (s[k] !== undefined) s[k] *= bw.m[k];
+    for (const k in bw.a) s[k] = (s[k] || 0) + bw.a[k];
+    for (const k in bw.s) s[k] = bw.s[k];
   }
   return s;
 }

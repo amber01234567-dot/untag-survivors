@@ -3,6 +3,7 @@
 import { TAU, angDiff, dist2 } from '../core/util.js';
 import { bHaste, addBuff, dash } from './player.js';
 import { solidAt, blocksShot } from './levelgen.js';
+import { minion } from './skills.js';
 
 const FX = { steel: 0, heavy: 1, toxic: 2, punch: 3, wood: 4, teal: 5, star: 7, chop: 8 };
 
@@ -283,7 +284,9 @@ export const BEH = {
     if (!tgt) return;
     w.t = s.cd * p.st.cd; w.n++;
     const a = Math.atan2(tgt.y - p.y, tgt.x - p.x), fx = FX[w.def.fx] || 0;
-    const o = { kb: s.kb, dot: s.dot, dotEl: s.dotEl || 3, dotDur: s.dotDur, fx, critAdd: p.buffs.stealth ? 1 : 0 };
+    const o = { kb: s.kb, dot: s.dot, dotEl: s.dotEl || 3, dotDur: s.dotDur, fx, critAdd: p.buffs.stealth ? 1 : p.buffs.rush ? 0.3 : 0, stun: s.hitStun || 0, corr: s.corr || 0, corrV: s.corrV || 0 };
+    if (p.bf.ramp) { p.rampN = Math.min(10, (p.buffs.ramp ? p.rampN || 0 : 0) + 1); addBuff(p, 'ramp', { t: 2, haste: p.bf.ramp * p.rampN / 10 }); }      // 分支：連續出拳越打越快
+    if (s.ratEvery && w.n % s.ratEvery === 0 && W.summons.filter((m) => !m.dead && m.owner === p && m.branchRat).length < 4) { const m = minion(W, p, 'rat', p.x + Math.cos(a) * 30, p.y + Math.sin(a) * 30, { life: 9, speed: 300, dmg: s.dmg * 0.5, cd: 0.5, dot: s.dot }); m.branchRat = true; }      // 分支：邊砍邊召喚老鼠
     p.atkN++; p.atkA = a;
     if (s.fist) {                                 // 進化：殘影巨拳 —— 拳影飛出去打，左右手交替；每 N 拳一記重拳
       const big = w.n % s.combo === 0 || !!p.buffs.limit, side = w.n % 2 ? 1 : -1, k = big ? 1.7 : 1;
@@ -313,17 +316,17 @@ export const BEH = {
       for (const e of hit) { W.emit('l', e.x | 0, (e.y - 460) | 0, e.x | 0, e.y | 0, 1); W.aoe(e.x, e.y, 62 * p.st.area, s.dmg * 0.55, p, { stun: 0.25, noFx: true }); }
     }
     if (s.double) w.pend = { t: 0.16, a: a + Math.PI, range, o };
-    const forceCombo = p.buffs.limit;
+    const forceCombo = p.buffs.limit || (p.bf.tg_counter && p.buffs.focus);
     if (s.combo && (w.n % s.combo === 0 || forceCombo)) {
       const r = s.comboR * p.st.area;
       if (s.comboSpin) { swing(W, p, a, r, TAU, s.dmg * s.comboMul, Object.assign({}, o, { kb: s.kb * 1.2, stun: s.comboStun })); }
       else { const cx = p.x + Math.cos(a) * 40, cy = p.y + Math.sin(a) * 40; W.aoe(cx, cy, r, s.dmg * s.comboMul * (forceCombo && w.n % s.combo ? 0.6 : 1), p, { kb: s.kb * 3, stun: s.comboStun, fx: 5 }); }
     }
     if (s.starWave) W.shoot(p, { kind: 'starwave', a, speed: 680, dmg: s.dmg * s.starWave, pierce: 99, life: 1.4, r: 64, kb: 90, x: p.x + Math.cos(a) * 30, y: p.y - 14 + Math.sin(a) * 30 });   // 進化：星穹光刃
-    if (s.waveEvery && w.n % s.waveEvery === 0) W.shoot(p, { kind: s.waveKind || 'wave', a, speed: 540, dmg: s.dmg * s.waveDmg, pierce: 99, life: 0.75, r: s.waveKind ? 40 : 30, kb: 60, dot: s.waveKind ? s.dot : 0, dotEl: s.dotEl, dotDur: s.dotDur });
+    if (s.waveEvery && w.n % s.waveEvery === 0) W.shoot(p, { kind: s.waveKind || 'wave', a, speed: 540, dmg: s.dmg * s.waveDmg, pierce: 99, life: 0.75 * (s.waveLife || 1), r: s.waveKind ? 40 : 30, kb: 60, dot: s.waveKind ? s.dot : 0, dotEl: s.dotEl, dotDur: s.dotDur });
     if (s.throwEvery && w.n % s.throwEvery === 0) { const c = 1 + (s.throwCount || 0); for (let i = 0; i < c; i++) W.shoot(p, { kind: 'cleaver', a: a + (c > 1 ? (i / (c - 1) - 0.5) * 0.6 : 0), speed: 480, dmg: s.dmg * s.throwDmg, pierce: 4, life: 0.8, r: 14, dot: s.dot, dotEl: s.dotEl || 3, dotDur: s.dotDur }); }
     if (s.comet && w.n % s.ballEvery === 0) W.shoot(p, { kind: 'thunderball', a, speed: 630, dmg: s.dmg * s.ballDmg, pierce: 99, life: 1.86, r: 24, kb: 220, stun: 0.3 });
-    else if (s.ballEvery && w.n % s.ballEvery === 0) W.shoot(p, { kind: 'baseball', a, speed: 760, dmg: s.dmg * s.ballDmg, bounce: 2 + (s.ballBounce || 0), life: 1.2, r: 9, kb: 160 });
+    else if (s.ballEvery && w.n % s.ballEvery === 0) for (let bi = 0; bi < (s.ballCount || 1); bi++) W.shoot(p, { kind: 'baseball', a: a + (bi ? (bi % 2 ? 0.28 : -0.28) : 0), speed: 760, dmg: s.dmg * s.ballDmg, bounce: 2 + (s.ballBounce || 0), life: 1.2, r: 9, kb: 160 });
   },
 
   gun(W, p, w, dt) {
@@ -343,7 +346,8 @@ export const BEH = {
     const a = Math.atan2(tgt.y - 6 - p.y + 14, tgt.x - p.x);
     p.atkA = a;
     let extra = sup ? { pierce: (s.pierce || 0) + 2, slow: 0.4, slowDur: 1 } : null;
-    if (s.lastAoe && w.ammo === 1) extra = { aoe: s.lastAoe, pierce: 0 };
+    if (s.allAoe) extra = Object.assign(extra || {}, { aoe: s.allAoe * p.st.area, pierce: 0, fx: 1 });      // 分支：每一發都是爆裂彈
+    if (s.lastAoe && w.ammo === 1) extra = Object.assign(extra || {}, { aoe: s.lastAoe, pierce: 0 });
     if (s.nuke) extra = Object.assign(extra || {}, { onEnd: (W2, pr) => {      // 進化：末日彈頭 —— 蕈狀雲 + 輻射區
       W2.addZone({ kind: 'mushroom', owner: p, x: pr.x, y: pr.y, r: pr.aoe, dur: 1.5, tick: 9 }); W2.emit('sh', 9);
       W2.addZone({ kind: 'toxic', owner: p, x: pr.x, y: pr.y, r: pr.aoe * 0.8, dur: 5, tick: 0.5, dmg: s.dmg * 0.09, hitOpt: { quiet: true, slow: 0.2, slowDur: 0.8 } }); } });

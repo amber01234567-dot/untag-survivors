@@ -246,18 +246,22 @@ export const SKILLS = {
   // ═════ 一般技能與寶具 ═════
   // ── 老劉 ──
   ll_charge(W, p) {
-    const a = moveDir(p);
-    dash(p, a, 280, 0.22, { dmg: wdmg(p) * 2.5, hitR: 60, hitOpt: { kb: 200 } });
+    const a = moveDir(p), f = p.bf;
+    dash(p, a, 280 * (f.ll_dist || 1), 0.22, { dmg: wdmg(p) * 2.5, hitR: 60, hitOpt: { kb: 200 }, onEnd: (W2, q) => {
+      if (f.ll_spin) { swing(W2, q, q.aim, 150 * q.st.area, TAU, wdmg(q) * 3.5, { kb: 260, fx: 0 }); W2.emit('sh', 5); }      // 分支：收刀迴旋
+      if (f.ll_rush) addBuff(q, 'rush', { t: 3, haste: 0.5 });                                                             // 分支：乘勝追擊
+    } });
     W.emit('s', p.x | 0, (p.y - 14) | 0, Math.round(a * 100), 150, 200, 0);
   },
   ll_storm(W, p) {
     const d = wdmg(p) * 2.2;
-    for (let k = 0; k < 2; k++) channel(W, p, 0.05 + k * 0.5, 0.04 + k * 0.5, (W2) => { ring(W2, p, 12, 'wave', { speed: 520, dmg: d, pierce: 99, life: 1.1, r: 34, kb: 120 }, k * 0.26); W2.emit('sh', 6); });
+    for (let k = 0; k < (p.bf.ll_storm3 ? 3 : 2); k++) channel(W, p, 0.05 + k * 0.5, 0.04 + k * 0.5, (W2) => { ring(W2, p, 12, 'wave', { speed: 520, dmg: d, pierce: 99, life: 1.1, r: 34, kb: 120 }, k * 0.26); W2.emit('sh', 6); });
   },
   // ── 夏 ──
   xia_whirl(W, p) {
-    addBuff(p, 'whirl', { t: 3, speed: 0.2 });
-    W.addZone({ kind: 'whirl', owner: p, follow: p, r: 135 * p.st.area, dur: 3, tick: 0.22, dmg: wdmg(p) * 0.55, hitOpt: { kb: 60 } });
+    const wd = p.bf.xia_whirlDur || 3;
+    addBuff(p, 'whirl', { t: wd, speed: p.bf.xia_whirlDur ? 0.35 : 0.2 });
+    W.addZone({ kind: 'whirl', owner: p, follow: p, r: 135 * p.st.area, dur: wd, tick: 0.22, dmg: wdmg(p) * 0.55, hitOpt: { kb: 60 } });
   },
   xia_quake(W, p) {
     const x = p.x + Math.cos(p.aim) * 90, y = p.y + Math.sin(p.aim) * 90;
@@ -269,32 +273,34 @@ export const SKILLS = {
   },
   // ── 狗企 ──
   gq_stealth(W, p) {
-    p.stealth = 3; addBuff(p, 'stealth', { t: 4.5, speed: 0.4, dmg: 1 });
+    const st = p.bf.gq_stealth || 3;
+    p.stealth = st; addBuff(p, 'stealth', { t: st + 1.5, speed: 0.4, dmg: 1 });
     W.emit('r', p.x | 0, p.y | 0, 60, 0);
   },
   gq_empire(W, p) {
     W.addZone({ kind: 'garbage', owner: p, x: p.x, y: p.y, r: 250, dur: 10, tick: 0.5, dmg: wdmg(p) * 0.9, hitOpt: { slow: 0.5, slowDur: 0.8, dot: 10, dotEl: 2, dotDur: 3, quiet: true } });
-    for (let i = 0; i < 14; i++) { const a = i * TAU / 14, d = 50 + (i % 3) * 34; minion(W, p, 'rat', p.x + Math.cos(a) * d, p.y + Math.sin(a) * d, { life: 12, speed: 300, dmg: wdmg(p) * 0.9, cd: 0.5, dot: 8 }); }
+    const rn = p.bf.gq_rats || 14;
+    for (let i = 0; i < rn; i++) { const a = i * TAU / rn, d = 50 + (i % 3) * 34; minion(W, p, 'rat', p.x + Math.cos(a) * d, p.y + Math.sin(a) * d, { life: p.bf.gq_rats ? 16 : 12, speed: 300, dmg: wdmg(p) * 0.9, cd: 0.5, dot: 8 }); }
     W.emit('sh', 10);
   },
   // ── 庭哥 ──
   tg_dash(W, p) {
     dash(p, moveDir(p), 200, 0.16, { dmg: wdmg(p) * 3, hitR: 52, hitOpt: { kb: 120, stun: 0.5 } });
-    p.invuln = Math.max(p.invuln, 0.8);
-    addBuff(p, 'focus', { t: 2.5, haste: 0.35 });
+    p.invuln = Math.max(p.invuln, 0.8 * (p.bf.tg_inv || 1));
+    addBuff(p, 'focus', Object.assign({ t: 2.5, haste: 0.35 }, p.bf.tg_counter ? { dr: 0.4 } : null));
   },
   tg_limit(W, p) {
-    addBuff(p, 'limit', { t: 8, haste: 1.2, speed: 0.3, dmg: 0.5, ult: 1, onEnd(W2, q) { if (q.down) return; W2.aoe(q.x + Math.cos(q.aim) * 60, q.y + Math.sin(q.aim) * 60, 230, wdmg(q) * 22, q, { kb: 600, stun: 1.5, fx: 9 }); W2.emit('sh', 20); } });
+    addBuff(p, 'limit', { t: 8, haste: 1.2, speed: 0.3, dmg: 0.5, ult: 1, onEnd(W2, q) { if (q.down) return; W2.aoe(q.x + Math.cos(q.aim) * 60, q.y + Math.sin(q.aim) * 60, 230 * (q.bf.tg_finish || 1), wdmg(q) * 22 * (q.bf.tg_finish || 1), q, { kb: 600, stun: 1.5, fx: 9 }); W2.emit('sh', 20); } });
     W.emit('r', p.x | 0, p.y | 0, 200, 1);
   },
   // ── 少年 ──
   sn_homerun(W, p) {
-    swing(W, p, p.aim, 160 * p.st.area, 2.6, wdmg(p) * 4, { kb: 750, stun: 0.6, fx: 4 });
+    swing(W, p, p.aim, 160 * p.st.area, p.bf.sn_spin ? TAU : 2.6, wdmg(p) * 4, { kb: 750, stun: p.bf.sn_spin ? 1.2 : 0.6, fx: 4 });
     for (let i = -1; i <= 1; i++) W.shoot(p, { kind: 'baseball', a: p.aim + i * 0.22, speed: 820, dmg: wdmg(p) * 2.2, bounce: 4, life: 1.4, r: 10, kb: 200 });
     W.emit('sh', 8);
   },
   sn_slam(W, p) {
-    channel(W, p, 3, 0.075, (W2) => {
+    channel(W, p, p.bf.sn_slam || 3, 0.075, (W2) => {
       const t = W2.randomEnemies(p.x, p.y, 560, 1)[0];
       const tx = t ? t.x : p.x + W2.rng.range(-380, 380), ty = t ? t.y : p.y + W2.rng.range(-260, 260);
       lob(W2, p, 'baseball', tx, ty, 0.35, (W3) => W3.aoe(tx, ty, 80, wdmg(p) * 3.4, p, { kb: 260, fx: 1 }), tx + W2.rng.range(-60, 60), ty - 500);
@@ -353,7 +359,7 @@ export const SKILLS = {
   },
   // ── 飛姐 ──
   fj_fan(W, p) {
-    const ts = W.enemiesIn(p.x, p.y, 560).slice().sort((a, b) => dist2(p.x, p.y, a.x, a.y) - dist2(p.x, p.y, b.x, b.y)).slice(0, 6);
+    const ts = W.enemiesIn(p.x, p.y, 560).slice().sort((a, b) => dist2(p.x, p.y, a.x, a.y) - dist2(p.x, p.y, b.x, b.y)).slice(0, p.bf.fj_fan || 6);
     ts.forEach((e) => { W.emit('l', p.x | 0, (p.y - 16) | 0, e.x | 0, e.y | 0, 0); W.strike(p, e, wdmg(p) * 2.2, { crit: true, kb: 150 }); });
     const w = p.weapons[0]; w.reload = 0; w.ammo = w.s.mag;
   },
@@ -366,7 +372,7 @@ export const SKILLS = {
       const e = ts[i++];
       if (!e || e.dead) return;
       W2.emit('l', p.x | 0, (p.y - 16) | 0, e.x | 0, e.y | 0, 0);
-      W2.strike(p, e, wdmg(p) * 9, { crit: true });
+      W2.strike(p, e, wdmg(p) * 9 * (p.bf.fj_eye || 1), { crit: true });
       W2.emit('sh', 2);
     });
   },
@@ -383,7 +389,7 @@ export const SKILLS = {
     addBuff(p, 'blade', { t: 5, speed: 0.2, ult: 1 });
     W.addZone({ kind: 'whirl', owner: p, follow: p, r: 190, dur: 5, tick: 0.16, dmg: wdmg(p) * 0.9, aux: 1, hitOpt: { kb: 30, quiet: true } });
     let off = 0;
-    channel(W, p, 5, 0.3, (W2) => { off += 0.4; ring(W2, p, 8, 'knife', { speed: 760, dmg: wdmg(p) * 1.4, pierce: 6, life: 0.7, r: 8 }, off); });
+    channel(W, p, 5, 0.3, (W2) => { off += 0.4; ring(W2, p, 8, 'knife', { speed: 760, dmg: wdmg(p) * 1.4 * (p.bf.xia_quake || 1), pierce: 6, life: 0.7, r: 8 }, off); });
   },
   // ── 賴姐姐 ──
   lj_aid(W, p) {

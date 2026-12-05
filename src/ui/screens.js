@@ -1,6 +1,7 @@
 // 選單畫面：主選單、大廳（隊伍 + 世界節點圖 + 關卡資訊）、角色圖鑑、天賦。
 import { CHARS, CHAR_LIST, ROLES, MASTERY } from '../data/characters.js';
 import { cloud } from '../net/cloud.js';
+import { BRANCHES, BRANCH_NODES, branchPoints, nextPointRank } from '../data/branches.js';
 import { Plaza } from './plaza.js';
 import { WEAPONS, EVO_NEED, SUB_WEAPONS } from '../data/weapons.js';
 import { PASSIVES } from '../data/upgrades.js';
@@ -132,6 +133,8 @@ export class Screens {
         case 'goshop': this.back = 'loadout'; this.shopTab = v; this.show('shop'); if (v === 'skin') this.loadSkinPics(); break;
         case 'backup': this.back = 'home'; this.bkMsg = ''; this.acMsg = ''; this.acCode = ''; this.show('backup'); break;
         case 'plaza': this.back = 'home'; this.show('plaza'); break;
+        case 'bradd': if (save.branchAdd(save.data.char, +v)) { sfx('click'); if (ses.lobby.players.length) ses.updateMe(); } this.refresh(); break;
+        case 'brreset': save.branchReset(save.data.char); if (ses.lobby.players.length) ses.updateMe(); this.refresh(); break;
         case 'accode': { if (!cloud.ready) { app.toast('尚未連上伺服器'); break; } const c = await cloud.makeCode(); this.acCode = c || ''; this.acMsg = c ? '' : '✗ 產生失敗，請稍後再試'; this.refresh(); break; }
         case 'accopy': { try { await navigator.clipboard.writeText(this.acCode); app.toast('引繼碼已複製'); } catch (e) { app.toast('無法自動複製，請手動抄下來'); } break; }
         case 'acredeem': {
@@ -346,9 +349,20 @@ export class Screens {
         ${c.sheet ? `<img class="sheet-thumb" src="assets/sheets/${cid}.jpg" data-a="sheet" data-v="${cid}" alt="${c.name} 設定圖">` : ''}
         <div class="dim" style="font-size:11px">左邊選到的角色就是出戰角色</div></div>`;
     // 右：分頁
-    const tabs = [['weapon', '武器'], ['gear', '裝備'], ['charm', '御守'], ['skin', '造型']].map(([v, n]) => `<button class="chtab ${tab === v ? 'on' : ''}" data-a="ltab" data-v="${v}">${n}</button>`).join('');
+    const tabs = [['weapon', '武器'], ['branch', '分支'], ['gear', '裝備'], ['charm', '御守'], ['skin', '造型']].map(([v, n]) => `<button class="chtab ${tab === v ? 'on' : ''}" data-a="ltab" data-v="${v}">${n}</button>`).join('');
     let body = '';
-    if (tab === 'weapon') {
+    if (tab === 'branch') {
+      const br = BRANCHES[cid], al = save.branch(cid), left = save.branchLeft(cid), rank = save.rank(cid), total = branchPoints(rank), nx = nextPointRank(rank);
+      const TYPE_COL = { 輸出: '#e2574c', 範圍: '#ff9a3c', 控場: '#5ab8ff', 坦: '#9aa7b8', 召喚: '#b56bff', 支援: '#5dff9d', 機動: '#2de2e6' };
+      body = !br ? '<div class="dim" style="padding:20px">這隻角色的打法分支還在製作中。</div>' : `
+        <div class="brhead"><div>分支點數　<b class="gold">${left}</b> / ${total}　<span class="dim">${nx ? `熟練度 Rank ${nx} 再得 1 點` : '已取得全部點數'}</span></div><button class="btn small ghost" data-a="brreset" ${al.some((n) => n) ? '' : 'disabled'}>重置（免費）</button></div>
+        <div class="brgrid">${br.map((b, i) => `<div class="brcol" style="--c:${TYPE_COL[b.type] || 'var(--gold)'}">
+          <div class="brname"><b>${b.name}</b><span class="tag" style="--c:${TYPE_COL[b.type] || 'var(--gold)'}">${b.type}</span></div>
+          <div class="dim brdesc">${b.desc}</div>
+          ${b.nodes.map((n, k) => { const on = k < al[i], next = k === al[i] && left > 0; return `<button class="brnode ${on ? 'on' : ''} ${next ? 'next' : ''} ${k >= 2 ? 'sig' : ''}" ${next ? `data-a="bradd" data-v="${i}"` : 'disabled'}><i>${k + 1}</i><div><b>${n.name}</b><span>${n.desc}</span></div></button>`; }).join('')}
+        </div>`).join('')}</div>
+        <div class="dim" style="font-size:12px;padding:4px 2px">每條分支要照順序點。前兩個是基礎強化，後兩個會改變這隻角色的武器、技能或寶具。不同分支可以混著點，隨時能免費重置。</div>`;
+    } else if (tab === 'weapon') {
       body = `<div class="kit">${icon('icons/w_' + w.id, w.glyph, col)}<div><b>${w.name}</b>　<span class="dim">專屬武器・自動攻擊</span><ul class="lvlist">${w.lv.map((l, i) => `<li data-l="${i + 2}">${l[0]}</li>`).join('')}</ul></div></div>
         ${evoKit(w, cid)}
         ${(w.branch || []).map((bid) => { const bw = WEAPONS[bid]; return `<div class="kit">${icon('icons/w_' + bid, bw.glyph, '#ff8a5a')}<div><b>${bw.name}</b>　<span class="dim">路線分支（二選一）</span><br>${bw.branchDesc}<ul class="lvlist">${bw.lv.map((l, i) => `<li data-l="${i + 2}">${l[0]}</li>`).join('')}</ul></div></div>${evoKit(bw, cid)}`; }).join('')}

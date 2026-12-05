@@ -8,6 +8,7 @@ import { BEH } from './weapons.js';
 import { SKILLS } from './skills.js';
 import { BUFF_BITS } from './const.js';
 import { ACC, gearSummary } from '../data/gear.js';
+import { branchMods } from '../data/branches.js';
 
 export function makePlayer(W, info, slot) {
   const def = CHARS[info.charId] || CHARS.tingge;
@@ -25,6 +26,7 @@ export function makePlayer(W, info, slot) {
     atkN: 0, atkA: 0, castN: 0, dash: null, jump: null, jumpZ: 0,
     stats: { dmg: 0, kills: 0, heal: 0, taken: 0, downs: 0 },
   };
+  p.bm = branchMods(def.id, p.bonus.br); p.bf = p.bm.f;      // 打法分支：數值、武器改動、旗標
   p.gs = gearSummary(p.bonus.gear);      // 裝備摘要：武器屬性、克制加成、抗性、套裝
   p.revives = p.bonus.revives | 0; p.rerolls = p.bonus.rerolls | 0;
   recalc(p);
@@ -42,6 +44,7 @@ export function recalc(p) {
     crit: 0.05 + b.crit, critDmg: 2, armor: d.armor + b.armor, regen: b.regen, magnet: 100 * (1 + b.magnet),
     xp: 1 + b.xp, heal: 1, ultRate: 1 + b.ult,
   };
+  { const t = p.bm ? p.bm.st : {}; s.maxHp *= 1 + (t.hp || 0); s.speed *= 1 + (t.speed || 0); s.dmg += t.dmg || 0; s.cd *= 1 - (t.cd || 0); s.area += t.area || 0; s.crit += t.crit || 0; s.critDmg += t.critDmg || 0; s.armor += t.armor || 0; }
   for (const id in p.passives) PASSIVES[id].apply(s, p.passives[id]);
   const gs = p.gs;
   if (gs && gs.acc === 'gold') s.dmg += ACC.gold.dmg * gs.accMul;
@@ -65,7 +68,7 @@ export function recalc(p) {
 let uid = 1;
 export function addWeapon(p, id) {
   const def = WEAPONS[id];
-  const w = { uid: uid++, def, level: 1, s: weaponStats(def, 1), t: 0.4, n: 0 };
+  const w = { uid: uid++, def, level: 1, s: weaponStats(def, 1, p.bm && p.bm.w), t: 0.4, n: 0 };
   p.weapons.push(w);
   return w;
 }
@@ -178,7 +181,7 @@ export function updatePlayer(W, p, dt) {
   // 主動技能 / 寶具
   p.skillCd -= dt;
   if ((p.in.k & 1) && p.skillCd <= 0 && !p.jump && !p.dash) {
-    p.skillCd = p.def.skill.cd * p.st.cd; p.castN++;
+    p.skillCd = p.def.skill.cd * p.st.cd * (p.bf.skillCd || 1); p.castN++;
     W.emit('sk', p.id, 0, p.def.skill.name);
     SKILLS[p.def.skill.id](W, p);
   }
@@ -253,8 +256,8 @@ export function applyOption(W, p, o) {
         if (ow.cs) for (const c of ow.cs) c.dead = true;
         if (ow.zone) ow.zone.dead = true; }
       w = addWeapon(p, o.id); p.weapons.pop(); p.weapons[i] = w;
-      if (o.evo) { w.level = w.def.maxLv; w.s = weaponStats(w.def, w.level); }      // 戰鬥中進化：直接滿級
-    } else if (!w) w = addWeapon(p, o.id); else { w.level = Math.min(w.def.maxLv, w.level + 1); w.s = weaponStats(w.def, w.level); }
+      if (o.evo) { w.level = w.def.maxLv; w.s = weaponStats(w.def, w.level, p.bm && p.bm.w); }      // 戰鬥中進化：直接滿級
+    } else if (!w) w = addWeapon(p, o.id); else { w.level = Math.min(w.def.maxLv, w.level + 1); w.s = weaponStats(w.def, w.level, p.bm && p.bm.w); }
     recalc(p);
   } else if (o.k === 'p') { p.passives[o.id] = (p.passives[o.id] || 0) + 1; recalc(p); }
   else if (o.k === 'heal') { if (!p.down) p.hp = Math.min(p.st.maxHp, p.hp + p.st.maxHp * 0.4); }

@@ -244,10 +244,19 @@ export class World {
   strike(p, e, base, o) {
     let d = base * (p ? p.st.dmg * bDmg(p) : 1), crit = false;
     if (p && p.bonus.boss && (e.def.boss || e.elite)) d *= 1 + p.bonus.boss;
+    if (p && p.bf) {      // 打法分支
+      if (p.bf.bossDmg && (e.def.boss || e.elite)) d *= 1 + p.bf.bossDmg;
+      if (p.bf.berserk) d *= 1 + p.bf.berserk * (1 - Math.max(0, p.hp) / p.st.maxHp);
+    }
     if (p && (o && o.crit || this.rng.next() < p.st.crit + (o && o.critAdd || 0))) { d *= p.st.critDmg; crit = true; }
     if (this.el) { if (p && p.gs) d *= advMul(p.gs, this.el); if (p) for (const w of p.weapons) if (w.def.sub && w.def.el && BEATS[w.def.el] === this.el) d *= 1.01;      // 屬性副武器：對被克制的怪 +1%
       if (this.foe.tough) d *= 1 - this.foe.tough; }      // 屬性克制 / 土屬性怪較耐打
     this.damageEnemy(e, d, p, crit, o);
+    if (p && p.bf) {
+      if (p.bf.lifesteal && !p.down) { const now = this.time; if (now - (p.lsT || 0) >= 1) { p.lsT = now; p.lsN = 0; } const cap = p.st.maxHp * 0.06, h = Math.min(d * p.bf.lifesteal, cap - (p.lsN || 0)); if (h > 0) { p.lsN = (p.lsN || 0) + h; p.hp = Math.min(p.st.maxHp, p.hp + h); } }      // 吸血：每秒最多回 6% 生命
+      if (p.bf.execute && !e.dead && !e.def.boss && !e.def.structure && e.hp < e.maxHp * p.bf.execute * (e.elite ? 0.5 : 1)) { this.emit('t', e.x | 0, (e.y - e.r - 8) | 0, '處決', 3); this.damageEnemy(e, e.hp + 1, p, true, { quiet: true }); }
+      if (p.bf.killHaste && e.dead) addBuff(p, 'killrage', { t: 3, haste: p.bf.killHaste });
+    }
     if (p && p.gs && p.gs.acc && !e.dead && !(o && o.noEl)) this.accProc(p, e, d);
   }
   // 武器配件的屬性效果（每次打擊觸發；連鎖閃電自己不會再觸發）
@@ -337,6 +346,7 @@ export class World {
     amount = Math.max(1, amount - p.st.armor);
     // 減傷：自己的減傷增益、鍋妹的守護光環（取最高的一個，不疊加）
     { let dr = 0; for (const k in p.buffs) if (p.buffs[k].dr > dr) dr = p.buffs[k].dr;
+      if (p.bf && p.bf.lowDr && p.hp < p.st.maxHp * 0.3 && p.bf.lowDr > dr) dr = p.bf.lowDr;
       let g = 0; for (const q of this.players) if (q !== p && q.guardV && !q.down && !q.gone && dist2(p.x, p.y, q.x, q.y) <= q.guardR * q.guardR && q.guardV > g) g = q.guardV;
       if (dr || g) amount = Math.max(1, amount * (1 - dr) * (1 - g)); }
     // 夜梟的守護連結：一部分傷害轉給夜梟（他只吃其中一部分，而且不會因此倒地）

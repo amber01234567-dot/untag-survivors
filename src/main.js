@@ -60,6 +60,8 @@ save.onWrite = () => cloud.touch();
 cloud.onReplace = () => { app.screens.sel = save.data.char; if (app.screens.cur && app.screens.cur !== 'plaza' && !app.rt) app.screens.refresh(); };
 cloud.onStatus = () => { if (app.screens.cur === 'backup') app.screens.refresh(); };
 cloud.init(save);                     // 沒設定伺服器時什麼都不做
+addEventListener('pagehide', () => cloud.flush());
+document.addEventListener('visibilitychange', () => { if (document.hidden) cloud.flush(); });
 window.__cloud = cloud;
 window.__app = app;                       // 方便除錯 / 自動化測試
 

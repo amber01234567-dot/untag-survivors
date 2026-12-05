@@ -683,3 +683,19 @@ body.touch #chat .cbtn span { display: none; }
   .home .sound { margin-top: 6px; }
   .home .foot { position: static; margin-top: 8px; }
 }
+
+/* ── v3：打法分支 ── */
+.brhead { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 2px 2px 8px; }
+.brgrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.brcol { border: 1px solid var(--line); border-top: 3px solid var(--c); background: rgba(8,10,16,.55); padding: 10px; display: flex; flex-direction: column; gap: 7px; }
+.brname { display: flex; align-items: center; justify-content: space-between; font-family: var(--serif); font-size: 17px; }
+.brdesc { font-size: 12px; min-height: 2.6em; }
+.brnode { display: flex; gap: 8px; align-items: flex-start; text-align: left; padding: 8px; border: 1px solid var(--line); background: rgba(255,255,255,.02); color: var(--dim); opacity: .6; }
+.brnode i { flex: none; width: 20px; height: 20px; line-height: 20px; text-align: center; font-style: normal; font-size: 12px; border: 1px solid currentColor; border-radius: 50%; }
+.brnode b { display: block; color: inherit; font-size: 13px; } .brnode span { display: block; font-size: 12px; line-height: 1.45; margin-top: 2px; }
+.brnode.sig i { border-radius: 3px; }
+.brnode.on { opacity: 1; color: var(--text); border-color: var(--c); background: color-mix(in srgb, var(--c) 14%, transparent); }
+.brnode.on i { background: var(--c); color: #0a0c12; border-color: var(--c); }
+.brnode.next { opacity: 1; color: var(--text); border-style: dashed; border-color: var(--gold); cursor: pointer; }
+.brnode.next:hover { background: rgba(226,181,62,.12); }
+@media (max-width: 760px) { .brgrid { grid-template-columns: 1fr; } .brdesc { min-height: 0; } }

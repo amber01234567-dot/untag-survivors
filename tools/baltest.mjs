@@ -29,6 +29,7 @@ function bonusOf(ch, charId) {
   if (pf.gear && el) { const g = BEATEN_BY[el], [n, st] = pf.gear; b.gear = { top: [g, st], pants: [g, st], shoes: [g, st] }; if (n > 3) b.gear.acc = [g, st]; }
   if (pf.subs) b.subs = ['sub_blades', 'sub_lightning', 'sub_icering', 'sub_drum'];
   if (pf.charm) b.charm = pf.charm;
+  if (process.env.BR !== undefined) { b.br = [0, 0, 0]; b.br[+process.env.BR] = 4; }      // 打法分支：指定分支點滿
   return b;
 }
 function run(stage, chars, ch, seed) {
