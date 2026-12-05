@@ -6,7 +6,7 @@ import '../data/regions.js';      // 正式版關卡要先登記進 STAGES，存
 import { WEAPONS, SUB_WEAPONS } from '../data/weapons.js';
 import { EL, EL_IDS, SLOTS, ARMOR_SLOTS, MAX_STAR, DROP, gearId, CHAPTER_EL as CHAPTER_ELS } from '../data/gear.js';
 
-import { ESLOT_IDS, BASE, BASES, RARITY, AFFIX, ILV_MAX, ENH_MAX, BAG_MAX, ENH_RATE, makeItem, rollAffixes, itemValid, reqLevel, stageIlv, enhCost, salvageShards, rerollCost, GACHA_W, GACHA_PITY, gachaPrice, UNIQUE_BY_STAGE, equipSummary } from '../data/equip.js';
+import { ESLOT_IDS, BASE, BASES, RARITY, AFFIX, ILV_MAX, ENH_MAX, BAG_MAX, ENH_RATE, makeItem, rollAffixes, itemValid, reqLevel, stageIlv, enhCost, salvageShards, rerollCost, GACHA_W, GACHA_PITY, gachaPrice, UNIQUE_BY_STAGE, BOSS_GEAR, equipSummary } from '../data/equip.js';
 import { CHARMS, CHARM, CHARM_MAX, CHARM_PRICE, CHARM_DROP, charmVal } from '../data/charms.js';
 import { SKIN, skinOnSale } from '../data/skins.js';
 import { SAVE_KEY, IS_TEST } from './config.js';
@@ -80,7 +80,7 @@ function sanitize(s) {
     if (Array.isArray(s.bag)) for (const x of s.bag) {
       if (!obj(x) || !Array.isArray(x.i) || !BASE[x.i[0]]) continue;
       const u = int(x.u, 1, 1e9); if (seen.has(u)) continue; seen.add(u);
-      const b = BASE[x.i[0]], r = int(x.i[2], b.kind === 'unique' ? 3 : 0, RARITY.length - 1), used = new Set();
+      const b = BASE[x.i[0]], r = int(x.i[2], b.kind === 'unique' ? (b.floor !== undefined ? b.floor : 3) : 0, RARITY.length - 1), used = new Set();
       const aff = (Array.isArray(x.i[4]) ? x.i[4] : []).filter((a) => Array.isArray(a) && AFFIX[a[0]] && !used.has(a[0]) && used.add(a[0])).slice(0, RARITY[r].aff).map((a) => [a[0], Math.max(0, Math.min(1, +a[1] || 0))]);
       const el = b.slot === 'acc' ? (EL[x.i[5]] ? x.i[5] : b.el || 'fire') : '';
       bag.push({ u, i: [x.i[0], int(x.i[1], 1, ILV_MAX), r, int(x.i[3], 0, ENH_MAX), aff, el], lk: x.lk ? 1 : 0, f: int(x.f, 0, 20) });
@@ -347,10 +347,13 @@ export const save = {
     // 裝備掉落：精英與首領倒下時噴的裝備箱，結算時一次領（多人各拿各的）。幸運與老瑾的撒幣會提高掉寶與稀有度
     const drops = [], ch = st.chapter || 1, el = ch >= 7 && EL[res.el] ? res.el : '';
     const luck = (b.drop || 0) + ((res.players || []).some((q) => q.charId === 'laojin') ? 0.1 : 0);
-    const roll = (o) => drops.push(this.addItem(makeItem(Math.random, Object.assign({ chapter: ch, diff: res.diff, el, drop: luck }, o))));
-    for (let i = 0; i < Math.min(8, res.elites | 0); i++) if (Math.random() < 0.3 * (1 + luck) * diff.reward) roll({});
+    // 正式版關卡：裝備等級跟著關卡等級走（困難 +2、地獄 +4），掉落池換成該區散件、那張地圖的套裝、精英專屬
+    const v3 = st.v3 ? { region: st.region, map: st.map, ilv: Math.min(ILV_MAX, st.lv + (res.diff | 0) * 2) } : {};
+    const roll = (o) => drops.push(this.addItem(makeItem(Math.random, Object.assign({ chapter: ch, diff: res.diff, el, drop: luck }, v3, o))));
+    for (let i = 0; i < Math.min(8, res.elites | 0); i++) if (Math.random() < 0.3 * (1 + luck) * diff.reward) roll(st.v3 ? { elites: (st.elites || []).map((x) => x[0]) } : {});      // 精英箱：正式版有 25% 是那張地圖精英的專屬裝備
     for (let i = 0; i < Math.min(2, res.bosses | 0); i++) roll({ floor: 1 });
     if (won && st.kind !== 'boss' && Math.random() < 0.35 * (1 + luck)) roll({});
+    if (won && st.v3 && BOSS_GEAR[res.stage] && Math.random() < Math.min(1, (first ? 0.6 : 0.2) * diff.reward * (1 + luck))) { const g = BOSS_GEAR[res.stage]; roll({ base: g[Math.floor(Math.random() * g.length)] }); }
     if (won && st.kind === 'boss' && UNIQUE_BY_STAGE[res.stage] && Math.random() < Math.min(1, (first ? 0.5 : 0.15) * diff.reward * (1 + luck))) roll({ base: UNIQUE_BY_STAGE[res.stage] });
     drops.splice(10);
     // 御守：打倒對應的首領有機率掉落（已滿星就不掉）

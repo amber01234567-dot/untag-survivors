@@ -895,3 +895,5 @@ body.touch #chat .cbtn span { display: none; }
 .rlegend { position: absolute; left: 1.5%; bottom: 2.5%; z-index: 4; display: flex; gap: 10px; padding: 4px 10px; border-radius: 8px; background: rgba(8,6,20,.75); font-size: clamp(9px, 1cqw, 12px); color: #fff; pointer-events: none; }
 .rlegend span::before { content: ''; display: inline-block; width: .9em; height: .9em; border-radius: 50%; margin-right: 4px; vertical-align: -1px; background: var(--c); }
 @media (max-width: 900px) { .region .topbar .dim { display: none; } }
+.rpad.locked { filter: grayscale(1) brightness(.55); cursor: pointer; }
+.rpad.locked i { font-size: calc(var(--s) * .34); }

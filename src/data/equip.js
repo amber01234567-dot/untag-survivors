@@ -147,6 +147,13 @@ export const SETS = [
     s2: { f: { minionDmg: 0.12 } }, s4: { f: { minionDmg: 0.15, minionLife: 0.3 } }, names: ['百鬼面具', '百鬼羽織', '百鬼袴', '百鬼草履', '百鬼燈籠'] },
   { id: 'sunny', type: '支援', name: '暖陽', two: '治療與護盾 +12%', four: '每 12 秒幫附近的隊友（含自己）回復 6% 生命',
     s2: { st: { heal: 0.12 } }, s4: { fx: [{ on: 'tick', k: 'heal', cd: 12, pct: 0.06, team: 360 }] }, names: ['暖陽遮陽帽', '暖陽圍裙', '暖陽短褲', '暖陽涼鞋', '暖陽向日葵胸針'] },
+  // ── 正式版地圖套裝：每張地圖一套，只在那張地圖的關卡掉落 ──
+  { id: 'r1alley', region: 1, map: 'alley', name: '後巷野貓', two: '移動速度 +6%，閃避 +3%', four: '移動中傷害 +12%，擊殺時回復 0.5% 生命',
+    s2: { st: { speed: 0.06 }, f: { dodge: 0.03 } }, s4: { f: { moveDmg: 0.12, killHeal: 0.005 } }, names: ['野貓耳帽', '野貓連帽外套', '野貓工作短褲', '野貓球鞋', '野貓鈴鐺項圈'] },
+  { id: 'r1arena', region: 1, map: 'arena', name: '地下拳手', two: '最大生命 +8%，護甲 +1', four: '擊殺時傷害 +2%，最多疊 10 層（8 秒）',
+    s2: { st: { hp: 0.08, armor: 1 } }, s4: { fx: [{ on: 'kill', k: 'stack', cd: 0, max: 10, t: 8, dmg: 0.02 }] }, names: ['拳手頭套', '拳擊背心', '拳手短褲', '拳擊鞋', '冠軍拳套吊墜'] },
+  { id: 'r1plaza', region: 1, map: 'plaza', name: '反審查', two: '技能冷卻 -5%', four: '每 9 秒放出一圈廣播衝擊波，暈眩身邊的敵人 0.6 秒',
+    s2: { st: { cd: 0.05 } }, s4: { fx: [{ on: 'tick', k: 'nova', cd: 9, r: 170, mul: 1, stun: 0.6, color: 2 }] }, names: ['廣播耳罩', '反審查風衣', '條碼迷彩褲', '霓虹滑板鞋', '撕下的標籤吊飾'] },
 ];
 export const SET = Object.fromEntries(SETS.map((s) => [s.id, s]));
 
@@ -190,12 +197,59 @@ const UNIQ = [
   [27, 'acc', '雷神之錘', 'thunder', {}, [{ on: 'crit', k: 'meteor', chance: 0.3, cd: 0.5, r: 100, mul: 2.5, stun: 0.3, bolt: 1 }], '暴擊時 30% 機率落雷，暈眩敵人'],
 ];
 
+// ── 正式版區域裝備 ──
+// 區域散件：每區 5 部位 × 4 款新的（加上上面 40 件通用散件，等於每區每部位 12 款），只在該區掉落
+const R_LOOSE = {
+  1: {
+    head: [['巡邏機護目鏡', 'crit'], ['路錐頭盔', 'armor'], ['霓虹貓耳', 'speed'], ['條碼頭巾', 'xp']],
+    top: [['外送員背心', 'speed'], ['便利商店制服', 'coin'], ['鐵捲門護甲', 'dr'], ['螢光夜跑外套', 'magnet']],
+    pants: [['垃圾袋雨褲', 'eres'], ['執法隊制式褲', 'armor'], ['格鬥短褲', 'dmg'], ['賭場西裝褲', 'drop']],
+    shoes: [['外送員球鞋', 'speed'], ['停車場拖鞋', 'luk'], ['霓虹發光鞋', 'haste'], ['鐵釘戰靴', 'critDmg']],
+    acc: [['撕下的錯誤標籤', 'dmg'], ['籌碼耳環', 'coin'], ['便利商店會員卡', 'drop'], ['無人機零件吊飾', 'cd']],
+  },
+};
+// 精英專屬（必定稀有以上）與首領專屬（必定史詩以上）：[id, 怪物 id, 部位, 名稱, 固定詞綴, 特效, 說明]
+const R_ELITE = [
+  ['e_r1captain_head', 'r1captain', 'head', '執法隊長警帽', { f: { bossDmg: 0.06 } }, [{ on: 'tick', k: 'nova', cd: 12, r: 160, mul: 1.2 }], '對首領與精英傷害 +6%；每 12 秒呼叫無人機掃射周圍的敵人'],
+  ['e_r1captain_acc', 'r1captain', 'acc', '電擊警棍吊飾', {}, [{ on: 'crit', k: 'nova', chance: 0.2, cd: 1, r: 90, mul: 1, stun: 0.5 }], '暴擊時 20% 機率電擊周圍的敵人並暈眩 0.5 秒'],
+  ['e_r1bruiser_acc', 'r1bruiser', 'acc', '打手綁手帶', { st: { armor: 1 } }, [{ on: 'hurt', k: 'nova', chance: 0.15, cd: 1.5, r: 130, mul: 1.2, kb: 280 }], '護甲 +1；受傷時 15% 機率震開周圍的敵人'],
+  ['e_r1bruiser_pants', 'r1bruiser', 'pants', '打手拳擊褲', { f: { dr: 0.05 } }, [], '受到的傷害 -5%'],
+  ['e_r1sniper_head', 'r1sniper', 'head', '狙擊手護目鏡', { st: { crit: 0.05 }, f: { farDmg: 0.1 } }, [], '暴擊率 +5%，對遠處的敵人傷害 +10%'],
+  ['e_r1sniper_top', 'r1sniper', 'top', '狙擊手迷彩斗篷', { f: { dodge: 0.03, bossDmg: 0.08 } }, [], '閃避 +3%，對首領與精英傷害 +8%'],
+];
+const R_BOSS = [
+  ['b_r1sweeper_top', 'R1-5', 'top', '清道夫吸塵背包', { b: { magnet: 0.4 } }, [{ on: 'tick', k: 'nova', cd: 8, r: 150, mul: 1.3, color: 1 }], '拾取範圍 +40%；每 8 秒噴出一圈垃圾打周圍的敵人'],
+  ['b_r1sweeper_shoes', 'R1-5', 'shoes', '清道夫刷輪靴', { st: { speed: 0.08 }, f: { moveDmg: 0.1 } }, [], '移動速度 +8%，移動中傷害 +10%'],
+  ['b_r1sweeper_acc', 'R1-5', 'acc', '回收標章', { b: { coin: 0.1 } }, [{ on: 'kill', k: 'cloud', chance: 0.1, cd: 0.8, r: 90, dur: 3, mul: 0.35 }], '金幣 +10%；擊殺時 10% 機率噴出一團毒氣'],
+  ['b_r1cageking_pants', 'R1-10', 'pants', '冠軍腰帶', {}, [{ on: 'kill', k: 'stack', cd: 0, max: 10, t: 8, dmg: 0.035 }], '擊殺時傷害 +3.5%，最多疊 10 層（8 秒）'],
+  ['b_r1cageking_acc', 'R1-10', 'acc', '籠中王拳套', {}, [{ on: 'crit', k: 'meteor', chance: 0.25, cd: 0.6, r: 110, mul: 2.5, stun: 0.3 }], '暴擊時 25% 機率打出重拳衝擊，暈眩敵人'],
+  ['b_r1cageking_head', 'R1-10', 'head', '籠門頭盔', { st: { hp: 0.08 } }, [{ on: 'hurt', k: 'invuln', chance: 0.1, cd: 8, t: 1 }], '最大生命 +8%；受傷時 10% 機率 1 秒無敵（8 秒一次）'],
+  ['b_r1judge_acc', 'R1-15', 'acc', '審查官的印章', { f: { bossDmg: 0.08 } }, [{ on: 'crit', k: 'meteor', chance: 0.3, cd: 0.6, r: 130, mul: 3, stun: 0.5 }], '對首領與精英傷害 +8%；暴擊時 30% 機率蓋下巨大印章，暈眩敵人'],
+  ['b_r1judge_top', 'R1-15', 'top', '審查官法袍', { st: { hp: 0.12 }, f: { dr: 0.06 } }, [], '最大生命 +12%，受到的傷害 -6%'],
+  ['b_r1judge_head', 'R1-15', 'head', '駁回之冠', { st: { cd: 0.08 } }, [{ on: 'kill', k: 'cdr', chance: 0.1, cd: 0.3, sec: 1 }], '技能冷卻 -8%；擊殺時 10% 機率技能冷卻 -1 秒'],
+];
 export const BASES = [];
 for (const slot of ESLOT_IDS) LOOSE[slot].forEach(([name, fix], i) => BASES.push({ id: `l_${slot}${i}`, kind: 'loose', slot, name, fix }));
 for (const s of SETS) ESLOT_IDS.forEach((slot, i) => BASES.push({ id: `s_${s.id}_${slot}`, kind: 'set', slot, set: s.id, name: (s.names || ESET_NAMES[s.el])[i], el: slot === 'acc' && s.el ? s.el : '' }));
 for (const [ch, slot, name, el, mod, fx, desc] of UNIQ) BASES.push({ id: `u_${ch}`, kind: 'unique', slot, name, el, mod, fx, desc, ch, stage: ch + '-B' });
+for (const rid in R_LOOSE) for (const slot of ESLOT_IDS) R_LOOSE[rid][slot].forEach(([name, fix], i) => BASES.push({ id: `l${rid}_${slot}${i}`, kind: 'loose', slot, name, fix, region: +rid }));
+for (const [id, enemy, slot, name, mod, fx, desc] of R_ELITE) BASES.push({ id, kind: 'unique', src: 'elite', floor: 2, slot, name, el: '', mod, fx, desc, enemy, region: +id.match(/_r(\d+)/)[1] });
+for (const [id, stage, slot, name, mod, fx, desc] of R_BOSS) BASES.push({ id, kind: 'unique', src: 'boss', floor: 3, slot, name, el: '', mod, fx, desc, stage, region: +stage.slice(1).split('-')[0] });
 export const BASE = Object.fromEntries(BASES.map((b) => [b.id, b]));
-export const UNIQUE_BY_STAGE = Object.fromEntries(BASES.filter((b) => b.kind === 'unique').map((b) => [b.stage, b.id]));
+export const UNIQUE_BY_STAGE = Object.fromEntries(BASES.filter((b) => b.kind === 'unique' && !b.region).map((b) => [b.stage, b.id]));
+// 正式版：每個首領關的專屬裝備（多件，掉的時候抽一件）
+export const BOSS_GEAR = {}; for (const b of BASES) if (b.src === 'boss') (BOSS_GEAR[b.stage] = BOSS_GEAR[b.stage] || []).push(b.id);
+// 正式版關卡的掉落池：散件 60%（一半是該區專屬款）、那張地圖的套裝 28%、流派套 12%；精英倒下另有機會掉精英專屬
+const regionDrop = (region) => region === 1;      // 下城區的飾品沒有屬性
+export function pickRegionBase(rng, region, map, elites) {
+  if (elites && elites.length && rng() < 0.25) { const pool = BASES.filter((b) => b.src === 'elite' && elites.includes(b.enemy)); if (pool.length) return pool[Math.floor(rng() * pool.length)]; }
+  const r = rng(); let pool;
+  if (r < 0.6) { const own = rng() < 0.5; pool = BASES.filter((b) => b.kind === 'loose' && (own ? b.region === region : !b.region)); }      // 散件一半是該區專屬款
+  else if (r < 0.88) pool = BASES.filter((b) => b.kind === 'set' && SET[b.set].region === region && SET[b.set].map === map);
+  if (!pool || !pool.length) pool = BASES.filter((b) => b.kind === 'set' && SET[b.set].type);
+  return pool[Math.floor(rng() * pool.length)];
+}
+export const regionNoEl = regionDrop;
 
 // ── 裝備等級：跟著章節走（第 1 章約 2 級、第 27 章 40 級），困難 +2、地獄 +4 ──
 export const stageIlv = (chapter, diff) => Math.min(ILV_MAX, Math.round(2 + (chapter - 1) * 38 / 26) + (diff | 0) * 2);
@@ -233,11 +287,12 @@ export function rollAffixes(rng, base, rarity, keep) {
   return out;
 }
 export function makeItem(rng, o) {
-  const base = o.base ? BASE[o.base] : pickBase(rng, o.chapter || 1, o.el);
+  const base = o.base ? BASE[o.base] : o.region ? pickRegionBase(rng, o.region, o.map, o.elites) : pickBase(rng, o.chapter || 1, o.el);
   let r = o.rarity !== undefined ? o.rarity : rollRarity(rng, o.drop || 0, o.diff || 0, o.floor || 0, o.weights);
-  if (base.kind === 'unique') r = Math.max(3, r);
+  if (base.kind === 'unique') r = Math.max(base.floor !== undefined ? base.floor : 3, r);
   const lv = o.ilv || stageIlv(o.chapter || 1, o.diff || 0);
-  const el = base.slot === 'acc' ? base.el || EL_IDS[Math.floor(rng() * EL_IDS.length)] : '';
+  // 飾品屬性：底材指定的屬性；正式版下城區（無屬性區域）掉的飾品沒有屬性；其他隨機
+  const el = base.slot !== 'acc' ? '' : base.el ? base.el : (o.region && regionNoEl(o.region)) || base.region === 1 ? '' : EL_IDS[Math.floor(rng() * EL_IDS.length)];
   return [base.id, lv, r, 0, rollAffixes(rng, base, r), el];
 }
 export const itemValid = (it) => Array.isArray(it) && BASE[it[0]] && it[1] >= 1 && it[2] >= 0 && it[2] < RARITY.length;

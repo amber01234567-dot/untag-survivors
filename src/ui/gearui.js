@@ -17,13 +17,13 @@ const tile = (x, cid, sel) => {
 // 物品詳情（角色頁與結算共用）
 export function itemCard(it, o = {}) {
   const b = BASE[it[0]], L = itemLines(it), r = RARITY[it[2]];
-  const setLine = L.set ? (() => { const n = o.setN || 0; return `<div class="eqset"><b>${L.set.name}</b>${L.set.type ? `（${L.set.type}）` : ''}　<span class="dim">已穿 ${n} 件</span><div class="${n >= 2 ? 'on' : ''}">2 件：${L.set.two}</div><div class="${n >= 4 ? 'on' : ''}">4 件：${L.set.four}</div></div>`; })() : '';
+  const setLine = L.set ? (() => { const n = o.setN || 0; return `<div class="eqset"><b>${L.set.name}</b>${L.set.type ? `（${L.set.type}）` : L.set.map ? '（地圖套裝）' : ''}　<span class="dim">已穿 ${n} 件</span><div class="${n >= 2 ? 'on' : ''}">2 件：${L.set.two}</div><div class="${n >= 4 ? 'on' : ''}">4 件：${L.set.four}</div></div>`; })() : '';
   return `<div class="eqcard" style="--c:${r.color}">
     <div class="eqh">${eqIcon(it, 'big')}<div><b>${itemName(it)}</b><div><span class="tag" style="--c:${r.color}">${r.name}</span> <span class="dim">${ESLOT[b.slot].name}・裝備等級 ${it[1]}・需要角色 Lv ${reqLevel(it[1])}</span></div></div></div>
     <div class="eqm">${L.main.map((t) => `<div>${t}</div>`).join('')}${L.el ? `<div style="color:${EL[it[5] || b.el].color}">${L.el}</div>` : ''}</div>
     ${L.fix ? `<div class="eqa fix">◆ ${L.fix}</div>` : ''}
     ${L.aff.map((a, k) => `<div class="eqa ${a.special ? 'sp' : ''}">${a.special ? '✦' : '・'} ${a.text}${o.reroll ? `<button class="btn tiny ghost" data-a="eqrr" data-v="${k}">重洗</button>` : ''}</div>`).join('')}
-    ${L.unique ? `<div class="equ">首領專屬：${L.unique}</div>` : ''}
+    ${L.unique ? `<div class="equ">${b.src === 'elite' ? '精英專屬' : '首領專屬'}：${L.unique}</div>` : ''}
     ${setLine}</div>`;
 }
 
@@ -56,7 +56,7 @@ export function gearTab(cid, ui) {
       <div class="dim eqhint">${worn.length ? `穿著的角色：${worn.map((c) => CHARS[c].name).join('、')}　` : ''}強化失敗只扣材料，不會掉級或消失；每次失敗下次成功率 +5%。重洗一條詞綴：<span class="coin gold">${rc.coins}</span>・碎片 ${rc.shards}（特殊詞綴只會洗成特殊詞綴）。</div>`;
   }
   return `<div class="eqtop"><div class="eqslots">${slots}</div><div class="gfx">${fx.join('')}</div></div>
-    <div class="eqbar"><span>背包 <b>${bag.length}</b> / ${BAG_MAX}　碎片 <b class="gold">${save.data.shards}</b></span><span class="eqfilt">${filt}</span><span class="eqfilt">${IS_TEST ? '<button class="btn small testbtn" data-a="eqtest" data-v="20">測試：隨機 20 件</button><button class="btn small testbtn" data-a="eqtest" data-v="u">測試：全部首領專屬</button>' : ''}<button class="btn small ghost" data-a="eqbulk">分解未鎖定的普通・精良</button></span></div>
+    <div class="eqbar"><span>背包 <b>${bag.length}</b> / ${BAG_MAX}　碎片 <b class="gold">${save.data.shards}</b></span><span class="eqfilt">${filt}</span><span class="eqfilt">${IS_TEST ? '<button class="btn small testbtn" data-a="eqtest" data-v="20">測試：隨機 20 件</button><button class="btn small testbtn" data-a="eqtest" data-v="u">測試：全部首領專屬</button><button class="btn small testbtn" data-a="eqtest" data-v="r1">測試：區域一裝備</button>' : ''}<button class="btn small ghost" data-a="eqbulk">分解未鎖定的普通・精良</button></span></div>
     <div class="eqmain"><div class="eqgrid">${list.length ? list.map((x) => tile(x, cid, sel && sel.u === x.u)).join('') : '<div class="lempty">背包是空的。打倒精英和首領會掉裝備箱，結算時一次領；也可以到商城轉蛋。</div>'}</div><div class="eqdet">${det}</div></div>`;
 }
 
@@ -72,7 +72,7 @@ export function gearAct(a, v, ui, app) {
     case 'eqenh': { const r = save.enhance(ui.eqsel); if (!r) app.toast('金幣或碎片不夠'); else app.toast(r.ok ? `強化成功！+${r.e}` : '強化失敗（只扣材料）'); return 'me'; }
     case 'eqrr': { const r = save.reroll(ui.eqsel, +v); if (!r) app.toast('金幣或碎片不夠'); return 'me'; }
     case 'eqsalv': { const n = save.salvage([ui.eqsel]); if (n) { app.toast(`分解完成，碎片 +${n}`); ui.eqsel = 0; } return true; }
-    case 'eqtest': if (IS_TEST) { if (v === 'u') for (const b of BASES.filter((x) => x.kind === 'unique')) save.addItem(makeItem(Math.random, { base: b.id, chapter: b.ch, rarity: 4 })); else for (let k = 0; k < +v; k++) { const ch = 1 + Math.floor(Math.random() * 27); save.addItem(makeItem(Math.random, { chapter: ch, el: ch >= 7 ? ['ice', 'fire', 'poison', 'gold', 'wind', 'earth', 'thunder'][Math.floor((ch - 7) / 3)] : '' })); } save.data.shards += 500; save.data.coins += 100000; save.write(); } return true;
+    case 'eqtest': if (IS_TEST) { if (v === 'r1') { for (const b of BASES.filter((x) => x.region === 1 || (x.set && SET[x.set] && SET[x.set].region === 1))) save.addItem(makeItem(Math.random, { base: b.id, region: 1, ilv: 10, rarity: b.kind === 'unique' ? 4 : 3 })); } else if (v === 'u') for (const b of BASES.filter((x) => x.kind === 'unique')) save.addItem(makeItem(Math.random, { base: b.id, chapter: b.ch, rarity: 4 })); else for (let k = 0; k < +v; k++) { const ch = 1 + Math.floor(Math.random() * 27); save.addItem(makeItem(Math.random, { chapter: ch, el: ch >= 7 ? ['ice', 'fire', 'poison', 'gold', 'wind', 'earth', 'thunder'][Math.floor((ch - 7) / 3)] : '' })); } save.data.shards += 500; save.data.coins += 100000; save.write(); } return true;
     case 'eqbulk': { const us = save.data.bag.filter((x) => x.i[2] <= 1 && !x.lk).map((x) => x.u), n = save.salvage(us); app.toast(n ? `分解完成，碎片 +${n}` : '沒有可以分解的裝備'); return true; }
   }
   return false;

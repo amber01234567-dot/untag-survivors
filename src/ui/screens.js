@@ -111,7 +111,8 @@ export class Screens {
         case 'rclear': this.rclear = !this.rclear; this.refresh(); break;
         case 'rdiff': this.rdiff = +v; this.refresh(); break;
         case 'rclose': this.rsel = null; this.refresh(); break;
-        case 'rgo': if (!IS_TEST || !STAGES[v]) break; ses.startSolo(); ses.select(v, this.rdiff || 0); ses.launch(); break;
+        case 'rall': this.rAll = !this.rAll; this.refresh(); break;
+        case 'rgo': if (!IS_TEST || !STAGES[v] || !this.rOpen(v)) break; ses.startSolo(); ses.select(v, this.rdiff || 0); ses.launch(); break;
         case 'solo': ses.startSolo(); this.tabFromSel(); this.show('lobby'); break;
         case 'host': app.toast('建立房間中…'); await ses.startHost(); this.tabFromSel(); this.show('lobby'); break;
         case 'join': { const code = (document.getElementById('code').value || '').trim(); if (code.length < 4) return app.toast('請輸入房號'); app.toast('連線中…'); await ses.join(code); this.tabFromSel(); this.show('lobby'); break; }
@@ -546,6 +547,8 @@ export class Screens {
     if (!replay) { save.data.seen[k] = 1; save.write(); if (k.startsWith('end')) this.wGrow = 1; }
     this.show(this.cur === 'world' ? 'world' : this.cur);
   }
+  // 正式版關卡依序解鎖（測試按鈕可以暫時全開）
+  rOpen(id) { if (this.rAll) return true; const cl = save.data.cleared || {}, ids = REGIONS.flatMap((R) => R.maps.flatMap((M) => M.stages.map((S) => S.id))), i = ids.indexOf(id); return i <= 0 || !!cl[ids[i - 1]] || !!cl[id]; }
   // 打完一場正式版關卡：回到區域頁；第一次通關而且有通關劇情，直接打開那一關的通關劇情
   afterV3() {
     const r = save.lastRes; save.lastRes = null;
@@ -558,14 +561,14 @@ export class Screens {
     const ICON = { survive: '守', hunt: '討', boss: '王' };
     // 選關地圖：區域插圖上畫一條路線串起 15 個關卡平台；打過的路段點亮，下一關有箭頭
     const all = R.maps.flatMap((M, mi) => M.stages.map((S, k) => ({ S, M, mi, k }))), N = regionNodes(R);
-    const nextI = all.findIndex((o) => !cl[o.S.id]);
+    const nextI = all.findIndex((o) => !cl[o.S.id]), open = (i) => this.rAll || nextI < 0 || i <= nextI;      // 依序解鎖：打過上一關才能打下一關
     const pts = (from, to) => N.slice(from, to + 1).map(([x, y]) => `${x},${(y * 0.5625).toFixed(2)}`).join(' ');
     const lit = nextI < 0 ? all.length - 1 : nextI;
     const path = `<svg class="rpath" viewBox="0 0 100 56.25" preserveAspectRatio="none"><polyline class="rp-dim" points="${pts(0, all.length - 1)}"/>${lit > 0 ? `<polyline class="rp-lit" points="${pts(0, lit)}"/>` : ''}</svg>`;
     const zones = R.maps.map((M, mi) => { const xs = N.slice(mi * 5, mi * 5 + 5).map((p) => p[0]); return `<div class="rzone" style="left:${(Math.min(...xs) + Math.max(...xs)) / 2}%"><b>${esc(M.name)}</b><span>${M.sub}・Lv ${M.lv[0]}～${M.lv[1]}</span></div>`; }).join('');
     const nodes = all.map((o, i) => { const st = STAGES[o.S.id], c = cl[o.S.id] || 0, [x, y] = N[i];
-      return `<button class="rpad rp-${o.S.goal}${c ? ' done' : ''}${i === nextI ? ' next' : ''}${i > nextI && nextI >= 0 ? ' later' : ''}${this.rsel === o.S.id ? ' sel' : ''}" style="left:${x}%;top:${y}%" data-a="rsel" data-v="${o.S.id}" title="${esc(o.S.name)}">
-        <i>${o.S.goal === 'boss' ? '王' : o.k + 1}</i>${c ? `<em>${'★'.repeat(c)}</em>` : ''}<b>${esc(o.S.name)}</b><small>${ICON[o.S.goal]}・${GOAL_NAME[o.S.goal]}</small></button>`; }).join('');
+      return `<button class="rpad rp-${o.S.goal}${c ? ' done' : ''}${i === nextI ? ' next' : ''}${open(i) ? '' : ' locked'}${this.rsel === o.S.id ? ' sel' : ''}" style="left:${x}%;top:${y}%" data-a="rsel" data-v="${o.S.id}" title="${esc(o.S.name)}">
+        <i>${!open(i) ? '🔒' : o.S.goal === 'boss' ? '王' : o.k + 1}</i>${c ? `<em>${'★'.repeat(c)}</em>` : ''}<b>${esc(o.S.name)}</b><small>${ICON[o.S.goal]}・${GOAL_NAME[o.S.goal]}</small></button>`; }).join('');
     const maps = `<div class="rv3"><div class="rv3in" style="background-image:url(assets/ui/${R.art}.webp)">${path}${zones}${nodes}<div class="rlegend"><span style="--c:#3df2d2">生存</span><span style="--c:#ffb52f">精英討伐</span><span style="--c:#ff2d86">首領</span><span style="--c:#7ee08a">已通關</span></div></div></div>`;
     let detail = '';
     if (sel) {
@@ -578,11 +581,11 @@ export class Screens {
         <div class="rlines">${lines.map(([who, t]) => `<div class="rl"><b>${esc(who)}</b><span>${esc(t)}</span></div>`).join('')}</div>
         ${sel.clearStory && cl[sel.id] ? `<button class="btn small ghost" data-a="rclear">${this.rclear ? '看開場劇情' : '看通關劇情'}</button>` : ''}
         <div class="rdiff">${DIFFS.map((x, i) => `<button class="btn small ${i === d ? 'primary' : 'ghost'}" data-a="rdiff" data-v="${i}">${x.name}</button>`).join('')}</div>
-        <button class="btn primary wide" data-a="rgo" data-v="${sel.id}">出發（單人・角色：${esc(CHARS[save.data.char].name)}）</button>
+        ${this.rOpen(sel.id) ? `<button class="btn primary wide" data-a="rgo" data-v="${sel.id}">出發（單人・角色：${esc(CHARS[save.data.char].name)}）</button>` : '<button class="btn wide" disabled>🔒 先打過上一關才能出發</button>'}
       </div></div>`;
     }
     return `<div class="page region">
-      <div class="topbar"><button class="btn small ghost" data-a="back">← 返回</button><div class="title">區域一　${R.name}</div><div class="dim" style="font-size:12px">${esc(R.intro)}</div><div class="sp"></div><button class="btn small ghost" data-a="loadout">角色</button></div>
+      <div class="topbar"><button class="btn small ghost" data-a="back">← 返回</button><div class="title">區域一　${R.name}</div><div class="dim" style="font-size:12px">${esc(R.intro)}</div><div class="sp"></div>${IS_TEST ? `<button class="btn small testbtn" data-a="rall">${this.rAll ? '測試：恢復依序解鎖' : '測試：全部解鎖'}</button>` : ''}<button class="btn small ghost" data-a="loadout">角色</button></div>
       ${maps}${detail}</div>`;
   }
   help() {
