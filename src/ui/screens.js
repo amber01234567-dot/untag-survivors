@@ -5,6 +5,7 @@ import { IS_TEST } from '../core/config.js';
 import { STATS, STAT_CAP, MILESTONE, LEVEL_CAP, statPoints } from '../data/stats.js';
 import { BRANCHES, BRANCH_MAX, SKILL_REQ, branchPoints, nodeOpen as brOpen } from '../data/branches.js';
 import { Plaza } from './plaza.js';
+import { previewStats } from '../sim/player.js';
 import { WEAPONS, EVO_NEED, SUB_WEAPONS } from '../data/weapons.js';
 import { PASSIVES } from '../data/upgrades.js';
 import { TALENTS, TALENT_PAGES } from '../data/upgrades.js';
@@ -323,6 +324,27 @@ export class Screens {
   }
 
   // ───────── 角色頁（內部名稱 loadout）：一個角色的所有配置都在這一頁（角色 / 武器 / 裝備 / 御守 / 造型）─────────
+  // 數值面板：目前配置下的實際數值；括號是比「什麼都沒配」多了多少；剛變動的項目會標出這一下的變化
+  statPanel(cid) {
+    const now = previewStats(cid, save.bonusFor(cid)), base = previewStats(cid, {});
+    const prev = this._ps && this._ps.cid === cid ? this._ps.v : null, chg = this._psChg && this._psChg.cid === cid ? this._psChg.d : {};
+    if (prev) { const d = {}; let any = false; for (const k in now) if (typeof now[k] === 'number' && Math.abs(now[k] - prev[k]) > 1e-6) { d[k] = now[k] - prev[k]; any = true; } if (any) { this._psChg = { cid, d }; Object.keys(chg).forEach((k) => delete chg[k]); Object.assign(chg, d); } }
+    this._ps = { cid, v: now };
+    const P = (v) => Math.round(v * 1000) / 10 + '%', N = (v) => String(Math.round(v * 10) / 10), S = (v) => N(v) + ' 秒';
+    // [key, 名稱, 格式, 越低越好]
+    const rows = [
+      ['dps', '武器秒傷', N], ['hit', '武器單發', N], ['dmg', '傷害倍率', P], ['haste', '攻擊速度', P], ['crit', '暴擊率', P], ['critDmg', '暴擊傷害', P],
+      ['area', '攻擊範圍', P], ['dot', '持續傷害', P], ['boss', '對首領精英', P], ['skillCd', '技能冷卻', S, 1], ['ult', '寶具充能', P],
+      ['hp', '生命', N], ['armor', '護甲', N], ['regen', '每秒回復', N], ['dr', '減傷', P], ['dodge', '閃避', P], ['speed', '移動速度', N], ['drop', '掉寶加成', P], ['coin', '金幣加成', P],
+    ];
+    const cell = ([k, name, fm, low]) => {
+      const v = now[k], d0 = v - base[k], dc = chg[k];
+      const sign = (d) => (d > 0 ? '+' : '−') + fm(Math.abs(d));
+      return `<div class="pst ${dc ? 'chg' : ''}"><span>${name}</span><b>${fm(v)}</b>${dc ? `<em class="${(dc > 0) !== !!low ? 'up' : 'dn'}">${sign(dc)}</em>` : Math.abs(d0) > 1e-6 ? `<u>${sign(d0)}</u>` : '<u></u>'}</div>`;
+    };
+    return `<div class="pstats"><div class="psthead"><b>角色數值</b><span class="dim">開場狀態・${now.weapon} 1 級・技能：${now.skill}</span></div><div class="pstgrid">${rows.map(cell).join('')}</div><div class="dim pstnote">灰字是配點與裝備帶來的總加成；亮色是剛才那一下的變化。秒傷是對單一目標的估算。</div></div>`;
+  }
+
   loadout() {
     const cid = CHARS[save.data.char] ? save.data.char : 'tingge', c = CHARS[cid], col = ROLES[c.role].color, tab = this.ltab || 'weapon';
     this.sel = cid;
@@ -341,8 +363,8 @@ export class Screens {
         <div class="lstage"><i data-p="${cid}" data-s="210" data-set="${look}"></i>${cm ? `<img class="lcharm" src="assets/fx/charm_${cm[0]}.webp" alt="">` : ''}</div>
         <div class="sub">${c.en}</div><h2>${c.name}</h2>
         <div><span class="tag" style="--c:${col}">${ROLES[c.role].name}</span> <span class="tag">${c.cls}</span></div>
-        <div class="stats"><div><b>${c.hp}</b>生命</div><div><b>${c.speed}</b>移速</div><div><b>${c.armor}</b>護甲</div></div>
         <div style="width:100%"><div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:3px"><span>等級 <b style="color:var(--teal)">Lv ${rank + 1}</b> <span class="dim">/ ${LEVEL_CAP}</span></span><span class="dim">${rank >= MASTERY.maxRank ? 'MAX' : xp + ' / ' + need}</span></div><div class="bar"><i style="width:${rank >= MASTERY.maxRank ? 100 : xp / need * 100}%"></i></div></div>
+        ${this.statPanel(cid)}
         <div class="lchips">
           ${chip('武器', evoId && WEAPONS[evoId] ? WEAPONS[evoId].name : w.name, evoId ? 'var(--gold2)' : '#2de2e6', 'weapon')}
           ${chip('裝備', sum.acc || sum.set ? `${sum.acc ? EL[sum.acc].name + '屬性' : '無屬性'}${sum.set ? '・' + EL[sum.set].set : ''}` : '', sum.acc ? EL[sum.acc].color : sum.set ? EL[sum.set].color : '', 'gear')}

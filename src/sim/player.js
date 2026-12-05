@@ -37,6 +37,19 @@ export function makePlayer(W, info, slot) {
   return p;
 }
 
+// 角色頁的數值面板用：不進關卡，直接算出這組加成下的角色數值（開場狀態、武器 1 級）
+export function previewStats(charId, bonus) {
+  const p = makePlayer({ L: { spawn: { x: 0, y: 0 } } }, { id: 0, charId, bonus }, 0), s = p.st, w = p.weapons[0].s, b = p.bonus, f = p.bf;
+  const hit = w.dmg * s.dmg, atk = (w.cd * s.cd) / s.haste, crit = Math.min(1, s.crit + (w.critAdd || 0));
+  return {
+    hp: s.maxHp, armor: s.armor, regen: s.regen, speed: s.speed,
+    dmg: s.dmg, haste: s.haste / s.cd, crit: s.crit, critDmg: s.critDmg, area: s.area, dot: s.dotMul,
+    boss: (b.boss || 0) + (f.bossDmg || 0), ult: s.ultRate, skillCd: p.skill.cd * s.cd * (f.skillCd || 1), skill: p.skill.name,
+    dodge: (b.dodge || 0) + (f.dodge || 0), dr: f.dr || 0, drop: b.drop || 0, coin: b.coin || 0,
+    hit, dps: hit / atk * (1 + crit * (s.critDmg - 1)), weapon: p.weapons[0].def.name,
+  };
+}
+
 export function recalc(p) {
   const d = p.def, b = p.bonus, old = p.st ? p.st.maxHp : 0;
   const s = {
