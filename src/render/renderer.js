@@ -12,6 +12,7 @@ import { enemySprite, setEnemyTheme } from './enemySprites.js';
 import { drawChar, rune, charHeight } from './chibi.js';
 import { Fx } from './fx.js';
 import { FXS, tinted } from './fxsprites.js';
+import { FX_PSPR, FX_PROJ, FX_GROUND, FX_BEAM, FX_OVER } from '../fx/index.js';
 
 // 子彈貼圖：[素材, 寬度, 旋轉方式, 染色]
 const PSPR = {
@@ -24,6 +25,7 @@ const PSPR = {
   note: ['pk_c', 13, 'spin'], kart: ['kart', 46, 'aim'], wave: ['swordqi', 78, 'aim'], fireball: ['orb', 20, 'spin', '#ff8a2f'],
   e_can: ['orb', 17, '', '#ff5a5a'], e_spore: ['orb', 16, '', '#9dff3c'], e_orb: ['orb', 17, '', '#ff2d86'], e_trash: ['orb', 19, '', '#b08a4a'], e_chain: ['orb', 17, '', '#c9ced8'], e_ice: ['orb', 16, '', '#9fe8ff'], e_fire: ['orb', 17, '', '#ff8a3c'], e_gold: ['orb', 16, '', '#ffd23c'], coindart: ['coindart', 24, 'spin'], e_wind: ['orb', 16, '', '#8ff0d8'], e_rock: ['orb', 17, '', '#c79a5a'], e_spark: ['orb', 16, '', '#ffe65a'],
 };
+Object.assign(PSPR, FX_PSPR);
 export const SLOT_COLORS = ['#2de2e6', '#ffc53d', '#ff5a8a', '#8dff6b'];
 const FONT = '"Noto Sans TC", "PingFang TC", "Microsoft JhengHei", "WenQuanYi Zen Hei", sans-serif';
 const DEV_COL = { barrel: "#ff8a3d", turret: "#ffd24d", pylon: "#3df2d2", icebomb: "#7fd8ff", brazier: "#ff9a3d", water: "#5ab8ff", totem: "#7dffd8", gas: "#b6e04a", drum: "#ff6a4a", ballista: "#ffd24d", chime: "#8ff0d8", boulder: "#c9b08a", smoke: "#b8b8c8", ground: "#7dffb0", drumcharge: "#ffe65a" }, DEV_NAME = { barrel: "油罐（靠近引爆）", turret: "砲塔（靠近啟動）", pylon: "能量塔（靠近啟動）", icebomb: "冷凍彈（靠近引爆）", brazier: "火盆（靠近點燃）", water: "水塔（靠近打破）", totem: "淨化圖騰（靠近啟動）", gas: "瓦斯罐（靠近引爆）", drum: "戰鼓（靠近敲響）", ballista: "弩砲（靠近啟動）", chime: "風鈴塔（靠近啟動）", boulder: "落石機關（靠近啟動）", smoke: "煙幕彈（靠近引爆）", ground: "接地樁（靠近啟動）", drumcharge: "蓄電太鼓（靠近敲響）" };
@@ -397,6 +399,7 @@ export class Renderer {
   // 鍋妹、夜梟的技能中，要蓋在角色上面的部分
   zoneOver(g, z, t) {
     const k = ZONE_KINDS[z.k], { x, y, r } = z;
+    if (FX_OVER[k]) return this.packDraw(FX_OVER[k], g, z, t);
     if (k === 'wokdome' && FXS.gm_dome) {          // 大鍋從天上扣下來，半透明罩住裡面的人
       const im = FXS.gm_dome, drop = Math.min(1, z.p / 0.05), fade = Math.min(1, (1 - z.p) * 6), w = r * 2.16, h = w * im.height / im.width * 1.25;
       const oy = (1 - drop * drop) * -420, wob = z.p < 0.09 && drop >= 1 ? Math.sin(t * 60) * 3 : 0;
@@ -432,6 +435,7 @@ export class Renderer {
   // ───────── 地面區域效果 ─────────
   zoneGround(g, z, t) {
     const k = ZONE_KINDS[z.k], { x, y, r } = z;
+    if (FX_GROUND[k]) return this.packDraw(FX_GROUND[k], g, z, t);
     switch (k) {
       case 'gravball': {                              // 重力派對球：紫色吸力圈 + 迪斯可球（aux 1 = 寶具的巨型球）
         const big = z.aux === 1, im = FXS.evo_discoball, fade = Math.min(1, (1 - z.p) * 8, z.p * 12 + 0.3);
@@ -758,8 +762,14 @@ export class Renderer {
       }
     }
   }
+  // 分支技能專屬特效（src/fx/pack_*.js）：每次都包在 save/restore 裡，避免狀態外洩
+  packDraw(fn, g, o, t, tx) {
+    g.save(); if (tx) g.translate(tx[0], tx[1]);
+    try { fn(g, o, t, this.H || (this.H = { FXS, disc, tinted, TAU, fx: this.fx })); } finally { g.restore(); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; g.shadowBlur = 0; }
+  }
   beam(g, z, t) {
     const k = ZONE_KINDS[z.k], ca = Math.cos(z.a), sa = Math.sin(z.a);
+    if (FX_BEAM[k]) return this.packDraw(FX_BEAM[k], g, z, t);
     if (k === 'dashtrail') {                       // 二段衝鋒斬：衝刺殘影，沿路徑延伸後淡出
       const im = FXS.ll_dashtrail; if (!im) return;
       const grow = Math.min(1, z.p / 0.55), fade = Math.min(1, (1 - z.p) * 2.8), L = z.len * grow + 60, h = z.w * (z.aux ? 1.25 : 1);
@@ -828,6 +838,7 @@ export class Renderer {
       g.fillStyle = 'rgba(0,0,0,.3)'; g.beginPath(); g.ellipse(x, y, 6, 3, 0, 0, TAU); g.fill();
       y -= Math.sin(pr * Math.PI) * 70 + (k === 'baseball' ? (1 - pr) * 300 : 0);
     }
+    if (FX_PROJ[k]) return this.packDraw(FX_PROJ[k], g, p, t, [x, y]);
     g.save(); g.translate(x, y);
     if (k === 'fist' && FXS.evo_fist) {            // 殘影巨拳：aux 0 一般 / 1 重拳 / 2 寶具收尾巨拳
       const im = FXS.evo_fist, w = [70, 112, 220][p.aux] || 70, h = w * im.height / im.width;

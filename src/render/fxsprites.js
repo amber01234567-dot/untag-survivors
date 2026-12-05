@@ -1,4 +1,5 @@
 // 特效、掉落物、閘門的圖片素材（assets/fx/）。沒載到的項目，各處會退回原本的程式繪製。
+import { FX_SPRITES } from '../fx/index.js';
 export const FXS = {};
 const NAMES = ['pk_g1', 'pk_g2', 'pk_g3', 'pk_c', 'pk_h', 'pk_k', 'pk_m', 'pk_x', 'boom', 'slash', 'hit', 'circle', 'gate',
   'bullet', 'knife', 'cleaver', 'blade', 'rune', 'syringe', 'skewer', 'bead', 'ball', 'missile', 'molotov', 'grenade', 'orb', 'mine', 'drone', 'cat', 'lion', 'rat', 'tank', 'decoy',
@@ -10,6 +11,7 @@ const NAMES = ['pk_g1', 'pk_g2', 'pk_g3', 'pk_c', 'pk_h', 'pk_k', 'pk_m', 'pk_x'
   'gm_clang', 'gm_taunt', 'gm_guard', 'gm_dome', 'gm_bigwok', 'gm_firewave', 'yx_flame', 'yx_feather', 'yx_bubble', 'yx_wings', 'yx_circle', 'yx_owl', 'yx_lampburst',
   'll_iaiwave', 'll_iaistance', 'll_swordring', 'll_swordburst', 'll_dashtrail',
   'sub_cyclone', 'sub_drum', 'sub_frostring', 'sub_iceshard', 'sub_sporecloud', 'sub_thunder'];
+NAMES.push(...FX_SPRITES);
 export function loadFxSprites() {
   return Promise.all(NAMES.map((n) => new Promise((res) => {
     const im = new Image(); im.onload = () => { FXS[n] = im; res(); }; im.onerror = () => res();

@@ -1,3 +1,4 @@
+import { PACKS } from '../fx/index.js';
 export const TILE = 32;
 export const T_WALL = 0, T_FLOOR = 1, T_OBST = 2, T_GATE = 3;
 export const SIM_DT = 1 / 60;
@@ -22,6 +23,7 @@ export const ZONE_KINDS = [
   'spore', 'cyclone', 'wokdome', 'wokguard', 'wokhold', 'wokclang', 'wokfeast', 'wardbubble', 'aegis', 'nightowl', 'lampburst', 'frostring', 'drumhit', 'thunderbolt',
   'iaistance', 'swordring', 'swordburst', 'dashtrail',
 ];
+for (const P of PACKS) { PROJ_KINDS.push(...P.proj); ZONE_KINDS.push(...P.zone); }      // 分支技能專屬特效（src/fx/）
 // 角色造型索引（快照用，只能往後加）：對應 assets/sprites/<角色>_<造型>_*.png
 export const SKINS = ['', 'siege', 'evo', 'siege_evo'];
 export const SUMMON_KINDS = ['drone', 'cat', 'lion', 'rat', 'wisp', 'turret', 'tank', 'skull', 'bit', 'kebab', 'mothership', 'tiger', 'goldtank', 'dragon'];
