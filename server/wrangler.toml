@@ -1,0 +1,14 @@
+# 測試環境（正式上線時另外建立一套，名稱不同、資料分開）
+name = "luhai-dev"
+main = "src/index.js"
+compatibility_date = "2026-11-01"
+workers_dev = true
+
+# 免費方案只能用 SQLite 後端的 Durable Objects
+[[durable_objects.bindings]]
+name = "HUB"
+class_name = "Hub"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Hub"]
