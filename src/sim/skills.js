@@ -259,28 +259,31 @@ export const SKILLS = {
   },
   // 分支技能
   ll_charge2(W, p) {      // 衝鋒：二段衝鋒斬
+    const a = moveDir(p), len = 280 * (1 + (p.bf.ll_dist || 0)), second = !!p.sk2;
     SKILLS.ll_charge(W, p);
-    if (!p.sk2) { p.sk2 = 1; p.skillCd = 0.45; } else p.sk2 = 0;
+    W.addZone({ kind: 'dashtrail', owner: p, x: p.x, y: p.y - 10, a, len, w: 90, r: 40, aux: second ? 1 : 0, dur: 0.5, tick: 9, upd() {} });      // 衝刺殘影（第二段尾端多一個十字斬痕）
+    if (!second) { p.sk2 = 1; p.skillCd = 0.45; } else p.sk2 = 0;
   },
   ll_iai(W, p) {          // 劍氣：拔刀斬
     addBuff(p, 'iai', { t: 0.45, speed: -0.6 });
-    W.emit('r', p.x | 0, p.y | 0, 90, 0);
+    W.addZone({ kind: 'iaistance', owner: p, follow: p, x: p.x, y: p.y, r: 95, dur: 0.6, tick: 9, upd() {} });      // 腳下的拔刀劍印
     channel(W, p, 0.45, 9, () => {}, (W2) => {
       if (p.down) return;
       const a = p.aim, s = p.weapons[0].s;
-      W2.shoot(p, { kind: 'starwave', a, speed: 900, dmg: wdmg(p) * 4.5 * (1 + (p.bf.ll_stormDmg || 0)), pierce: 99, life: 1.1, r: 80 * (s.waveR || 1), kb: 260, slow: s.waveSlow || 0, slowDur: 1.5, x: p.x + Math.cos(a) * 30, y: p.y - 14 + Math.sin(a) * 30 });
+      W2.shoot(p, { kind: 'iaiwave', a, speed: 900, dmg: wdmg(p) * 4.5 * (1 + (p.bf.ll_stormDmg || 0)), pierce: 99, life: 1.1, r: 80 * (s.waveR || 1), kb: 260, slow: s.waveSlow || 0, slowDur: 1.5, x: p.x + Math.cos(a) * 30, y: p.y - 14 + Math.sin(a) * 30 });
       swing(W2, p, a, 150 * p.st.area, 2.6, wdmg(p) * 1.5, { kb: 200, fx: 0 });
-      W2.emit('sh', 10);
+      W2.emit('sh', 10); W2.emit('a', 'skill');
     });
   },
   ll_dance(W, p) {        // 旋斬：劍舞
     addBuff(p, 'dance', { t: 2, dr: 0.3 });
+    W.addZone({ kind: 'swordring', owner: p, follow: p, x: p.x, y: p.y, r: 170 * p.st.area, dur: 2, tick: 9, upd() {} });      // 環繞的劍環
     let n = 0;
     channel(W, p, 2, 0.33, (W2) => {
       const R = 170 * p.st.area; n++;
       W2.hash.query(p.x, p.y, R * 1.5, (e) => { if (e.def.boss || e.def.structure) return; const dx = p.x - e.x, dy = p.y - e.y, d = Math.hypot(dx, dy) || 1, f = Math.min(Math.max(0, d - 50), 55); e.x += dx / d * f; e.y += dy / d * f; });
-      swing(W2, p, p.aim + n * 1.3, R, TAU, wdmg(p) * 0.7, { kb: 0, fx: 0 });
-    }, (W2) => { if (p.down) return; swing(W2, p, p.aim, 200 * p.st.area, TAU, wdmg(p) * (2.5 + (p.bf.ll_spin || 0)), { kb: 420, stun: 0.5, fx: 0 }); W2.emit('sh', 8); });
+      swing(W2, p, p.aim + n * 1.3, R, TAU, wdmg(p) * 0.7, { kb: 0, fx: 0, noFx: true });
+    }, (W2) => { if (p.down) return; swing(W2, p, p.aim, 200 * p.st.area, TAU, wdmg(p) * (2.5 + (p.bf.ll_spin || 0)), { kb: 420, stun: 0.5, fx: 0, noFx: true }); W2.addZone({ kind: 'swordburst', owner: p, x: p.x, y: p.y, r: 210 * p.st.area, dur: 0.45, tick: 9, upd() {} }); W2.emit('sh', 8); });
   },
   ll_storm(W, p) {
     const d = wdmg(p) * 2.2 * (1 + (p.bf.ll_stormDmg || 0));

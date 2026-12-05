@@ -15,7 +15,7 @@ export function swing(W, p, a, range, arc, dmg, o) {
     if (d2 > 30 * 30 && Math.abs(angDiff(a, Math.atan2(e.y - p.y, e.x - p.x))) > half) return;
     W.strike(p, e, dmg, o);
   });
-  W.emit('s', p.x | 0, (p.y - 14) | 0, Math.round(a * 100), range | 0, Math.round(arc * 100), o.fx || 0);
+  if (!o.noFx) W.emit('s', p.x | 0, (p.y - 14) | 0, Math.round(a * 100), range | 0, Math.round(arc * 100), o.fx || 0);
 }
 
 // 以任意位置為圓心的扇形打擊（召喚物的吐息 / 撲擊用）

@@ -12,6 +12,7 @@ export const PROJ_KINDS = [
   'e_can', 'e_spore', 'e_orb', 'e_laser', 'e_trash', 'e_chain', 'grenade', 'note', 'fireball', 'kart',
   'starwave', 'wheel', 'fist', 'thunderball', 'tracer', 'lance', 'glaive', 'nuke', 'meatslice', 'moneybag', 'kamikaze',
   'e_ice', 'e_fire', 'e_gold', 'e_wind', 'e_rock', 'e_spark', 'coindart', 'lampfire', 'firewave', 'iceshard',
+  'iaiwave',
 ];
 export const ZONE_KINDS = [
   'mine', 'rune', 'runebig', 'blackhole', 'fire', 'frost', 'beam', 'pulse', 'heal', 'grill',
@@ -19,6 +20,7 @@ export const ZONE_KINDS = [
   'skyblade', 'reticle', 'bigwheel', 'rockburst', 'chopmark', 'cleaverfall', 'doomcircle', 'maw', 'mushroom', 'gravball', 'cashnado', 'breath', 'dragonpass', 'peel',
   'e_fog', 'e_tornado', 'e_web', 'e_caltrop', 'e_log', 'e_arc',
   'spore', 'cyclone', 'wokdome', 'wokguard', 'wokhold', 'wokclang', 'wokfeast', 'wardbubble', 'aegis', 'nightowl', 'lampburst', 'frostring', 'drumhit', 'thunderbolt',
+  'iaistance', 'swordring', 'swordburst', 'dashtrail',
 ];
 // 角色造型索引（快照用，只能往後加）：對應 assets/sprites/<角色>_<造型>_*.png
 export const SKINS = ['', 'siege', 'evo', 'siege_evo'];

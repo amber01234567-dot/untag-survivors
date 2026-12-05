@@ -17,7 +17,7 @@ import { FXS, tinted } from './fxsprites.js';
 const PSPR = {
   bullet: ['bullet', 18, 'aim', '#ffe69a'], gatling: ['bullet', 18, 'aim', '#ffe69a'], revolver: ['bullet', 30, 'aim', '#fff1c4'], pistol: ['bullet', 15, 'aim', '#bff4ff'], dronebolt: ['bullet', 14, 'aim', '#2de2e6'],
   iceshard: ['sub_iceshard', 46, 'aim'],
-  lampfire: ['yx_flame', 44, 'aim'], firewave: ['gm_firewave', 104, 'aim'],
+  lampfire: ['yx_flame', 44, 'aim'], iaiwave: ['ll_iaiwave', 230, 'aim'], firewave: ['gm_firewave', 104, 'aim'],
   knife: ['knife', 24, 'aim'], cleaver: ['cleaver', 24, 'spin'], blade: ['blade', 24, 'spin'], rune: ['rune', 17, ''], syringe: ['syringe', 28, 'aim'], skewer: ['skewer', 36, 'aim'], bead: ['bead', 15, ''],
   starwave: ['evo_starwave', 150, 'aim'], kamikaze: ['drone', 26, 'aim'], meatslice: ['evo_meatslice', 26, 'spin'], moneybag: ['evo_moneybag', 30, 'spin'], tracer: ['evo_tracer', 78, 'aim'], lance: ['evo_lance', 120, 'aim'], glaive: ['evo_glaive', 70, 'spin'], nuke: ['evo_nuke', 92, 'aim'], wheel: ['evo_wheel', 118, 'spin'],
   baseball: ['ball', 15, 'spin'], missile: ['missile', 26, 'aim'], molotov: ['molotov', 17, 'spin'], grenade: ['grenade', 15, 'spin'],
@@ -570,6 +570,23 @@ export class Renderer {
         if (FXS.yx_circle) { const grow = Math.min(1, z.p * 3); disc(g, FXS.yx_circle, x, y, 300 * (1 - (1 - grow) * (1 - grow)), t * 0.35, fade * 0.8); disc(g, FXS.yx_circle, x, y, 120, -t * 0.9, fade * 0.7); }
         break;
       }
+      // ── 老劉的分支技能 ──
+      case 'iaistance': if (FXS.ll_iaistance) {      // 拔刀斬：腳下的劍印收束、發光
+        const k1 = Math.min(1, z.p / 0.75), fade = z.p < 0.75 ? 1 : Math.max(0, (1 - z.p) / 0.25);
+        g.globalCompositeOperation = 'lighter'; disc(g, FXS.ll_iaistance, x, y, r * (1.5 - 0.5 * k1), -t * 1.5, fade * (0.55 + 0.45 * k1)); g.globalCompositeOperation = 'source-over';
+        break;
+      } else break;
+      case 'swordring': if (FXS.ll_swordring) {      // 劍舞：環繞旋轉的劍環
+        const fade = Math.min(1, z.p * 10, (1 - z.p) * 8);
+        disc(g, FXS.ll_swordring, x, y, r * Math.min(1, 0.4 + z.p * 6), t * 9, fade * 0.95);
+        g.globalCompositeOperation = 'lighter'; disc(g, FXS.ll_swordring, x, y, r * 0.62, -t * 6, fade * 0.35); g.globalCompositeOperation = 'source-over';
+        break;
+      } else break;
+      case 'swordburst': if (FXS.ll_swordburst) {    // 劍舞收招：劍氣向外炸開
+        const e1 = 1 - (1 - z.p) * (1 - z.p);
+        g.globalCompositeOperation = 'lighter'; disc(g, FXS.ll_swordburst, x, y, r * (0.35 + 0.8 * e1), z.id, Math.min(1, (1 - z.p) * 1.8)); g.globalCompositeOperation = 'source-over';
+        break;
+      } else break;
       case 'frostring': if (FXS.sub_frostring) { disc(g, FXS.sub_frostring, x, y, r * (0.35 + 0.85 * Math.min(1, z.p * 1.6)), z.id, Math.min(1, (1 - z.p) * 2.2)); break; } else break;
       case 'wokclang': case 'lampburst': case 'drumhit': case 'thunderbolt': break;
       case 'aura': {                               // 增幅光環
@@ -743,6 +760,12 @@ export class Renderer {
   }
   beam(g, z, t) {
     const k = ZONE_KINDS[z.k], ca = Math.cos(z.a), sa = Math.sin(z.a);
+    if (k === 'dashtrail') {                       // 二段衝鋒斬：衝刺殘影，沿路徑延伸後淡出
+      const im = FXS.ll_dashtrail; if (!im) return;
+      const grow = Math.min(1, z.p / 0.35), fade = Math.min(1, (1 - z.p) * 2.2), L = z.len * grow + 60, h = z.w * (z.aux ? 1.25 : 1);
+      g.save(); g.translate(z.x, z.y); g.rotate(z.a); g.globalCompositeOperation = 'lighter'; g.globalAlpha = fade; g.drawImage(im, -30, -h / 2, L, h); g.restore(); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
+      return;
+    }
     if (k === 'skyblade') {                       // 天穹十字斬：先預警，再一道巨大光刃劈下
       g.save(); g.translate(z.x, z.y); g.rotate(z.a);
       if (!z.on) { g.globalCompositeOperation = 'lighter'; g.fillStyle = `rgba(120,240,255,${0.10 + 0.25 * z.dp})`; g.fillRect(0, -z.w / 2 * z.dp, z.len, z.w * z.dp); g.fillStyle = 'rgba(230,255,255,.8)'; g.fillRect(0, -1.5, z.len, 3); }
