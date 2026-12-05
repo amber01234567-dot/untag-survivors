@@ -52,13 +52,23 @@ export function updateEnemy(W, e, dt) {
     }
   }
   // 互相推擠
-  if (!def.boss && !def.structure && (W.tickN + e.id) % 2 === 0) {
+  //   怪很多時（割草模式 250 隻以上）改成每 3 格算一次；直接走雜湊格子，不用每隻怪建一個回呼函式（省垃圾回收）
+  if (!def.boss && !def.structure && (W.tickN + e.id) % (W.enemies.length > 250 ? 3 : 2) === 0) {
     let px = 0, py = 0;
-    W.hash.query(e.x, e.y, e.r * 0.7, (o) => {
-      if (o === e || o.def.structure) return;
-      const dx = e.x - o.x, dy = e.y - o.y, d = Math.hypot(dx, dy) || 0.01, ov = (e.r + o.r) * 0.85 - d;
-      if (ov > 0) { const m = o.def.boss ? 1 : 0.5; px += dx / d * ov * m; py += dy / d * ov * m; }
-    });
+    const h = W.hash, cs = h.cs, pad = e.r + 44;
+    const x0 = Math.max(0, Math.floor((e.x - pad) / cs)), x1 = Math.min(h.cols - 1, Math.floor((e.x + pad) / cs));
+    const y0 = Math.max(0, Math.floor((e.y - pad) / cs)), y1 = Math.min(h.rows - 1, Math.floor((e.y + pad) / cs));
+    for (let cy = y0; cy <= y1; cy++) for (let cx = x0; cx <= x1; cx++) {
+      const c = h.cells[cy * h.cols + cx];
+      for (let k = 0; k < c.length; k++) {
+        const o = c[k];
+        if (o === e || o.dead || o.def.structure) continue;
+        const dx = e.x - o.x, dy = e.y - o.y, rr = (e.r + o.r) * 0.85;
+        if (dx * dx + dy * dy >= rr * rr) continue;
+        const d = Math.hypot(dx, dy) || 0.01, ov = rr - d, m = o.def.boss ? 1 : 0.5;
+        px += dx / d * ov * m; py += dy / d * ov * m;
+      }
+    }
     if (px || py) { px = Math.max(-4, Math.min(4, px)); py = Math.max(-4, Math.min(4, py)); if (def.fly) { e.x += px; e.y += py; } else moveBody(L, e, px, py, e.r * 0.6); }
   }
 }

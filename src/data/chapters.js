@@ -691,6 +691,13 @@ for (const ch of CHAPTERS) for (const n of ch.nodes) { n.chapter = ch.id; n.them
 export const TRAINING_ID = 'T-1';
 STAGES[TRAINING_ID] = Object.assign({}, CHAPTERS[0].nodes[0], { id: TRAINING_ID, name: '訓練場', kind: 'training', training: true, layout: 'training', diff: 1, pos: [0, 0], next: [], coins: 0, pool: [['slime', 1]], objs: [], hazard: null, devices: null, shapes: null });
 
+// 割草原型（只在測試環境出現）：一張大地圖、持續湧怪、大怪潮、精英、小頭目、首領
+export const HORDE_ID = 'H-1';
+STAGES[HORDE_ID] = Object.assign({}, CHAPTERS[0].nodes[0], { id: HORDE_ID, name: '割草原型', kind: 'normal', horde: true, layout: 'horde', theme: 'slums', outdoor: true, diff: 1, dur: 480, xpMul: 0.6, pos: [0, 0], next: [], coins: 0,
+  pool: [['slime', 5], ['bat', 3], ['roach', 4], ['chip', 2, 60], ['bag', 1, 90], ['dog', 2, 120], ['conecrab', 1, 200], ['signghost', 0.5, 180], ['vending', 0.4, 240]],      // [怪, 權重, 幾秒後出現]
+  swarm: [['roach', 3], ['bat', 3], ['chip', 2], ['slime', 2]], elites: [['dog', 2], ['conecrab', 2], ['tire', 2, 150], ['vending', 1, 240]], mini: 'brute', boss: 'golem',
+  objs: [], hazard: null, devices: null, shapes: null });
+
 export const NODE_KINDS = {
   normal: { name: '戰鬥', glyph: '戰' }, elite: { name: '菁英', glyph: '菁' },
   bonus: { name: '寶藏', glyph: '寶' }, boss: { name: '首領', glyph: '王' },

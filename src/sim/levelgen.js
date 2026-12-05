@@ -9,6 +9,7 @@
 import { TILE, T_WALL, T_FLOOR, T_OBST, T_GATE } from './const.js';
 import { RNG } from '../core/util.js';
 import { LAYOUTS } from '../data/chapters.js';
+import { buildHorde } from './horde.js';
 
 // 室內 / 戶外兩種尺度：戶外（第二系列起）每區面積約 1.5 倍、通道更寬
 const DIMS = {
@@ -153,6 +154,7 @@ function carveShape(z, side, rng, COR, set, unset) {
 }
 
 export function buildLevel(stage, seed) {
+  if (stage.horde) return buildHorde(stage, seed);      // 割草模式：一整張大地圖
   const rng = new RNG(seed);
   const layout = LAYOUTS[stage.layout];
   const out = !!stage.outdoor, { CW, CH, COR, SIZES, k: SK } = DIMS[out ? 'outdoor' : 'indoor'];

@@ -6,7 +6,7 @@ import { buffBits, bHaste } from '../sim/player.js';
 import { SKINS } from '../sim/const.js';
 import { EL_IDS } from '../data/gear.js';
 
-export const PROTO = 15;
+export const PROTO = 16;
 const STATES = ['play', 'levelup', 'won', 'lost'];
 const PF = ['id', 'x', 'y', 'face', 'aim', 'hp', 'maxHp', 'shield', 'fl', 'rev', 'atkN', 'atkA', 'cdP', 'ult', 'buffs', 'jz', 'ack', 'castN', 'spd', 'skin', 'set', 'sx', 'ch', 'cos'];
 
@@ -53,7 +53,8 @@ class Writer {
   constructor() { this.buf = new ArrayBuffer(1 << 15); this.dv = new DataView(this.buf); this.o = 0; }
   need(n) { if (this.o + n <= this.buf.byteLength) return; const nb = new ArrayBuffer(Math.max(this.buf.byteLength * 2, this.o + n)); new Uint8Array(nb).set(new Uint8Array(this.buf)); this.buf = nb; this.dv = new DataView(nb); }
   u8(v) { this.need(1); this.dv.setUint8(this.o++, v); }
-  u16(v) { this.need(2); this.dv.setUint16(this.o, v, true); this.o += 2; }
+  u16(v) { this.need(2); this.dv.setUint16(this.o, Math.max(0, Math.min(65535, Math.round(v) || 0)), true); this.o += 2; }
+  i16(v) { this.need(2); this.dv.setInt16(this.o, Math.max(-32768, Math.min(32767, Math.round(v) || 0)), true); this.o += 2; }
   u32(v) { this.need(4); this.dv.setUint32(this.o, v, true); this.o += 4; }
   bytes(b) { this.need(b.length); new Uint8Array(this.buf, this.o, b.length).set(b); this.o += b.length; }
 }
@@ -64,12 +65,24 @@ export function encode(s, events) {
   const w = new Writer();
   const head = { t: Math.round(s.t * 1000) / 1000, st: s.st, lv: s.lv, xp: s.xp, xn: s.xn, co: s.co, ki: s.ki, pt: s.pt, L: s.L, e: events, dv: s.dv,
     p: s.p.map((p) => PF.map((k) => p[k])),
-    z: s.z.map((z) => [z.id, z.k, Math.round(z.x), Math.round(z.y), Math.round(z.r), Math.round(z.p * 100), z.on, Math.round(z.dp * 100), Math.round(z.a * 100), Math.round(z.len), Math.round(z.w), z.aux]),
     s: s.s.map((m) => [m.id, m.k, Math.round(m.x), Math.round(m.y), m.face, m.st]) };
   const hb = te.encode(JSON.stringify(head));
   w.u8(1); w.u32(hb.length); w.bytes(hb);
+  // 敵人：固定 9 bytes（id、種類、座標、旗標、遮罩），血量 / 狀態 / 屬性狀態有值才多送 1 byte（割草模式大部分的怪都是滿血、無狀態）
   w.u16(s.en.length);
-  for (const e of s.en) { w.u16(e.id); w.u8(e.d); w.u16(q8(e.x)); w.u16(q8(e.y)); w.u8(Math.round(e.hp * 255)); w.u8(e.fl); w.u8(e.st); w.u8(e.sx); }
+  for (const e of s.en) {
+    const hp = Math.round(e.hp * 255), m = (hp < 255 ? 1 : 0) | (e.st ? 2 : 0) | (e.sx ? 4 : 0);
+    w.u16(e.id); w.u8(e.d); w.u16(q8(e.x)); w.u16(q8(e.y)); w.u8(e.fl); w.u8(m);
+    if (m & 1) w.u8(hp); if (m & 2) w.u8(e.st); if (m & 4) w.u8(e.sx);
+  }
+  // 技能範圍效果：固定 13 bytes，角度 / 長寬 / aux 有值才送
+  w.u16(s.z.length);
+  for (const z of s.z) {
+    const a = Math.round((z.a || 0) * 100), len = Math.round(z.len || 0), wd = Math.round(z.w || 0), aux = z.aux | 0;
+    const f = (z.on ? 1 : 0) | (a ? 2 : 0) | (len || wd ? 4 : 0) | (aux ? 8 : 0);
+    w.u16(z.id); w.u8(z.k); w.i16(z.x); w.i16(z.y); w.u16(z.r); w.u8(Math.round(z.p * 100)); w.u8(Math.round(z.dp * 100)); w.u8(f);
+    if (f & 2) w.i16(a); if (f & 4) { w.u16(len); w.u16(wd); } if (f & 8) w.u16(aux);
+  }
   w.u16(s.pr.length);
   for (const p of s.pr) { w.u16(p.id); w.u8(p.k | (p.tm ? 128 : 0)); w.u16(q8(p.x)); w.u16(q8(p.y)); w.u8(Math.round((((p.a % 6.2832) + 6.2832) % 6.2832) / 6.2832 * 255)); w.u8(p.aux); }
   return w.buf.slice(0, w.o);
@@ -82,10 +95,21 @@ export function decode(buf) {
   const h = JSON.parse(td.decode(new Uint8Array(buf, o, hl))); o += hl;
   const s = { t: h.t, st: h.st, lv: h.lv, xp: h.xp, xn: h.xn, co: h.co, ki: h.ki, pt: h.pt, L: h.L, e: h.e, dv: h.dv, en: [], pr: [] };
   s.p = h.p.map((a) => { const p = {}; PF.forEach((k, i) => { p[k] = a[i]; }); return p; });
-  s.z = h.z.map((a) => ({ id: a[0], k: a[1], x: a[2], y: a[3], r: a[4], p: a[5] / 100, on: a[6], dp: a[7] / 100, a: a[8] / 100, len: a[9], w: a[10], aux: a[11] }));
   s.s = h.s.map((a) => ({ id: a[0], k: a[1], x: a[2], y: a[3], face: a[4], st: a[5] }));
   let n = dv.getUint16(o, true); o += 2;
-  for (let i = 0; i < n; i++, o += 11) s.en.push({ id: dv.getUint16(o, true), d: dv.getUint8(o + 2), x: dv.getUint16(o + 3, true) / 8, y: dv.getUint16(o + 5, true) / 8, hp: dv.getUint8(o + 7) / 255, fl: dv.getUint8(o + 8), st: dv.getUint8(o + 9), sx: dv.getUint8(o + 10) });
+  for (let i = 0; i < n; i++) {
+    const e = { id: dv.getUint16(o, true), d: dv.getUint8(o + 2), x: dv.getUint16(o + 3, true) / 8, y: dv.getUint16(o + 5, true) / 8, hp: 1, fl: dv.getUint8(o + 7), st: 0, sx: 0 }, m = dv.getUint8(o + 8);
+    o += 9;
+    if (m & 1) e.hp = dv.getUint8(o++) / 255; if (m & 2) e.st = dv.getUint8(o++); if (m & 4) e.sx = dv.getUint8(o++);
+    s.en.push(e);
+  }
+  n = dv.getUint16(o, true); o += 2; s.z = [];
+  for (let i = 0; i < n; i++) {
+    const z = { id: dv.getUint16(o, true), k: dv.getUint8(o + 2), x: dv.getInt16(o + 3, true), y: dv.getInt16(o + 5, true), r: dv.getUint16(o + 7, true), p: dv.getUint8(o + 9) / 100, dp: dv.getUint8(o + 10) / 100, on: 0, a: 0, len: 0, w: 0, aux: 0 }, f = dv.getUint8(o + 11);
+    o += 12; z.on = f & 1;
+    if (f & 2) { z.a = dv.getInt16(o, true) / 100; o += 2; } if (f & 4) { z.len = dv.getUint16(o, true); z.w = dv.getUint16(o + 2, true); o += 4; } if (f & 8) { z.aux = dv.getUint16(o, true); o += 2; }
+    s.z.push(z);
+  }
   n = dv.getUint16(o, true); o += 2;
   for (let i = 0; i < n; i++, o += 9) { const k = dv.getUint8(o + 2); s.pr.push({ id: dv.getUint16(o, true), k: k & 127, tm: k >> 7, x: dv.getUint16(o + 3, true) / 8, y: dv.getUint16(o + 5, true) / 8, a: dv.getUint8(o + 7) / 255 * 6.2832, aux: dv.getUint8(o + 8) }); }
   return s;

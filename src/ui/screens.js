@@ -5,7 +5,7 @@ import { IS_TEST } from '../core/config.js';
 import { STATS, STAT_CAP, MILESTONE, LEVEL_CAP, statPoints } from '../data/stats.js';
 import { BRANCHES, BRANCH_MAX, SKILL_REQ, branchPoints, nodeOpen as brOpen } from '../data/branches.js';
 import { Plaza } from './plaza.js';
-import { TRAINING_ID } from '../data/chapters.js';
+import { TRAINING_ID, HORDE_ID } from '../data/chapters.js';
 import { previewStats } from '../sim/player.js';
 import { WEAPONS, EVO_NEED, SUB_WEAPONS } from '../data/weapons.js';
 import { PASSIVES } from '../data/upgrades.js';
@@ -96,6 +96,7 @@ export class Screens {
     try {
       switch (a) {
         case 'training': if (!IS_TEST) break; ses.startSolo(); ses.select(TRAINING_ID, 0); ses.launch(); break;
+        case 'horde': if (!IS_TEST) break; ses.startSolo(); ses.select(HORDE_ID, 0); ses.launch(); break;
         case 'solo': ses.startSolo(); this.tabFromSel(); this.show('lobby'); break;
         case 'host': app.toast('建立房間中…'); await ses.startHost(); this.tabFromSel(); this.show('lobby'); break;
         case 'join': { const code = (document.getElementById('code').value || '').trim(); if (code.length < 4) return app.toast('請輸入房號'); app.toast('連線中…'); await ses.join(code); this.tabFromSel(); this.show('lobby'); break; }
@@ -240,7 +241,7 @@ export class Screens {
         <input class="field" id="code" maxlength="5" placeholder="輸入房號" value="${esc(room)}" style="width:100%;text-transform:uppercase;letter-spacing:.2em">
         <button class="btn" data-a="join">加入房間</button>
         <button class="btn ghost" data-a="loadout">角色</button>
-        ${IS_TEST ? '<button class="btn ghost testbtn" data-a="training">訓練場（測試）</button>' : ''}
+        ${IS_TEST ? '<button class="btn ghost testbtn" data-a="training">訓練場（測試）</button><button class="btn ghost testbtn" data-a="horde">割草原型（測試）</button>' : ''}
         <button class="btn ghost" data-a="shop">商城</button>
         <button class="btn ghost" data-a="help">遊戲說明</button>
         ${cloud.on ? '<button class="btn ghost" data-a="backup">帳號・存檔</button>' : ''}

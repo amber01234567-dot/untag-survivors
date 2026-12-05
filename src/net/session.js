@@ -298,7 +298,8 @@ export class HostRuntime {
     const snap = snapOf(W);
     this.view.push(snap, now());
     for (const e of snap.e) this.evAcc.push(e);
-    if (this.n % SNAP_EVERY === 0 || changed) {
+    const every = W.enemies.length > 200 ? SNAP_EVERY + 1 : SNAP_EVERY;      // 怪很多時（割草模式）改成每秒 15 次，省流量；客戶端本來就有插值
+    if (this.n % every === 0 || changed) {
       if (this.session.conns.size) this.session.broadcast(encode(snap, this.evAcc));
       this.evAcc = [];
     }

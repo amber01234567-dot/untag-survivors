@@ -8,6 +8,7 @@ import { ENEMIES } from '../data/enemies.js';
 import { makePlayer, updatePlayer, rollOptions, applyOption, bDmg, addBuff, recalc } from './player.js';
 import { spawnEnemy, updateEnemy, warn } from './enemy.js';
 import { StageCtl } from './stagectl.js';
+import { HordeCtl } from './horde.js';
 import { ACC, FOE, CHAPTER_EL, advMul, BEATS } from '../data/gear.js';
 import { gearFx } from './gearfx.js';
 
@@ -75,7 +76,7 @@ export class World {
     const devB = Math.min(0.5, Math.max(0, ...this.players.map((p) => p.bonus.dev || 0)));
     this.devPow = 1 + devB; this.devCd = 1 - devB;
     this.devices = this.L.devices.map((d) => ({ idx: d.idx, kind: d.kind, x: d.x, y: d.y, zone: d.zone, st: 0, t: 0, tk: 0 }));
-    this.ctl = new StageCtl(this);
+    this.ctl = stage.horde ? new HordeCtl(this) : new StageCtl(this);
     if (stage.training) trainInit(this);
     this.flow.compute(this.players);
   }
@@ -332,7 +333,7 @@ export class World {
     if (def.boss) this.bossKills++; else if (e.elite) this.elites++;      // 裝備箱：結算時一次領
     this.emit('k', def.idx, e.x | 0, e.y | 0, e.elite ? 1 : 0);
     if (!e.noDrop) {
-      const xp = def.xp * (e.elite ? 12 : 1);
+      const xp = def.xp * (e.elite ? 12 : 1) * (this.stage.xpMul || 1);      // 割草模式怪很多，每隻給的經驗打折
       this.dropGem(e.x, e.y, xp);
       const r = this.rng.next();
       if (def.coins) for (let i = 0; i < 4; i++) this.drop('c', e.x + this.rng.range(-20, 20), e.y + this.rng.range(-20, 20), def.coins / 4);
