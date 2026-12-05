@@ -29,7 +29,7 @@ export default {
     'ejd_charge', 'ejd_nova', 'ejd_prism', 'ejd_lock',
   ],
   sprites: [
-    'xia_hurricane', 'xia_axewheel', 'xia_cleave', 'xia_crater', 'xia_roarwave', 'xia_roaraura',
+    'xia2_hurricane', 'xia2_axewheel', 'xia2_cleave', 'xia2_crater', 'xia2_roarwave', 'xia2_roaraura',
     'gq_toxburst', 'gq_toxring', 'gq_smoke', 'gq_stab', 'gq_manhole',
     'tg_fists', 'tg_pow', 'tg_quake', 'tg_bigfist', 'tg_blur',
     'sn_batarc', 'sn_magicball', 'sn_rage', 'sn_rageburst',
@@ -63,12 +63,12 @@ export default {
     // ── 夏 ──
     xia_hurricane(g, z, t, H) {        // 颶風斬：血紅刃風高速旋轉（外圈斬擊弧＋內圈反轉）＋四道斧影
       const { FXS, disc } = H, fade = Math.min(1, z.p * 14, (1 - z.p) * 8), R = z.r;
-      if (FXS.xia_hurricane) { disc(g, FXS.xia_hurricane, z.x, z.y - 8, R * 1.12, t * 9, fade * 0.95); add(g); disc(g, FXS.xia_hurricane, z.x, z.y - 8, R * 0.7, -t * 14 + 1.2, fade * 0.5); norm(g); }
-      if (FXS.xia_axewheel) disc(g, FXS.xia_axewheel, z.x, z.y - 8, R * 0.82, t * 12, fade * 0.9);
+      if (FXS.xia2_hurricane) { disc(g, FXS.xia2_hurricane, z.x, z.y - 8, R * 1.12, t * 9, fade * 0.95); add(g); disc(g, FXS.xia2_hurricane, z.x, z.y - 8, R * 0.7, -t * 14 + 1.2, fade * 0.5); norm(g); }
+      if (FXS.xia2_axewheel) disc(g, FXS.xia2_axewheel, z.x, z.y - 8, R * 0.82, t * 12, fade * 0.9);
       if (Math.random() < 0.5) { const a = Math.random() * H.TAU; H.fx.spark(z.x + Math.cos(a) * R, z.y + Math.sin(a) * R * 0.86, 1, Math.random() < 0.5 ? '#ff2a3a' : '#ffffff', 160, 0.35, 2.5); }
     },
     xia_windup(g, z, t, H) {           // 斷頭斬蓄力：前方浮出一道血紅預備斬線，越來越亮
-      const k = z.p, im = H.FXS.xia_crater, L = z.r * 2.4, cx = z.x + Math.cos(z.a) * 90, cy = z.y + Math.sin(z.a) * 90;
+      const k = z.p, im = H.FXS.xia2_crater, L = z.r * 2.4, cx = z.x + Math.cos(z.a) * 90, cy = z.y + Math.sin(z.a) * 90;
       g.save(); g.translate(cx, cy); g.rotate(z.a);
       g.strokeStyle = `rgba(255,40,60,${0.3 + 0.6 * k})`; g.lineWidth = 2 + 3 * k; g.setLineDash([22, 10]); g.lineDashOffset = -t * 90;
       g.beginPath(); g.moveTo(-L / 2, 0); g.lineTo(L / 2, 0); g.stroke(); g.setLineDash([]);
@@ -76,7 +76,7 @@ export default {
       g.restore();
     },
     xia_crater(g, z, t, H) {           // 斷頭斬：沿斬擊方向裂開一道血紅地裂，裂縫爆出白光
-      const im = H.FXS.xia_crater; if (!im) return;
+      const im = H.FXS.xia2_crater; if (!im) return;
       const e = ease(Math.min(1, z.p / 0.1)), fade = Math.min(1, (1 - z.p) * 3), L = z.r * 2.6 * (0.4 + 0.6 * e), h = L * im.height / im.width * 2.4;
       g.save(); g.translate(z.x, z.y); g.rotate(z.a); g.globalAlpha = fade; g.drawImage(im, -L / 2, -h / 2, L, h);
       if (z.p < 0.3) { add(g); g.globalAlpha = (0.3 - z.p) * 3.3; g.drawImage(im, -L / 2, -h * 0.75, L, h * 1.5); }
@@ -84,13 +84,13 @@ export default {
       if (z.p < 0.12 && Math.random() < 0.8) H.fx.spark(z.x, z.y, 3, Math.random() < 0.5 ? '#ff2a3a' : '#ffffff', 300, 0.4, 3, true, 320);
     },
     xia_roarwave(g, z, t, H) {         // 戰吼：鋸齒狀的吼聲衝擊波往外炸開
-      const im = H.FXS.xia_roarwave; if (!im) return;
+      const im = H.FXS.xia2_roarwave; if (!im) return;
       const e = ease(z.p), fade = Math.min(1, (1 - z.p) * 2);
       H.disc(g, im, z.x, z.y, z.r * (0.3 + 0.85 * e), z.id, fade);
       add(g); H.disc(g, im, z.x, z.y, z.r * (0.2 + 0.6 * e), z.id + 0.5, fade * 0.35); norm(g);
     },
     xia_roaraura(g, z, t, H) {         // 戰吼減傷期間：腳下的蠻牛印，火舌晃動
-      const im = H.FXS.xia_roaraura; if (!im) return;
+      const im = H.FXS.xia2_roaraura; if (!im) return;
       const fade = Math.min(1, z.p * 12, (1 - z.p) * 6), pulse = 1 + Math.sin(t * 7) * 0.05;
       H.disc(g, im, z.x, z.y, z.r * 1.5 * pulse * (z.p < 0.08 ? 1.6 - z.p / 0.08 * 0.6 : 1), Math.sin(t * 1.5) * 0.15, fade * 0.85);
     },
@@ -192,7 +192,7 @@ export default {
   over: {
     // ── 夏 ──
     xia_chop(g, z, t, H) {             // 斷頭斬：一斧劈下的巨大楔形軌跡
-      const im = H.FXS.xia_cleave; if (!im) return;
+      const im = H.FXS.xia2_cleave; if (!im) return;
       const k = ease(Math.min(1, z.p / 0.2)), fade = z.p < 0.25 ? 1 : (1 - z.p) / 0.75, w = z.r * 1.9 * (0.75 + 0.25 * k);
       const cx = z.x - Math.cos(z.a) * z.r * 0.15, cy = z.y - Math.sin(z.a) * z.r * 0.15 - 16;
       pic(g, im, cx, cy, w, z.a, fade * 0.95, Math.cos(z.a) < 0);
