@@ -24,7 +24,7 @@ export function snapOf(W) {
       hp: Math.ceil(p.hp), maxHp: p.st.maxHp, shield: Math.ceil(p.shield),
       fl: (p.down ? 1 : 0) | (p.moving ? 2 : 0) | (p.hurt > 0 ? 4 : 0) | (p.jump ? 8 : 0) | (p.dash ? 16 : 0) | (p.gone ? 32 : 0) | (p.buffs.chime ? 64 : 0) | (p.rootT > 0 ? 128 : 0),
       rev: Math.round(p.reviveP * 100), atkN: p.atkN & 1023, atkA: Math.round(p.atkA * 100) / 100,
-      cdP: Math.max(0, Math.round(p.skillCd / (p.def.skill.cd * p.st.cd) * 100)), ult: Math.floor(p.ult / p.ultMax * 100),
+      cdP: Math.max(0, Math.round(p.skillCd / (p.skill.cd * p.st.cd) * 100)), ult: Math.floor(p.ult / p.ultMax * 100),
       buffs: buffBits(p), jz: Math.round(p.jumpZ), ack: p.ack, castN: p.castN & 255, spd: Math.round(spd), skin: Math.max(0, SKINS.indexOf((p.weapons[0] && p.weapons[0].def.skin) || '')),
       set: p.gs && p.gs.set ? EL_IDS.indexOf(p.gs.set) + 1 : 0,
       cos: p.bonus.cos ? SKIN_IDS.indexOf(p.bonus.cos) + 1 : 0,      // 獨立造型（0 = 沒穿）

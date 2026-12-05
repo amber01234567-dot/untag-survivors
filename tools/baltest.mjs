@@ -32,7 +32,7 @@ function bonusOf(ch, charId) {
   if (pf.subs) b.subs = ['sub_blades', 'sub_lightning', 'sub_icering', 'sub_drum'];
   if (pf.charm) b.charm = pf.charm;
   if (process.env.ST) applyStats(b, Object.fromEntries(process.env.ST.split(',').map((x) => { const [k, v] = x.split(':'); return [k, +v]; })));      // 素質配點：ST=str:60,vit:60
-  if (process.env.BR !== undefined) b.br = fullAlloc(charId, process.env.BR);      // 打法分支：BR=0 點滿第一條；BR=0+1 第一條點滿、其餘點數投第二條（共 40 點）
+  if (process.env.BR !== undefined) { b.br = fullAlloc(charId, process.env.BR); b.bsk = +(process.env.BSK ?? String(process.env.BR).split('+')[0]); }      // 打法分支：BR=0 點滿第一條；BR=0+1 第一條點滿、其餘點數投第二條（共 40 點）
   return b;
 }
 function fullAlloc(charId, spec) {

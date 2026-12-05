@@ -8,7 +8,7 @@ import { BEH } from './weapons.js';
 import { SKILLS } from './skills.js';
 import { BUFF_BITS } from './const.js';
 import { ACC, gearSummary } from '../data/gear.js';
-import { branchMods } from '../data/branches.js';
+import { branchMods, branchSkill } from '../data/branches.js';
 
 export function makePlayer(W, info, slot) {
   const def = CHARS[info.charId] || CHARS.tingge;
@@ -26,7 +26,7 @@ export function makePlayer(W, info, slot) {
     atkN: 0, atkA: 0, castN: 0, dash: null, jump: null, jumpZ: 0,
     stats: { dmg: 0, kills: 0, heal: 0, taken: 0, downs: 0 },
   };
-  p.bm = branchMods(def.id, p.bonus.br); p.bf = p.bm.f;      // 打法分支：數值、武器改動、旗標
+  p.bm = branchMods(def.id, p.bonus.br); p.bf = p.bm.f; p.skill = branchSkill(def.id, p.bonus.br, p.bonus.bsk) || def.skill;      // 打法分支：數值、武器改動、旗標
   p.gs = gearSummary(p.bonus.gear);      // 裝備摘要：武器屬性、克制加成、抗性、套裝
   p.revives = p.bonus.revives | 0; p.rerolls = p.bonus.rerolls | 0;
   recalc(p);
@@ -182,9 +182,9 @@ export function updatePlayer(W, p, dt) {
   // 主動技能 / 寶具
   p.skillCd -= dt;
   if ((p.in.k & 1) && p.skillCd <= 0 && !p.jump && !p.dash) {
-    p.skillCd = p.bonus.freeCast && W.rng.next() < p.bonus.freeCast ? 0.4 : p.def.skill.cd * p.st.cd * (p.bf.skillCd || 1); p.castN++;      // 智力里程碑「迴響」
-    W.emit('sk', p.id, 0, p.def.skill.name);
-    SKILLS[p.def.skill.id](W, p);
+    p.skillCd = p.bonus.freeCast && W.rng.next() < p.bonus.freeCast ? 0.4 : p.skill.cd * p.st.cd * (p.bf.skillCd || 1); p.castN++;      // 智力里程碑「迴響」
+    W.emit('sk', p.id, 0, p.skill.name);
+    SKILLS[p.skill.id](W, p);
   }
   if ((p.in.k & 2) && p.ult >= p.ultMax && !p.jump && !p.dash) {
     p.ult = 0; p.castN++;

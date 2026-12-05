@@ -8,7 +8,7 @@ import { EL, EL_IDS, SLOTS, ARMOR_SLOTS, MAX_STAR, DROP, gearId } from '../data/
 import { CHARMS, CHARM, CHARM_MAX, CHARM_PRICE, CHARM_DROP } from '../data/charms.js';
 import { SKIN, skinOnSale } from '../data/skins.js';
 import { SAVE_KEY, IS_TEST } from './config.js';
-import { BRANCHES, branchPoints, cleanAlloc, allocSpent, nodeOpen } from '../data/branches.js';
+import { BRANCHES, branchPoints, cleanAlloc, allocSpent, nodeOpen, branchSkill } from '../data/branches.js';
 import { STAT, STAT_CAP, statPoints, cleanStats, applyStats } from '../data/stats.js';
 const KEY = SAVE_KEY;      // v3：新的存檔名稱，不讀寫現行版本的存檔
 export const SAVE_VERSION = 2;
@@ -37,6 +37,7 @@ function b64dec(str) { const b = atob(str.replace(/-/g, '+').replace(/_/g, '/'))
 function checksum(str) { let h = 2166136261; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36); }
 // 匯入的資料不可信：型別不對的欄位換回預設值，數字夾在合理範圍內，不認得的角色 / 天賦 / 關卡丟掉
 function sanitize(s) {
+  { const bs = {}; if (s.brSkill && typeof s.brSkill === 'object' && !Array.isArray(s.brSkill)) for (const c in s.brSkill) if (BRANCHES[c] && [-1, 0, 1, 2].includes(s.brSkill[c])) bs[c] = s.brSkill[c]; s.brSkill = bs; }
   { const st = {}; if (s.stats2 && typeof s.stats2 === 'object' && !Array.isArray(s.stats2)) for (const c in s.stats2) if (CHARS[c]) st[c] = cleanStats(s.stats2[c]); s.stats2 = st; }
   { const br = {}; if (s.branch && typeof s.branch === 'object' && !Array.isArray(s.branch)) for (const c in s.branch) if (BRANCHES[c] && Array.isArray(s.branch[c])) br[c] = cleanAlloc(c, s.branch[c]); s.branch = br; }
   const f = fresh(), obj = (v) => v && typeof v === 'object' && !Array.isArray(v), int = (v, lo, hi) => Math.max(lo, Math.min(hi, Math.floor(+v) || 0));
@@ -91,7 +92,16 @@ export const save = {
   branchLeft(charId) { return branchPoints(this.rank(charId)) - allocSpent(this.branch(charId)); },
   // 在第 i 條分支的第 k 個節點加一級
   branchAdd(charId, i, k) { const br = BRANCHES[charId], a = this.branch(charId); if (!br || !br[i] || !br[i].nodes[k] || this.branchLeft(charId) <= 0 || a[i][k] >= br[i].nodes[k].max || !nodeOpen(br[i], a[i], k)) return false; a[i][k]++; (this.data.branch || (this.data.branch = {}))[charId] = a; this.write(); return true; },
-  branchReset(charId) { if (this.data.branch) delete this.data.branch[charId]; this.write(); },
+  // 分支技能：玩家選的那條（-1 = 用原本的技能）；沒選過就自動用已解鎖、投入最多的那條
+  branchSkillSel(charId) {
+    const a = this.branch(charId), sel = (this.data.brSkill || {})[charId];
+    if (sel === -1) return -1;
+    if (sel >= 0 && branchSkill(charId, a, sel)) return sel;
+    let best = -1, bp = 0; a.forEach((r, i) => { const n = r.reduce((x, y) => x + y, 0); if (n > bp && branchSkill(charId, a, i)) { best = i; bp = n; } });
+    return best;
+  },
+  setBranchSkill(charId, i) { (this.data.brSkill || (this.data.brSkill = {}))[charId] = i; this.write(); },
+  branchReset(charId) { if (this.data.brSkill) delete this.data.brSkill[charId]; if (this.data.branch) delete this.data.branch[charId]; this.write(); },
   // 用雲端的存檔取代目前的（登入、換裝置、另一台裝置比較新時）
   replace(d) { try { this.data = sanitize(migrate(d)); if (!this.data.name) this.data.name = '玩家' + Math.floor(100 + Math.random() * 900); localStorage.setItem(KEY, JSON.stringify(this.data)); } catch (e) { /* 資料有問題就維持原狀 */ } },
   // ── 御守（夥伴）：全角色共用。重複取得升星 ──
@@ -216,7 +226,7 @@ export const save = {
     // v3：全域天賦已移除；成長來自素質點、分支、裝備
     applyStats(b, this.stats(charId));
     b.gear = this.gearFor(charId); b.evo = this.evoSel(charId); b.subs = this.subPool(); b.charm = this.charmEquipped(); b.cos = this.skinFor(charId);
-    b.br = this.branch(charId);
+    b.br = this.branch(charId); b.bsk = this.branchSkillSel(charId);
     return b;
   },
   // 結算：回傳這一場拿到的東西

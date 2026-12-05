@@ -7,6 +7,7 @@
 // type：輸出 / 範圍 / 控場 / 坦 / 召喚 / 支援 / 機動（給玩家看的分類）
 import { LEVEL_CAP } from './stats.js';
 
+const sum = (a) => a.reduce((x, y) => x + y, 0);
 const pc = (v) => Math.round(v * 1000) / 10;
 const pk = (l, ...v) => v[Math.min(l, v.length) - 1];
 // 基礎節點（各 5 級）
@@ -136,11 +137,31 @@ export const BRANCHES = {
   ],
 };
 
+// ── 分支技能：在一條分支投入 SKILL_REQ 點後，可以把角色的技能（空白鍵）換成這條分支的招 ──
+export const SKILL_REQ = 8;
+const SK = {
+  laoliu: {
+    wave: { id: 'll_iai', name: '拔刀斬', cd: 6, desc: '原地蓄力半秒，朝前方斬出一道貫穿整條線的巨大劍氣。' },
+    spin: { id: 'll_dance', name: '劍舞', cd: 9, desc: '原地連續迴旋斬 2 秒，把周圍的敵人吸過來，最後一斬把他們震開。期間受到的傷害 -30%。' },
+    rush: { id: 'll_charge2', name: '二段衝鋒斬', cd: 7, desc: '衝鋒斬可以連續使出兩次，第二段結束後才開始冷卻。' },
+  },
+  feijie: {
+    quick: { id: 'fj_fan2', name: '連環快拔', cd: 8, desc: '快拔連射連續打出兩輪，並立即裝填。' },
+    snipe: { id: 'fj_pierce', name: '穿甲狙擊', cd: 8, desc: '瞄準半秒後開出貫穿整條線的一槍（必定暴擊），優先瞄準首領與精英，對他們傷害 +60%。' },
+    burst: { id: 'fj_bomb', name: '定時炸彈', cd: 8, desc: '在最近的 5 個敵人身上裝炸彈，隨後依序引爆。' },
+  },
+};
+for (const c in SK) for (const b of BRANCHES[c]) if (SK[c][b.id]) b.skill = SK[c][b.id];
+// 配點與選擇 → 實際使用的分支技能（沒解鎖或沒選就回傳 null，用角色原本的技能）
+export function branchSkill(charId, alloc, sel) {
+  const b = BRANCHES[charId] && BRANCHES[charId][sel];
+  return b && b.skill && alloc && Array.isArray(alloc[sel]) && sum(alloc[sel]) >= SKILL_REQ ? b.skill : null;
+}
+
 export const BRANCH_NODES = 7;
 export const BRANCH_MAX = 27;      // 第一層一條分支點滿的點數
 // 分支點數：每升一級 1 點（1 級就有第一點）
 export const branchPoints = (rank) => Math.min((rank | 0) + 1, LEVEL_CAP);
-const sum = (a) => a.reduce((x, y) => x + y, 0);
 // 某條分支的某個節點現在能不能點（row = 這條分支各節點的等級）
 export const nodeOpen = (b, row, k) => sum(row) - row[k] >= b.nodes[k].req;
 export const maxAlloc = (charId, i) => BRANCHES[charId][i].nodes.map((n) => n.max);

@@ -1,4 +1,5 @@
 // 遊戲內介面：血條、經驗、目標、隊友、技能鈕、升級三選一、暫停、結算。
+import { branchSkill } from '../data/branches.js';
 import { CHARM, charmDesc } from '../data/charms.js';
 import { recalc } from '../sim/player.js';
 import { CHARS, ROLES } from '../data/characters.js';
@@ -35,7 +36,7 @@ export class Hud {
   start(rt, msg) {
     this.rt = rt; this.roster = msg.players; this.myId = rt.myId; this.choices = null; this.mode = null;
     const mi = Math.max(0, msg.players.findIndex((p) => p.id === rt.myId)), me = msg.players[mi], def = CHARS[me.charId], st = STAGES[msg.stage];
-    this.def = def; this.build = [{ k: 'w', id: def.weapon, lv: 1 }]; this.ultDef = null;
+    { const mb = me.bonus || save.bonusFor(me.charId); this.skill = branchSkill(me.charId, mb.br, mb.bsk) || def.skill; }      // 開場訊息不帶加成資料，自己的就從存檔取 this.def = def; this.build = [{ k: 'w', id: def.weapon, lv: 1 }]; this.ultDef = null;
     const mates = msg.players.map((p, i) => (p.id === rt.myId ? '' : `<div class="mate" id="mate${p.id}" style="--c:${SLOT_COLORS[i]}"><span>${esc(p.name)}</span><div class="mb"><i></i></div></div>`)).join('');
     this.el.innerHTML = `<div class="vig"></div><div class="lowhp"></div>
       <div class="xp"><i></i></div><div class="lv"></div>
@@ -45,7 +46,7 @@ export class Hud {
       <div class="tr"><div class="time">0:00</div><div class="dim" style="font-size:11px">${st.id} ${st.name}・${DIFFS[msg.diff].name}</div><div>擊殺 <span class="kills">0</span></div><div class="coin gold coins">0</div><div class="net"></div>
         <button class="btn small ghost pausebtn" id="btn-pause">選單<span> (Esc)</span></button></div>
       <div class="skills">
-        <button class="skbtn" id="btn-skill" style="--c:#2de2e6"><img class="ic" alt="" src="${ICON(def.skill.id)}" onerror="this.remove()"><div class="g">技</div><div class="cd"></div><div class="key">空白鍵</div><div class="nm">${def.skill.name}</div></button>
+        <button class="skbtn" id="btn-skill" style="--c:#2de2e6"><img class="ic" alt="" src="${ICON(this.skill.id)}" onerror="this.remove()"><div class="g">技</div><div class="cd"></div><div class="key">空白鍵</div><div class="nm">${this.skill.name}</div></button>
         <button class="skbtn ult" id="btn-ult" style="--c:#ffd76b"><img class="ic" alt="" src="${ICON(def.ult.id)}" onerror="this.remove()"><div class="g">寶</div><div class="fill"></div><div class="key">Q</div><div class="nm">${def.ult.name}</div></button>
       </div>`;
     { const cos = save.skinFor(def.id), slot = this.el.querySelector('#hp-port'), put = () => { const c = portrait(def.id, 62, cos); c.id = 'hp-port'; (this.el.querySelector('#hp-port') || slot).replaceWith(c); }; put(); if (cos) loadSet(def.id, cos).then(() => { if (this.rt === rt) put(); }); }      // 頭像顯示目前穿的造型
@@ -152,7 +153,7 @@ export class Hud {
     this.mode = 'pause'; this.rt.setPaused(true);
     const solo = this.app.session.mode === 'solo';
     this.showModal(`<div class="panel pausebox"><h2>${solo ? '暫停' : '選單'}</h2>
-      <div class="help"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 移動（攻擊全自動）<br><kbd>空白鍵</kbd> 技能：${this.def.skill.name}<br><kbd>Q</kbd> 寶具：${(this.ultDef || this.def.ult).name}<br>倒地的隊友：靠近約 3 秒即可救起（同一場倒越多次，救起越久）</div>
+      <div class="help"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 移動（攻擊全自動）<br><kbd>空白鍵</kbd> 技能：${this.skill.name}<br><kbd>Q</kbd> 寶具：${(this.ultDef || this.def.ult).name}<br>倒地的隊友：靠近約 3 秒即可救起（同一場倒越多次，救起越久）</div>
       ${solo ? '' : '<div class="dim" style="font-size:11px">連線遊戲不會暫停</div>'}
       ${window.__TEST ? `<div class="settest"><span>測試套裝：</span>${[['', '無'], ['ice', '冰'], ['fire', '火'], ['poison', '毒'], ['gold', '金'], ['wind', '風'], ['earth', '土'], ['thunder', '雷']].map(([v, n]) => `<button class="btn sm${(window.__SET || '') === v ? ' on' : ''}" data-a="settest" data-v="${v}">${n}</button>`).join('')}</div>` : ''}
       ${solo && window.__TEST ? `<div class="settest"><span>測試御守：</span>${[['', '無'], ['charge:1', '蓄力 1★'], ['charge:5', '蓄力 5★'], ['heal:1', '癒療 1★'], ['heal:5', '癒療 5★']].map(([v, n]) => `<button class="btn sm${(this.charmTest || '') === v ? ' on' : ''}" data-a="charmtest" data-v="${v}">${n}</button>`).join('')}</div>` : ''}

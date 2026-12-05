@@ -10,8 +10,8 @@ const who = process.argv[2] || 'all', stageId = process.argv[3] || '3-2';
 const list = who === 'all' ? Object.keys(BRANCHES) : who.split(',');
 const full = (c, i) => BRANCHES[c].map((b, j) => b.nodes.map((n) => (j === i ? n.max : 0)));      // 第 i 條點滿（27 點）
 const ALLOC = (c) => [full(c, -1), full(c, 0), full(c, 1), full(c, 2)];
-function dps(charId, br, N = 24) {
-  const W = new World({ stage: STAGES['3-1'], diff: 0, seed: 11, players: [{ id: 0, name: 'b', charId, bonus: { br } }] });
+function dps(charId, br, N = 24, bsk = -1) {
+  const W = new World({ stage: STAGES['3-1'], diff: 0, seed: 11, players: [{ id: 0, name: 'b', charId, bonus: { br, bsk } }] });
   const p = W.players[0]; W.lvQueue = 0;
   const main = p.weapons[0]; while (main.level < main.def.maxLv) applyOption(W, p, { k: 'w', id: main.def.id, lv: 1 });
   const z = W.L.zones[0]; let total = 0, casts = 0;
@@ -23,8 +23,8 @@ function dps(charId, br, N = 24) {
   }
   return Math.round(total / 40);
 }
-function run(charId, br, seed) {
-  const W = new World({ stage: STAGES[stageId], diff: 0, seed, players: [{ id: 0, name: 'b', charId, bonus: { br, hp: 0.3, dmg: 0.25, armor: 1, regen: 0.3 } }] });
+function run(charId, br, seed, bsk = -1) {
+  const W = new World({ stage: STAGES[stageId], diff: 0, seed, players: [{ id: 0, name: 'b', charId, bonus: { br, bsk, hp: 0.3, dmg: 0.25, armor: 1, regen: 0.3 } }] });
   const st = { nav: null, navKey: '', minHp: 1 };
   for (let tick = 0; tick < 60 * 60 * 12 && (W.state === 'play' || W.state === 'levelup'); tick++) {
     if (W.state === 'levelup') for (const p of W.players) W.choose(p.id, 0);
@@ -39,7 +39,7 @@ for (const c of list) {
   const base = dps(c, ALLOC(c)[0]);
   const rows = ALLOC(c).map((al, i) => {
     let d = 0, r = [];
-    try { d = i ? dps(c, al) : base; if (!process.env.NORUN) for (const seed of [101, 202, 303]) r.push(run(c, al, seed)); } catch (e) { errors++; return `  ${i ? BRANCHES[c][i - 1].name : '不點'}  ERROR ${e.stack.split('\n').slice(0, 2).join(' | ')}`; }
+    try { d = i ? dps(c, al, 24, i - 1) : base; if (!process.env.NORUN) for (const seed of [101, 202, 303]) r.push(run(c, al, seed, i - 1)); } catch (e) { errors++; return `  ${i ? BRANCHES[c][i - 1].name : '不點'}  ERROR ${e.stack.split('\n').slice(0, 2).join(' | ')}`; }
     return `  ${(i ? BRANCHES[c][i - 1].name : '不點').padEnd(4, '　')} 輸出 ${String(d).padStart(5)} (${(d / base).toFixed(2)}x)  ` + (r.length ? `過關 ${r.filter((x) => x.won).length}/${r.length}  時間 ${Math.round(r.reduce((a, x) => a + x.t, 0) / r.length)}s  倒地 ${r.reduce((a, x) => a + x.downs, 0)}` : '');
   });
   console.log(c + '\n' + rows.join('\n'));
