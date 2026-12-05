@@ -10,7 +10,7 @@ export { GOAL_NAME };
 // 劇情：每關開打前的一小段對話 [說話的人, 台詞]。「你」是被 UNTAG 救下的新成員，出戰角色可以自由選。
 export const REGIONS = [
   {
-    id: 1, name: '下城區', sub: 'DOWNTOWN', lv: [1, 10], el: null,
+    id: 1, name: '下城區', sub: 'DOWNTOWN', lv: [1, 10], el: null, art: 'rm_r1',      // art：選關地圖的背景插圖（assets/ui/）
     intro: '你被系統判定為「錯誤」，正被押去格式化。押送車在霓虹後巷翻了——一群撕掉標籤的人把你拖下車。',
     maps: [
       {
@@ -73,26 +73,34 @@ for (const R of REGIONS) {
     });
   }
 }
+// 選關地圖上 15 個關卡平台的位置（百分比）：三段地圖由左到右，每段第 5 個是首領平台。區域可以用 R.nodes 自己指定。
+export function regionNodes(R) {
+  if (R.nodes) return R.nodes;
+  const out = [];
+  for (let i = 0; i < 15; i++) out.push([7 + i * 86 / 14, 52 + Math.sin(i * 1.3 + 0.4) * 9 - (i % 5 === 4 ? 3 : 0)]);
+  return out;
+}
 export function regionStages(rid) { const R = REGIONS.find((r) => r.id === rid); return R ? R.maps.flatMap((m) => m.stages.map((s) => STAGES[s.id])) : []; }
 
 // ───── 世界地圖（正式版）─────
-// 地圖是「系統 TAG 眼中的地圖」：十個區域沿著一條螺旋路線排列，就是系統處理廢棄物的路線——
+// 十個區域沿著一條螺旋路線排列，就是系統處理廢棄物的路線——
 // 從下城區被抓走，往外經過冷凍、焚化，被丟到最外圈的荒地；再從汙水塔的管線往上打，最後回到正中央的系統核心。
+// 畫成冒險羊皮紙地圖：一塊大陸，路線從南岸的下城區出發，順時針沿海岸繞到 8，再往內到 9、10。
 // pos：在 assets/ui/world_v3.webp 上的位置（百分比）；fog：黑霧大小（圖寬的百分比）。ready：已經做好可以玩。
 export const WORLD = [
-  { id: 1, name: '下城區', sub: 'DOWNTOWN', lv: [1, 10], el: '無', col: '#ff4fd8', pos: [33, 74], fog: 22, ready: true },
-  { id: 2, name: '冷凍封存庫', sub: 'COLD STORAGE', lv: [11, 20], el: '冰', col: '#7fd8ff', pos: [72, 70], fog: 22 },
-  { id: 3, name: '焚化熔爐', sub: 'INCINERATOR', lv: [21, 30], el: '火', col: '#ff8a3d', pos: [86, 47], fog: 20 },
-  { id: 4, name: '汙染荒地', sub: 'WASTELAND', lv: [31, 40], el: '毒', col: '#9dff3c', pos: [82, 18], fog: 22 },
-  { id: 5, name: '上城區金庫', sub: 'UPPER VAULT', lv: [41, 50], el: '金', col: '#ffd24d', pos: [60, 9], fog: 22 },
-  { id: 6, name: '訊號高塔', sub: 'SIGNAL SPIRES', lv: [51, 60], el: '風', col: '#b8f5e0', pos: [31, 11], fog: 22 },
-  { id: 7, name: '地底根系', sub: 'ROOT NETWORK', lv: [61, 70], el: '土', col: '#d9a066', pos: [17, 35], fog: 20 },
-  { id: 8, name: '電網中樞', sub: 'GRID HUB', lv: [71, 80], el: '雷', col: '#7ab8ff', pos: [19, 61], fog: 20 },
-  { id: 9, name: '數據之海', sub: 'DATA SEA', lv: [81, 90], el: '混合', col: '#3df2d2', pos: [42, 52], fog: 18 },
-  { id: 10, name: '系統核心', sub: 'SYSTEM CORE', lv: [91, 100], el: '全', col: '#ffffff', pos: [52, 30], fog: 20 },
+  { id: 1, name: '下城區', sub: 'DOWNTOWN', lv: [1, 10], el: '無', col: '#ff4fd8', pos: [49, 80], fog: 18, ready: true },
+  { id: 2, name: '冷凍封存庫', sub: 'COLD STORAGE', lv: [11, 20], el: '冰', col: '#7fd8ff', pos: [19, 70], fog: 20 },
+  { id: 3, name: '焚化熔爐', sub: 'INCINERATOR', lv: [21, 30], el: '火', col: '#ff8a3d', pos: [15, 46], fog: 20 },
+  { id: 4, name: '汙染荒地', sub: 'WASTELAND', lv: [31, 40], el: '毒', col: '#9dff3c', pos: [20, 19], fog: 20 },
+  { id: 5, name: '上城區金庫', sub: 'UPPER VAULT', lv: [41, 50], el: '金', col: '#ffd24d', pos: [40, 12], fog: 20 },
+  { id: 6, name: '訊號高塔', sub: 'SIGNAL SPIRES', lv: [51, 60], el: '風', col: '#b8f5e0', pos: [65, 11], fog: 18 },
+  { id: 7, name: '地底根系', sub: 'ROOT NETWORK', lv: [61, 70], el: '土', col: '#d9a066', pos: [83, 28], fog: 20 },
+  { id: 8, name: '電網中樞', sub: 'GRID HUB', lv: [71, 80], el: '雷', col: '#7ab8ff', pos: [84, 62], fog: 20 },
+  { id: 9, name: '數據之海', sub: 'DATA SEA', lv: [81, 90], el: '混合', col: '#3df2d2', pos: [65, 58], fog: 20 },
+  { id: 10, name: '系統核心', sub: 'SYSTEM CORE', lv: [91, 100], el: '全', col: '#ffffff', pos: [49, 41], fog: 18 },
 ];
 // UNTAG 據點：系統地圖上一塊「沒有網格的空白」，每撕掉一座標籤塔就擴大一圈
-export const BASE_POS = [53, 83];
+export const BASE_POS = [62, 85];
 // 劇情過場：對話框＋插圖。prologue 第一次打開世界地圖時播；end<n> 打倒第 n 區的區域首領後回到世界地圖時播
 export const INTERLUDES = {
   prologue: { img: 'st_prologue', title: '序章　錯誤', lines: [

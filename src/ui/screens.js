@@ -6,7 +6,7 @@ import { STATS, STAT_CAP, MILESTONE, LEVEL_CAP, statPoints } from '../data/stats
 import { BRANCHES, BRANCH_MAX, SKILL_REQ, branchPoints, nodeOpen as brOpen } from '../data/branches.js';
 import { Plaza } from './plaza.js';
 import { TRAINING_ID, HORDE_ID } from '../data/chapters.js';
-import { REGIONS, GOAL_NAME, WORLD, BASE_POS, INTERLUDES } from '../data/regions.js';
+import { REGIONS, GOAL_NAME, WORLD, BASE_POS, INTERLUDES, regionNodes } from '../data/regions.js';
 import { previewStats } from '../sim/player.js';
 import { WEAPONS, EVO_NEED, SUB_WEAPONS } from '../data/weapons.js';
 import { PASSIVES } from '../data/upgrades.js';
@@ -530,7 +530,7 @@ export class Screens {
     const base = `<div class="wbase${grow ? ' grow' : ''}" style="left:${BASE_POS[0]}%;top:${BASE_POS[1]}%;width:${bw}%;--from:${((bw - 5) / bw).toFixed(3)}"><span>UNTAG 據點</span></div>`;
     const seenIl = Object.keys(INTERLUDES).filter((k) => save.data.seen[k]);
     return `<div class="page world">
-      <div class="topbar"><button class="btn small ghost" data-a="back">← 返回</button><div class="title">世界地圖</div><div class="dim" style="font-size:12px">系統 TAG 的地圖。從下城區被丟出去，沿著它處理廢棄物的路線，一路打回正中央的核心。</div><div class="sp"></div>
+      <div class="topbar"><button class="btn small ghost" data-a="back">← 返回</button><div class="title">世界地圖</div><div class="dim" style="font-size:12px">UNTAG 的作戰地圖。沿著系統處理廢棄物的路線，從下城區被丟出去，再一路打回正中央的系統核心。</div><div class="sp"></div>
         ${seenIl.map((k) => `<button class="btn small ghost" data-a="ilplay" data-v="${k}">${esc(INTERLUDES[k].title)}</button>`).join('')}<button class="btn small ghost" data-a="loadout">角色</button></div>
       <div class="wv3"><div class="wv3in" style="background-image:url(assets/ui/world_v3.webp)">${base}${regs}</div></div>${this.ilHtml()}</div>`;
   }
@@ -555,9 +555,18 @@ export class Screens {
   // ───────── 正式版：區域選關（測試中）─────────
   region() {
     const R = REGIONS[0], cl = save.data.cleared || {}, sel = this.rsel && STAGES[this.rsel], d = this.rdiff || 0;
-    const ICON = { explore: '探', survive: '守', hold: '佔', hunt: '討', boss: '王' };
-    const maps = R.maps.map((M) => `<div class="rmap"><div class="rmh"><b>${M.name}</b><span>${M.sub}</span><em>Lv ${M.lv[0]}～${M.lv[1]}</em></div>
-      <div class="rst">${M.stages.map((S, i) => { const st = STAGES[S.id], c = cl[S.id] || 0; return `<button class="rnode rn-${S.goal}${c ? ' rdone' : ''}${this.rsel === S.id ? ' rsel' : ''}" data-a="rsel" data-v="${S.id}"><i>${ICON[S.goal]}</i><b>${i + 1}. ${esc(S.name)}</b><small>${GOAL_NAME[S.goal]}・Lv ${st.lv}${c ? '・' + '★'.repeat(c) : ''}</small></button>`; }).join('')}</div></div>`).join('');
+    const ICON = { survive: '守', hunt: '討', boss: '王' };
+    // 選關地圖：區域插圖上畫一條路線串起 15 個關卡平台；打過的路段點亮，下一關有箭頭
+    const all = R.maps.flatMap((M, mi) => M.stages.map((S, k) => ({ S, M, mi, k }))), N = regionNodes(R);
+    const nextI = all.findIndex((o) => !cl[o.S.id]);
+    const pts = (from, to) => N.slice(from, to + 1).map(([x, y]) => `${x},${(y * 0.5625).toFixed(2)}`).join(' ');
+    const lit = nextI < 0 ? all.length - 1 : nextI;
+    const path = `<svg class="rpath" viewBox="0 0 100 56.25" preserveAspectRatio="none"><polyline class="rp-dim" points="${pts(0, all.length - 1)}"/>${lit > 0 ? `<polyline class="rp-lit" points="${pts(0, lit)}"/>` : ''}</svg>`;
+    const zones = R.maps.map((M, mi) => { const xs = N.slice(mi * 5, mi * 5 + 5).map((p) => p[0]); return `<div class="rzone" style="left:${(Math.min(...xs) + Math.max(...xs)) / 2}%"><b>${esc(M.name)}</b><span>${M.sub}・Lv ${M.lv[0]}～${M.lv[1]}</span></div>`; }).join('');
+    const nodes = all.map((o, i) => { const st = STAGES[o.S.id], c = cl[o.S.id] || 0, [x, y] = N[i];
+      return `<button class="rpad rp-${o.S.goal}${c ? ' done' : ''}${i === nextI ? ' next' : ''}${i > nextI && nextI >= 0 ? ' later' : ''}${this.rsel === o.S.id ? ' sel' : ''}" style="left:${x}%;top:${y}%" data-a="rsel" data-v="${o.S.id}" title="${esc(o.S.name)}">
+        <i>${o.S.goal === 'boss' ? '王' : o.k + 1}</i>${c ? `<em>${'★'.repeat(c)}</em>` : ''}<b>${esc(o.S.name)}</b><small>${ICON[o.S.goal]}・${GOAL_NAME[o.S.goal]}</small></button>`; }).join('');
+    const maps = `<div class="rv3"><div class="rv3in" style="background-image:url(assets/ui/${R.art}.webp)">${path}${zones}${nodes}<div class="rlegend"><span style="--c:#3df2d2">生存</span><span style="--c:#ffb52f">精英討伐</span><span style="--c:#ff2d86">首領</span><span style="--c:#7ee08a">已通關</span></div></div></div>`;
     let detail = '';
     if (sel) {
       const lines = (this.rclear && sel.clearStory ? sel.clearStory : sel.story) || [];
@@ -574,7 +583,7 @@ export class Screens {
     }
     return `<div class="page region">
       <div class="topbar"><button class="btn small ghost" data-a="back">← 返回</button><div class="title">區域一　${R.name}</div><div class="dim" style="font-size:12px">${esc(R.intro)}</div><div class="sp"></div><button class="btn small ghost" data-a="loadout">角色</button></div>
-      <div class="scroll"><div class="rmaps">${maps}</div></div>${detail}</div>`;
+      ${maps}${detail}</div>`;
   }
   help() {
     const tab = this.htab || 'basic', pct = (x) => Math.round(x * 100) + '%';
