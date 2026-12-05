@@ -43,12 +43,12 @@ export default (K) => {
     let k = 0;
     channel(W, p, n * 0.15 + 0.3, 0.15, (W2) => { if (k++ >= n) return; const t = W2.randomEnemies(p.x, p.y, 460, 1)[0]; if (t) pillar(W2, p, t.x, t.y, 0.8); });
   };
-  const bindAt = (W, p, x, y, rMul, dMul) => W.addZone({ kind: 'runebig', owner: p, x, y, r: 175 * p.st.area * rMul * (1 + F(p, 'ss_bindR')), delay: 0.4, dur: 3.2 + F(p, 'ss_bindDur'), tick: 0.4, dmg: wdmg(p) * 0.8 * dMul, hitOpt: { stun: 0.5, slow: 0.6, slowDur: 1 } });
+  const bindAt = (W, p, x, y, rMul, dMul, kind = 'runebig') => W.addZone({ kind, owner: p, x, y, r: 175 * p.st.area * rMul * (1 + F(p, 'ss_bindR')), delay: 0.4, dur: 3.2 + F(p, 'ss_bindDur'), tick: 0.4, dmg: wdmg(p) * 0.8 * dMul, hitOpt: { stun: 0.5, slow: 0.6, slowDur: 1 } });
 
   // ── TK哥 ──
-  const hole = (W, p, x, y, rMul) => {
+  const hole = (W, p, x, y, rMul, kind = 'blackhole', aux = 0) => {
     const vuln = F(p, 'tk_well');
-    W.addZone({ kind: 'blackhole', owner: p, x, y, r: 190 * p.st.area * rMul * (1 + F(p, 'tk_holeR')), dur: 4 + F(p, 'tk_holeDur'), tick: 0.1, pull: 210 * (1 + F(p, 'tk_pull')), dmg: wdmg(p) * 0.16,
+    W.addZone({ kind, aux, owner: p, x, y, r: 190 * p.st.area * rMul * (1 + F(p, 'tk_holeR')), dur: 4 + F(p, 'tk_holeDur'), tick: 0.1, pull: 210 * (1 + F(p, 'tk_pull')), dmg: wdmg(p) * 0.16,
       hitOpt: vuln ? { quiet: true, corr: 0.3, corrV: vuln } : { quiet: true },
       onEnd(W2, z) { W2.aoe(z.x, z.y, z.r * 0.8, wdmg(p) * 9 * (1 + F(p, 'tk_boom')), p, { fx: 11, kb: 300 }); W2.emit('sh', 10); } });
   };
@@ -61,10 +61,10 @@ export default (K) => {
   };
 
   // ── 忘川 ──
-  const knifeRing = (W, p, off) => ring(W, p, 16 + F(p, 'wc_ringN'), 'knife', { speed: 700, dmg: wdmg(p) * 1.8 * (1 + F(p, 'wc_ringDmg')), pierce: 99, life: 0.7, ret: true, r: 8, slow: p.weapons[0].s.slow, slowDur: 1 }, off);
+  const knifeRing = (W, p, off, kind = 'knife') => ring(W, p, 16 + F(p, 'wc_ringN'), kind, { speed: 700, dmg: wdmg(p) * 1.8 * (1 + F(p, 'wc_ringDmg')), pierce: 99, life: 0.7, ret: true, r: 8, slow: p.weapons[0].s.slow, slowDur: 1 }, off);
 
   // ── 哞哞 ──
-  const missile = (W, p, a, d, aoe) => W.shoot(p, { kind: 'missile', a, speed: 520, dmg: d, aoe: aoe * p.st.area, life: 1.1, r: 10, fx: 1, kb: 160 });
+  const missile = (W, p, a, d, aoe, kind = 'missile') => W.shoot(p, { kind, a, speed: 520, dmg: d, aoe: aoe * p.st.area, life: 1.1, r: 10, fx: 1, kb: 160 });
 
   return {
     // ═════ 原技能與寶具（同名覆寫：多讀分支旗標） ═════
@@ -159,22 +159,29 @@ export default (K) => {
       const s = p.weapons[0].s, every = 0.05 / (1 + F(p, 'yz_spinMore'));
       let a = p.aim;
       addBuff(p, 'spinfire', { t: 2.5, speed: -0.3 });
-      channel(W, p, 2.5, every, (W2) => { a += 0.42; for (let k = 0; k < 2; k++) W2.shoot(p, { kind: 'gatling', a: a + k * Math.PI, speed: 900, dmg: wdmg(p) * 1.6, pierce: (s.pierce || 0) + 1, life: 0.55, r: 7, slow: s.slow, slowDur: s.slowDur, y: p.y - 14 }); });
+      W.addZone({ kind: 'yz_spinfx', owner: p, follow: p, x: p.x, y: p.y, r: 110, dur: 2.5, tick: 9, upd() {} });      // 特效：腳下旋轉的曳光彈環
+      channel(W, p, 2.5, every, (W2) => { a += 0.42; for (let k = 0; k < 2; k++) W2.shoot(p, { kind: 'yz_round', a: a + k * Math.PI, speed: 900, dmg: wdmg(p) * 1.6, pierce: (s.pierce || 0) + 1, life: 0.55, r: 7, slow: s.slow, slowDur: s.slowDur, y: p.y - 14 }); });
     },
     yz_suppress2(W, p) {   // 壓制：鎮壓彈幕
       SKILLS.yz_suppress(W, p);
-      for (let i = 0; i < 15; i++) W.shoot(p, { kind: 'tracer', a: p.aim + (i / 14 - 0.5) * 1.0, speed: 950, dmg: wdmg(p) * 5, pierce: 6, life: 0.6, r: 10, slow: 0.5, slowDur: 1.5, kb: 120, y: p.y - 14 });
+      W.addZone({ kind: 'yz_fan', owner: p, x: p.x + Math.cos(p.aim) * 20, y: p.y - 14 + Math.sin(p.aim) * 20, a: p.aim, len: 300, w: 260, r: 40, dur: 0.4, tick: 9, upd() {} });      // 特效：扇形槍口爆焰
+      for (let i = 0; i < 15; i++) W.shoot(p, { kind: 'yz_heavy', a: p.aim + (i / 14 - 0.5) * 1.0, speed: 950, dmg: wdmg(p) * 5, pierce: 6, life: 0.6, r: 10, slow: 0.5, slowDur: 1.5, kb: 120, y: p.y - 14 });
       W.emit('sh', 7);
     },
     yz_shell(W, p) {       // 空襲：呼叫砲擊
       const c = clusterOrAhead(W, p, 560, 260), R = 115 * airR(p) * p.st.area, d = wdmg(p) * 24 * airDmg(p);
-      W.addZone({ kind: 'reticle', owner: p, x: c.x, y: c.y, r: R, dur: 1, tick: 9 });
-      for (let i = 0; i < 3; i++) { const a = i * TAU / 3 + p.aim; bomb(W, p, c.x + Math.cos(a) * 55, c.y + Math.sin(a) * 55, R, d, 1 + i * 0.18); }
+      W.addZone({ kind: 'yz_mark', owner: p, x: c.x, y: c.y, r: R, dur: 1, tick: 9 });
+      for (let i = 0; i < 3; i++) {
+        const a = i * TAU / 3 + p.aim, x = c.x + Math.cos(a) * 55, y = c.y + Math.sin(a) * 55, dl = 1 + i * 0.18;
+        bomb(W, p, x, y, R, d, dl);
+        W.addZone({ kind: 'yz_drop', owner: p, x, y, r: R, delay: dl, dur: dl + 0.6, aux: Math.round(dl * 100), tick: 9, upd() {} });      // 特效：砲彈落下＋爆炸
+      }
     },
     // 紅髮深深
     ss_volley(W, p) {      // 符文：符文齊射
       const s = p.weapons[0].s;
-      ring(W, p, 12, 'rune', { speed: 430, dmg: wdmg(p) * 2.4, pierce: s.pierce || 0, homing: (s.homing || 6) + 2, life: 1.8 * (s.life / 1.7 || 1), r: 9, y: p.y - 14 }, p.aim);
+      W.addZone({ kind: 'ss_halo', owner: p, follow: p, x: p.x, y: p.y, r: 100, dur: 0.5, tick: 9, upd() {} });      // 特效：十二符印冠環
+      ring(W, p, 12, 'ss_rune', { speed: 430, dmg: wdmg(p) * 2.4, pierce: s.pierce || 0, homing: (s.homing || 6) + 2, life: 1.8 * (s.life / 1.7 || 1), r: 9, y: p.y - 14 }, p.aim);
       smite(W, p);
     },
     ss_bind2(W, p) {       // 法陣：連環束縛
@@ -183,21 +190,23 @@ export default (K) => {
         let c = null;
         for (const e of near(p, W.enemiesIn(p.x, p.y, 560))) if (used.every((u) => dist2(u.x, u.y, e.x, e.y) > 200 * 200)) { c = e; break; }
         const a = p.aim + (i - 1) * 0.9, pos = c ? { x: c.x, y: c.y } : { x: p.x + Math.cos(a) * 220, y: p.y + Math.sin(a) * 220 };
-        used.push(pos); bindAt(W, p, pos.x, pos.y, 0.72, 0.85);
+        used.push(pos); bindAt(W, p, pos.x, pos.y, 0.72, 0.85, 'ss_bind');
       }
       smite(W, p);
     },
     ss_judge(W, p) {       // 封印：光柱審判
       const ts = near(p, W.enemiesIn(p.x, p.y, 520)).slice(0, 8);
       let i = 0;
-      channel(W, p, 8 * 0.12 + 0.2, 0.12, (W2) => { const e = ts[i++]; if (e && !e.dead) pillar(W2, p, e.x, e.y, 1.6); });
-      if (!ts.length) pillar(W, p, p.x + Math.cos(p.aim) * 160, p.y + Math.sin(p.aim) * 160, 1.6);
+      const jfx = (W2, x, y) => { W2.addZone({ kind: 'ss_pillar', owner: p, x, y, r: 75, dur: 0.55, tick: 9, upd() {} }); W2.addZone({ kind: 'ss_jmark', owner: p, x, y, r: 75, aux: i, dur: 0.7, tick: 9, upd() {} }); };      // 特效：光柱＋審判印
+      channel(W, p, 8 * 0.12 + 0.2, 0.12, (W2) => { const e = ts[i++]; if (e && !e.dead) { pillar(W2, p, e.x, e.y, 1.6); jfx(W2, e.x, e.y); } });
+      if (!ts.length) { pillar(W, p, p.x + Math.cos(p.aim) * 160, p.y + Math.sin(p.aim) * 160, 1.6); jfx(W, p.x + Math.cos(p.aim) * 160, p.y + Math.sin(p.aim) * 160); }
       smite(W, p);
     },
     // TK哥
     tk_burst(W, p) {       // 鬼火：鬼火齊放
       const s = p.weapons[0].s, mul = 9 / 5 * (s.nine ? 3 : 1) * 0.7;
-      ring(W, p, 8, 'wisp', { speed: 520, homing: 8, dmg: wdmg(p) * mul, aoe: s.aoe ? s.aoe * p.st.area : 0, life: 1.6, aux: 9, r: 9, fx: 6, y: p.y - 22 }, p.aim);
+      W.addZone({ kind: 'tk_burstfx', owner: p, follow: p, x: p.x, y: p.y, r: 120, dur: 0.5, tick: 9, upd() {} });      // 特效：故障電路環
+      ring(W, p, 8, 'tk_wisp', { speed: 520, homing: 8, dmg: wdmg(p) * mul, aoe: s.aoe ? s.aoe * p.st.area : 0, life: 1.6, aux: 9, r: 9, fx: 6, y: p.y - 22 }, p.aim);
       W.emit('r', p.x | 0, p.y | 0, 60, 0);
     },
     tk_twin(W, p) {        // 黑洞：雙子黑洞
@@ -205,31 +214,36 @@ export default (K) => {
       const c1 = W.cluster(p.x, p.y, 520) || { x: p.x + Math.cos(p.aim) * 180, y: p.y + Math.sin(p.aim) * 180 };
       const far = ts.filter((e) => dist2(e.x, e.y, c1.x, c1.y) > 260 * 260);
       const c2 = far[0] || { x: p.x - Math.cos(p.aim) * 180, y: p.y - Math.sin(p.aim) * 180 };
-      hole(W, p, c1.x, c1.y, 0.75); hole(W, p, c2.x, c2.y, 0.75);
+      hole(W, p, c1.x, c1.y, 0.75, 'tk_hole', 0); hole(W, p, c2.x, c2.y, 0.75, 'tk_hole', 1);
     },
     tk_hack(W, p) {        // 駭入：駭入
       const ts = near(p, W.enemiesIn(p.x, p.y, 520)).slice(0, 8), v = 0.25 + F(p, 'tk_vuln');
       for (const e of ts) {
         e.mark = 5; e.corr = Math.max(e.corr || 0, 5); e.corrV = Math.max(e.corrV || 0, v);
         W.emit('l', p.x | 0, (p.y - 20) | 0, e.x | 0, e.y | 0, 2); W.emit('t', e.x | 0, (e.y - 28) | 0, 'HACK', 4);
+        W.addZone({ kind: 'tk_link', owner: p, x: p.x, y: p.y - 20, a: Math.atan2(e.y - 14 - (p.y - 20), e.x - p.x), len: Math.hypot(e.x - p.x, e.y - 14 - (p.y - 20)), w: 34, r: 30, aux: e.id & 255, dur: 0.45, tick: 9, upd() {} });      // 特效：資料流＋鎖定框
+        W.addZone({ kind: 'tk_lock', owner: p, follow: e, x: e.x, y: e.y, r: e.r, dur: 5, tick: 9, upd() {} });
         W.strike(p, e, wdmg(p) * 3, { quiet: false });
       }
     },
     // 哈基米
     hjm_roll2(W, p) {      // 翻滾：連環翻滾
+      W.addZone({ kind: 'hjm_trail', owner: p, x: p.x, y: p.y - 12, a: moveDir(p), len: 180, w: 80, r: 40, aux: p.sk2 ? 1 : 0, dur: 0.5, tick: 9, upd() {} });      // 特效：漫畫速度線殘影
       rollOnce(W, p);
       if (!p.sk2) { p.sk2 = 1; p.skillCd = 0.35; } else p.sk2 = 0;
     },
     hjm_dual(W, p) {       // 雙槍：雙槍亂舞
       const s = p.weapons[0].s;
       addBuff(p, 'gunkata', { t: 2, speed: -0.2 });
+      W.addZone({ kind: 'hjm_kata', owner: p, follow: p, x: p.x, y: p.y, r: 95, dur: 2, tick: 9, upd() {} });      // 特效：腳下槍火環
       channel(W, p, 2, 0.1, (W2) => {
-        for (const e of near(p, W2.enemiesIn(p.x, p.y, 480)).slice(0, 4)) W2.shoot(p, { kind: 'pistol', a: Math.atan2(e.y - (p.y - 14), e.x - p.x), speed: 900, dmg: wdmg(p) * 1.1, bounce: s.bounce || 0, pierce: s.pierce || 0, life: 0.7, r: 7, y: p.y - 14 });
+        for (const e of near(p, W2.enemiesIn(p.x, p.y, 480)).slice(0, 4)) W2.shoot(p, { kind: 'hjm_round', a: Math.atan2(e.y - (p.y - 14), e.x - p.x), speed: 900, dmg: wdmg(p) * 1.1, bounce: s.bounce || 0, pierce: s.pierce || 0, life: 0.7, r: 7, y: p.y - 14 });
       });
     },
     hjm_rain(W, p) {       // 風暴：子彈雨
       const c = clusterOrAhead(W, p, 520, 220), n = 24 + F(p, 'hjm_stormN') * 2, d = wdmg(p) * 2.2 * (1 + F(p, 'hjm_stormDmg')), R = 150 * p.st.area;
-      W.addZone({ kind: 'reticle', owner: p, x: c.x, y: c.y, r: R, dur: 1.6, tick: 9 });
+      W.addZone({ kind: 'hjm_rain', owner: p, x: c.x, y: c.y, r: R, dur: 1.6, tick: 9 });
+      W.addZone({ kind: 'hjm_drops', owner: p, x: c.x, y: c.y, r: R, aux: (W.time * 100 | 0) % 997, dur: 1.6, tick: 9, upd() {} });      // 特效：落下的金色子彈
       let k = 0;
       channel(W, p, 1.55, 1.5 / n, (W2) => {
         if (k++ >= n) return;
@@ -239,13 +253,15 @@ export default (K) => {
     },
     // 忘川
     wc_ring2(W, p) {       // 迴旋：迴旋刃環
-      knifeRing(W, p, p.aim);
-      channel(W, p, 0.3, 9, () => {}, (W2) => { if (!p.down) knifeRing(W2, p, p.aim + Math.PI / (16 + F(p, 'wc_ringN'))); });
+      knifeRing(W, p, p.aim, 'wc_knife');
+      W.addZone({ kind: 'wc_ripple', owner: p, follow: p, x: p.x, y: p.y, r: 150, dur: 0.6, tick: 9, upd() {} });      // 特效：冥河水紋
+      channel(W, p, 0.3, 9, () => {}, (W2) => { if (!p.down) { knifeRing(W2, p, p.aim + Math.PI / (16 + F(p, 'wc_ringN')), 'wc_knife'); W2.addZone({ kind: 'wc_ripple', owner: p, follow: p, x: p.x, y: p.y, r: 150, aux: 1, dur: 0.6, tick: 9, upd() {} }); } });
     },
     wc_blades(W, p) {      // 刀陣：千刃陣
       const s = p.weapons[0].s, n = 8, R = 115 * p.st.area, hit = new Map(), blades = [];
-      for (let i = 0; i < n; i++) blades.push(W.shoot(p, { kind: 'glaive', orbit: true, life: 1e9, speed: 0, dmg: 0, r: 20 }));
+      for (let i = 0; i < n; i++) blades.push(W.shoot(p, { kind: 'wc_blade', orbit: true, life: 1e9, speed: 0, dmg: 0, r: 20 }));
       addBuff(p, 'bladeguard', { t: 6, dr: 0.3 });
+      W.addZone({ kind: 'wc_array', owner: p, follow: p, x: p.x, y: p.y, r: R + 45, dur: 6, tick: 9, upd() {} });      // 特效：腳下的冥河漩渦
       let rot = p.aim;
       W.addZone({ kind: 'shadow', owner: p, follow: p, r: 0, dur: 6, tick: 9,
         upd(W2, z, dt) {
@@ -263,14 +279,16 @@ export default (K) => {
       const ts = W.enemiesIn(p.x, p.y, 560).slice().sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp).slice(0, 5);
       for (const e of ts) {
         const low = e.hp < e.maxHp * 0.3;
-        W.shoot(p, { kind: 'glaive', a: Math.atan2(e.y - p.y, e.x - p.x), speed: 820, homing: 12, dmg: wdmg(p) * 4 * (low ? 2 : 1), pierce: 0, life: 1.2, r: 16, crit: low, dot: s.dot, dotEl: 3, dotDur: s.dotDur || 3, y: p.y - 14 });
+        W.addZone({ kind: 'wc_mark', owner: p, follow: e, x: e.x, y: e.y, r: e.r, dur: 1, tick: 9, upd() {} });      // 特效：目標頭上的魂印
+        W.shoot(p, { kind: 'wc_soul', aux: low ? 1 : 0, a: Math.atan2(e.y - p.y, e.x - p.x), speed: 820, homing: 12, dmg: wdmg(p) * 4 * (low ? 2 : 1), pierce: 0, life: 1.2, r: 16, crit: low, dot: s.dot, dotEl: 3, dotDur: s.dotDur || 3, y: p.y - 14 });
       }
       W.emit('r', p.x | 0, p.y | 0, 70, 0);
     },
     // 哞哞
     mou_salvo(W, p) {      // 火箭：集束火箭
       const n = 7 + F(p, 'mou_salvo'), s = p.weapons[0].s, aoe = Math.max(80, s.aoe || 0);
-      for (let i = 0; i < n; i++) missile(W, p, p.aim + (i / (n - 1) - 0.5) * 1.1, wdmg(p) * 2.6, aoe);
+      for (let i = 0; i < n; i++) missile(W, p, p.aim + (i / (n - 1) - 0.5) * 1.1, wdmg(p) * 2.6, aoe, 'mou_rocket');
+      W.addZone({ kind: 'mou_launch', owner: p, x: p.x + Math.cos(p.aim) * 16, y: p.y - 14 + Math.sin(p.aim) * 16, a: p.aim, len: 230, w: 210, r: 40, dur: 0.45, tick: 9, upd() {} });      // 特效：發射火焰與濃煙
       W.emit('sh', 8);
     },
     mou_stomp(W, p) {      // 攻城：鐵蹄踐踏
@@ -280,6 +298,7 @@ export default (K) => {
         k++; const R = (150 + k * 30) * p.st.area;
         W2.aoe(p.x, p.y, R, (40 + wdmg(p) * 1.4) * (k === 3 ? 1.8 : 1) * (1 + F(p, 'mou_ramDmg') * 0.5), p, { kb: 260, stun: k === 3 ? 1 : 0.5, fx: 9 });
         W2.emit('r', p.x | 0, p.y | 0, R | 0, 1); W2.emit('sh', k === 3 ? 12 : 6);
+        W2.addZone({ kind: 'mou_quake', owner: p, x: p.x, y: p.y, r: R, aux: k, dur: 0.6, tick: 9, upd() {} });      // 特效：蹄印裂地＋塵土環
       });
     },
     mou_turret(W, p) {     // 砲台：架設砲台
@@ -289,6 +308,7 @@ export default (K) => {
         let x = p.x + Math.cos(a) * 60, y = p.y + Math.sin(a) * 60; if (!freeSpot(W, x, y)) { x = p.x; y = p.y; }
         const m = minion(W, p, 'tank', x, y,      // 圖先借用坦克（之後補砲台專屬圖）
            { life: 10, speed: 0, dmg: 30 + wdmg(p) * 1.2, cd, r: 12, aoe });
+        W.addZone({ kind: 'mou_pad', owner: p, follow: m, x, y, r: 42, dur: 10, tick: 9, upd() {} }); W.addZone({ kind: 'mou_turret', owner: p, follow: m, x, y, r: 20, dur: 10, tick: 9, upd() {} });      // 特效：專屬砲台圖與底座
         const tick = m.upd;
         m.upd = (W2, mm, dt) => {      // 砲台不移動；射程內就開砲（借用召喚物的攻擊流程）
           const t = W2.nearestEnemy(mm.x, mm.y, range);
