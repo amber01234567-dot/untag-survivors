@@ -9,6 +9,7 @@ import { makePlayer, updatePlayer, rollOptions, applyOption, bDmg, addBuff, reca
 import { spawnEnemy, updateEnemy, warn } from './enemy.js';
 import { StageCtl } from './stagectl.js';
 import { ACC, FOE, CHAPTER_EL, advMul, BEATS } from '../data/gear.js';
+import { gearFx } from './gearfx.js';
 
 class Hash {
   constructor(w, h, cs) {
@@ -57,7 +58,7 @@ export class World {
     this.level = 1; this.xp = 0; this.xpNeed = this.needFor(1);
     const supply = Math.min((stage.chapter - 1) * 2, SUPPLY_BASE + Math.max(0, Math.floor((stage.chapter - 7) / 3)) * 2);      // 戰前補給：後面章節開場先給幾次強化，避免一級裸裝硬扛。第 7 章起每個系列只多 2 次（12、14 … 24）：新系列要靠裝備、進化、副武器變強
     this.lvQueue = supply;
-    this.coins = 0; this.kills = 0;
+    this.coins = 0; this.kills = 0; this.elites = 0; this.bossKills = 0;
     this.state = 'play'; this.picks = null; this.pickT = 0; this.endT = 0; this.pickLog = [];
     this.hash = new Hash(this.L.pxW, this.L.pxH, 64);
     this.flow = new FlowField(this.L);
@@ -254,11 +255,13 @@ export class World {
       if (p.bf.dotDmg && e.dotT > 0) d *= 1 + p.bf.dotDmg;
       if (p.bf.fullDmg && e.hp >= e.maxHp * 0.9) d *= 1 + p.bf.fullDmg;
       if (p.bf.farDmg && dist2(p.x, p.y, e.x, e.y) > 300 * 300) d *= 1 + p.bf.farDmg;
+      if (p.bf.moveDmg && p.moving) d *= 1 + p.bf.moveDmg;      // 裝備：移動中傷害
     }
     if (p && (o && o.crit || this.rng.next() < p.st.crit + (o && o.critAdd || 0))) { d *= p.st.critDmg; crit = true; }
     if (this.el) { if (p && p.gs) d *= advMul(p.gs, this.el); if (p) for (const w of p.weapons) if (w.def.sub && w.def.el && BEATS[w.def.el] === this.el) d *= 1.01;      // 屬性副武器：對被克制的怪 +1%
       if (this.foe.tough) d *= 1 - this.foe.tough; }      // 屬性克制 / 土屬性怪較耐打
     this.damageEnemy(e, d, p, crit, o);
+    if (crit && p && p.es) gearFx(this, p, 'crit', e);      // 裝備特效：暴擊觸發
     if (p && p.bf) {
       if (p.bf.lifesteal && !p.down) { const now = this.time; if (now - (p.lsT || 0) >= 1) { p.lsT = now; p.lsN = 0; } const cap = p.st.maxHp * 0.06, h = Math.min(d * p.bf.lifesteal, cap - (p.lsN || 0)); if (h > 0) { p.lsN = (p.lsN || 0) + h; p.hp = Math.min(p.st.maxHp, p.hp + h); } }      // 吸血：每秒最多回 6% 生命
       if (p.bf.execute && !e.dead && !e.def.boss && !e.def.structure && e.hp < e.maxHp * p.bf.execute * (e.elite ? 0.5 : 1)) { this.emit('t', e.x | 0, (e.y - e.r - 8) | 0, '處決', 3); this.damageEnemy(e, e.hp + 1, p, true, { quiet: true }); }
@@ -323,9 +326,10 @@ export class World {
   killEnemy(e, p, silent) {
     if (e.dead) return;
     e.dead = true; this.kills++;
-    if (p) p.stats.kills++;
+    if (p) { p.stats.kills++; if (p.es) gearFx(this, p, 'kill', e); }      // 裝備特效：擊殺觸發
     for (const q of this.players) q.ult = Math.min(q.ultMax, q.ult + (q === p ? 1.6 : 0.8) * q.st.ultRate * (e.elite ? 6 : 1));
     const def = e.def;
+    if (def.boss) this.bossKills++; else if (e.elite) this.elites++;      // 裝備箱：結算時一次領
     this.emit('k', def.idx, e.x | 0, e.y | 0, e.elite ? 1 : 0);
     if (!e.noDrop) {
       const xp = def.xp * (e.elite ? 12 : 1);
@@ -366,6 +370,7 @@ export class World {
     // 鍋妹的反震
     if (p.thorn && !(p.thornCd > this.time)) { p.thornCd = this.time + 0.35 * (1 - (p.bf && p.bf.gm_quick || 0)); if (p.bf && p.bf.gm_thornHeal) p.hp = Math.min(p.st.maxHp, p.hp + p.st.maxHp * p.bf.gm_thornHeal);      // 分支：以牙還牙
       this.aoe(p.x, p.y, p.thornR, p.thorn, p, { kb: 180, stun: p.thornStun, noFx: true }); this.addZone({ kind: 'wokclang', owner: p, x: p.x, y: p.y, r: p.thornR, dur: 0.3, tick: 9, upd() {} }); this.emit('a', 'clang'); }
+    if (p.es) gearFx(this, p, 'hurt', null);      // 裝備特效：受傷觸發（護盾在這次傷害之前生效）
     if (this.foe) this.foeDebuff(p, amount, 1 - foeRes);
     if (p.shield > 0) { const a = Math.min(p.shield, amount); p.shield -= a; amount -= a; }
     if (amount <= 0) return;

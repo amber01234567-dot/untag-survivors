@@ -7,7 +7,9 @@ import { dist2 } from '../core/util.js';
 import { BEH } from './weapons.js';
 import { SKILLS } from './skills.js';
 import { BUFF_BITS } from './const.js';
-import { ACC, gearSummary } from '../data/gear.js';
+import { ACC } from '../data/gear.js';
+import { equipSummary } from '../data/equip.js';
+import { gearTick } from './gearfx.js';
 import { branchMods, branchSkill } from '../data/branches.js';
 
 export function makePlayer(W, info, slot) {
@@ -27,7 +29,8 @@ export function makePlayer(W, info, slot) {
     stats: { dmg: 0, kills: 0, heal: 0, taken: 0, downs: 0 },
   };
   p.bm = branchMods(def.id, p.bonus.br); p.bf = p.bm.f; p.skill = branchSkill(def.id, p.bonus.br, p.bonus.bsk) || def.skill;      // 打法分支：數值、武器改動、旗標
-  p.gs = gearSummary(p.bonus.gear);      // 裝備摘要：武器屬性、克制加成、抗性、套裝
+  p.es = equipSummary(Array.isArray(p.bonus.gear) ? p.bonus.gear : []); p.gs = p.es;      // 裝備摘要：數值、旗標、特效、飾品屬性、克制、抗性
+  { const f = Object.assign({}, p.bf); for (const k in p.es.f) f[k] = (f[k] || 0) + p.es.f[k]; p.bf = f; }
   p.revives = p.bonus.revives | 0; p.rerolls = p.bonus.rerolls | 0;
   recalc(p);
   p.hp = p.st.maxHp;
@@ -59,6 +62,7 @@ export function recalc(p) {
   };
   if (b.regenPct) s.regen += d.hp * (1 + b.hp) * b.regenPct;
   { const t = p.bm ? p.bm.st : {}; s.maxHp *= 1 + (t.hp || 0); s.speed *= 1 + (t.speed || 0); s.dmg += t.dmg || 0; s.cd *= 1 - (t.cd || 0); s.area += t.area || 0; s.crit += t.crit || 0; s.critDmg += t.critDmg || 0; s.armor += t.armor || 0; s.haste += t.haste || 0; s.ultRate += t.ult || 0; s.dotMul += t.dot || 0; s.heal += t.heal || 0; if (t.regenPct) s.regen += s.maxHp * t.regenPct; }
+  { const t = p.es ? p.es.st : {}; s.maxHp *= 1 + (t.hp || 0); s.speed *= 1 + (t.speed || 0); s.dmg += t.dmg || 0; s.cd *= 1 - (t.cd || 0); s.area += t.area || 0; s.crit += t.crit || 0; s.critDmg += t.critDmg || 0; s.armor += t.armor || 0; s.haste += t.haste || 0; s.ultRate += t.ult || 0; s.dotMul += t.dot || 0; s.heal += t.heal || 0; if (t.regenPct) s.regen += s.maxHp * t.regenPct; }      // 裝備
   for (const id in p.passives) PASSIVES[id].apply(s, p.passives[id]);
   const gs = p.gs;
   if (gs && gs.acc === 'gold') s.dmg += ACC.gold.dmg * gs.accMul;
@@ -70,6 +74,9 @@ export function recalc(p) {
   if (cv && cm[0] === 'charge') s.ultRate *= 1 + cv.a;
   if (cv && cm[0] === 'heal') s.healIn = 1 + cv.a;
   if (cv && cm[0] === 'pick') s.magnet *= 1 + cv.a;
+  if (cv && cm[0] === 'learn') s.xp *= 1 + cv.a;
+  if (cv && cm[0] === 'swift') s.speed *= 1 + cv.a;
+  if (cv && cm[0] === 'focus') s.cd *= 1 - cv.a;
   s.coinMul = cv && cm[0] === 'coin' ? 1 + cv.a : 1;
   s.reviveRate = cv && cm[0] === 'revive' ? 1 + cv.a : 1;
   for (const w of p.weapons) { if (w.s.armorAdd) s.armor += w.s.armorAdd; if (w.s.hpMul) s.maxHp *= w.s.hpMul; }
@@ -130,6 +137,7 @@ export function updatePlayer(W, p, dt) {
   if (p.rootT > 0) p.rootT -= dt;
   if (p.rootCd > 0) p.rootCd -= dt;
   if (p.shockCd > 0) p.shockCd -= dt;
+  if (p.es && p.es.fx.length) gearTick(W, p);      // 裝備的定時特效
   if (p.burnT > 0) { p.burnT -= dt; if (p.hp > 1) { p.hp = Math.max(1, p.hp - p.burn * dt); p.hurt = Math.max(p.hurt, 0.05); } }      // 燃燒 / 中毒：不會直接致死
   p.invuln -= dt; p.hurt -= dt; if (p.stealth > 0) p.stealth -= dt;
   let regen = p.st.regen;

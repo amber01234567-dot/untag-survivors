@@ -10,6 +10,10 @@ export const CHARMS = [
   { id: 'coin', name: '招財守', color: '#ffd23c', desc: (v) => `關卡內撿到的金幣 +${pct(v.a)}`, a: [0.01, 0.05], drop: '18-B' },
   { id: 'mark', name: '鎖定守', color: '#ff6a6a', desc: (v) => `每 ${MARK_CD} 秒標記附近最強的敵人，牠受到的傷害 +${pct(v.a)}`, a: [0.01, 0.05], drop: '12-B' },
   { id: 'frost', name: '寒霜守', color: '#9fe8ff', desc: (v) => `身邊的敵人移動速度 -${pct(v.a)}（不與其他緩速疊加）`, a: [0.01, 0.05], drop: '9-B' },
+  { id: 'learn', name: '學習守', color: '#7fe0ff', desc: (v) => `經驗 +${pct(v.a)}`, a: [0.01, 0.05], drop: '3-B' },
+  { id: 'swift', name: '疾風守', color: '#5fe0b0', desc: (v) => `移動速度 +${pct(v.a)}`, a: [0.01, 0.05], drop: '4-B' },
+  { id: 'focus', name: '專注守', color: '#c58bff', desc: (v) => `技能冷卻 -${pct(v.a)}`, a: [0.01, 0.05], drop: '5-B' },
+  { id: 'treasure', name: '尋寶守', color: '#ff9a3c', desc: (v) => `掉寶率 +${pct(v.a * 3)}（結算時的裝備箱）`, a: [0.01, 0.05], drop: '2-B' },
   { id: 'revive', name: '續命守', color: '#ffb0d0', desc: (v) => `被救起的速度 +${pct(v.a)}；每關一次，倒地 ${Math.round(v.b)} 秒後自動站起`, a: [0.01, 0.05], b: [10, 6], drop: '21-B' },
 ];
 export const HEAL_CD = 12, GUARD_CD = 16, MARK_CD = 10, MARK_DUR = 5, FROST_R = 150;

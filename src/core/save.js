@@ -3,19 +3,20 @@ import { CHARS, CHAR_LIST, MASTERY } from '../data/characters.js';
 import { TALENTS, TALENT_PAGES, emptyBonus } from '../data/upgrades.js';
 import { STAGES, DIFFS } from '../data/chapters.js';
 import { WEAPONS, SUB_WEAPONS } from '../data/weapons.js';
-import { EL, EL_IDS, SLOTS, ARMOR_SLOTS, MAX_STAR, DROP, gearId } from '../data/gear.js';
+import { EL, EL_IDS, SLOTS, ARMOR_SLOTS, MAX_STAR, DROP, gearId, CHAPTER_EL as CHAPTER_ELS } from '../data/gear.js';
 
-import { CHARMS, CHARM, CHARM_MAX, CHARM_PRICE, CHARM_DROP } from '../data/charms.js';
+import { ESLOT_IDS, BASE, BASES, RARITY, AFFIX, ILV_MAX, ENH_MAX, BAG_MAX, ENH_RATE, makeItem, rollAffixes, itemValid, reqLevel, stageIlv, enhCost, salvageShards, rerollCost, GACHA_W, GACHA_PITY, gachaPrice, UNIQUE_BY_STAGE, equipSummary } from '../data/equip.js';
+import { CHARMS, CHARM, CHARM_MAX, CHARM_PRICE, CHARM_DROP, charmVal } from '../data/charms.js';
 import { SKIN, skinOnSale } from '../data/skins.js';
 import { SAVE_KEY, IS_TEST } from './config.js';
 import { BRANCHES, branchPoints, cleanAlloc, allocSpent, nodeOpen, branchSkill } from '../data/branches.js';
 import { STAT, STAT_CAP, statPoints, cleanStats, applyStats } from '../data/stats.js';
 const KEY = SAVE_KEY;      // v3：新的存檔名稱，不讀寫現行版本的存檔
-export const SAVE_VERSION = 2;
+export const SAVE_VERSION = 3;
 const DEV = new URLSearchParams(location.search).get('dev') === '1' || (typeof window !== 'undefined' && !!window.__TEST);
 
 function fresh() {
-  return { v: SAVE_VERSION, name: '', coins: 0, talents: {}, chars: {}, gear: {}, equip: {}, evos: {}, evoSel: {}, subSel: [], charms: {}, charmSel: '', skins: [], skinSel: {}, branch: {}, stats2: {}, unlocked: [], cleared: {}, char: 'tingge',
+  return { v: SAVE_VERSION, name: '', coins: 0, talents: {}, chars: {}, gear: {}, equip: {}, evos: {}, evoSel: {}, subSel: [], charms: {}, charmSel: '', bag: [], bagN: 1, wear: {}, shards: 0, gacha: { n: 0, e: 0, l: 0 }, skins: [], skinSel: {}, branch: {}, stats2: {}, unlocked: [], cleared: {}, char: 'tingge',
     settings: { sfx: 0.5, music: 0.35, shake: true, dmgNum: true }, stats: { runs: 0, wins: 0, kills: 0 } };
 }
 function migrate(s) {
@@ -26,9 +27,26 @@ function migrate(s) {
     s.unlocked = [];
   }
   for (const k in f) if (s[k] === undefined) s[k] = f[k];
+  if ((s.v || 1) < 3) convertGear(s);
   for (const k in f.settings) if (s.settings[k] === undefined) s.settings[k] = f.settings[k];
   s.v = SAVE_VERSION;
   return s;
+}
+
+// v3：舊的元素裝備（每角色各自、升星制）轉成新背包裡的套裝件。1～2 星→精良、3～4 星→稀有、5 星→史詩
+function convertGear(s) {
+  if (!s.gear || typeof s.gear !== 'object' || (s.bag && s.bag.length)) return;
+  s.bag = []; s.bagN = s.bagN || 1; s.wear = s.wear || {};
+  for (const c in s.gear) {
+    const g = s.gear[c]; if (!g || typeof g !== 'object') continue;
+    for (const key in g) {
+      const [el, slot] = key.split('_'), star = +g[key] || 0, bid = 's_' + el + '_' + slot;
+      if (!BASE[bid] || !star) continue;
+      const ch = 8 + 3 * EL_IDS.indexOf(el), it = makeItem(Math.random, { base: bid, chapter: ch, rarity: star >= 5 ? 3 : star >= 3 ? 2 : 1 });
+      const u = s.bagN++; s.bag.push({ u, i: it, lk: 1, f: 0 });
+      if (s.equip && s.equip[c] && s.equip[c][slot] === el) (s.wear[c] || (s.wear[c] = {}))[slot] = u;
+    }
+  }
 }
 
 const CODE_PREFIX = 'LUHAI1.';
@@ -55,6 +73,21 @@ function sanitize(s) {
   { const cm = {}; if (obj(s.charms)) for (const id in s.charms) if (CHARM[id]) cm[id] = int(s.charms[id], 0, CHARM_MAX); s.charms = cm; if (!cm[s.charmSel]) s.charmSel = ''; }
   s.skins = Array.isArray(s.skins) ? [...new Set(s.skins.filter((id) => SKIN[id]))] : [];
   { const ss = {}; if (obj(s.skinSel)) for (const c in s.skinSel) if (CHARS[c] && s.skins.includes(s.skinSel[c])) ss[c] = s.skinSel[c]; s.skinSel = ss; }
+  { // v3 裝備背包
+    const seen = new Set(), bag = [];
+    if (Array.isArray(s.bag)) for (const x of s.bag) {
+      if (!obj(x) || !Array.isArray(x.i) || !BASE[x.i[0]]) continue;
+      const u = int(x.u, 1, 1e9); if (seen.has(u)) continue; seen.add(u);
+      const b = BASE[x.i[0]], r = int(x.i[2], b.kind === 'unique' ? 3 : 0, RARITY.length - 1), used = new Set();
+      const aff = (Array.isArray(x.i[4]) ? x.i[4] : []).filter((a) => Array.isArray(a) && AFFIX[a[0]] && !used.has(a[0]) && used.add(a[0])).slice(0, RARITY[r].aff).map((a) => [a[0], Math.max(0, Math.min(1, +a[1] || 0))]);
+      const el = b.slot === 'acc' ? (EL[x.i[5]] ? x.i[5] : b.el || 'fire') : '';
+      bag.push({ u, i: [x.i[0], int(x.i[1], 1, ILV_MAX), r, int(x.i[3], 0, ENH_MAX), aff, el], lk: x.lk ? 1 : 0, f: int(x.f, 0, 20) });
+    }
+    s.bag = bag.slice(0, BAG_MAX + 50); s.bagN = Math.max(int(s.bagN, 1, 1e9), ...s.bag.map((x) => x.u + 1), 1);
+    const wr = {}; if (obj(s.wear)) for (const c in s.wear) if (CHARS[c] && obj(s.wear[c])) { wr[c] = {}; for (const slot of ESLOT_IDS) { const it = s.bag.find((x) => x.u === s.wear[c][slot]); if (it && BASE[it.i[0]].slot === slot) wr[c][slot] = it.u; } } s.wear = wr;
+    s.shards = int(s.shards, 0, 1e8);
+    const g = obj(s.gacha) ? s.gacha : {}; s.gacha = { n: int(g.n, 0, 1e8), e: int(g.e, 0, 1e4), l: int(g.l, 0, 1e4) };
+  }
   s.subSel = s.subSel.filter((id) => SUB_WEAPONS.includes(id)).slice(0, 4);
   s.unlocked = s.unlocked.filter((id) => CHARS[id]);
   for (const k of ['sfx', 'music']) s.settings[k] = Math.max(0, Math.min(1, +s.settings[k] || 0));
@@ -64,7 +97,7 @@ function sanitize(s) {
 }
 function summary(d) {
   const cleared = Object.keys(d.cleared || {}), far = cleared.map((id) => STAGES[id]).filter(Boolean).reduce((m, st) => Math.max(m, st.chapter), 0);
-  let gear = 0; for (const c in d.gear) gear += Object.keys(d.gear[c]).length;
+  const gear = (d.bag || []).length;
   let evos = 0; for (const c in d.evos) evos += d.evos[c].length;
   return { name: d.name, coins: d.coins, cleared: cleared.length, chapter: far, talents: Object.values(d.talents || {}).reduce((a, b) => a + b, 0), ranks: Object.values(d.chars || {}).reduce((a, c) => a + (c.rank || 0), 0), gear, evos, runs: (d.stats && d.stats.runs) || 0 };
 }
@@ -192,11 +225,73 @@ export const save = {
     if (el && this.star(charId, el, slot)) e[slot] = el; else delete e[slot];
     this.write();
   },
-  // 這個角色帶進戰場的裝備：{ 部位: [屬性, 星數] }
+  // ── v3 裝備：背包全帳號共用（同一件每個角色都能穿），每個角色各自決定穿哪幾件 ──
+  bagItem(u) { return this.data.bag.find((x) => x.u === u) || null; },
+  charLevel(charId) { return this.rank(charId) + 1; },
+  canWear(charId, x) { return !!x && reqLevel(x.i[1]) <= this.charLevel(charId); },
+  wearing(charId) { return (this.data.wear || {})[charId] || {}; },
+  wornBy(u) { const out = []; for (const c in this.data.wear) for (const sl in this.data.wear[c]) if (this.data.wear[c][sl] === u) out.push(c); return out; },
+  wearItem(charId, u) {
+    const x = this.bagItem(u); if (!x || !this.canWear(charId, x)) return false;
+    (this.data.wear[charId] || (this.data.wear[charId] = {}))[BASE[x.i[0]].slot] = u; this.write(); return true;
+  },
+  unwear(charId, slot) { if (this.data.wear[charId]) delete this.data.wear[charId][slot]; this.write(); },
+  // 帶進戰場的裝備：物品陣列（等級不夠的不算）
   gearFor(charId) {
-    const g = {};
-    for (const s of SLOTS) { const el = this.equipped(charId, s.id); if (el) g[s.id] = [el, this.star(charId, el, s.id)]; }
-    return g;
+    const w = this.wearing(charId), out = [];
+    for (const sl of ESLOT_IDS) { const x = this.bagItem(w[sl]); if (x && this.canWear(charId, x)) out.push(x.i); }
+    return out;
+  },
+  gearSum(charId) { return equipSummary(this.gearFor(charId)); },
+  // 放進背包；滿了就自動分解成碎片
+  addItem(it) {
+    if (this.data.bag.length >= BAG_MAX) { const n = salvageShards(it); this.data.shards += n; return { it, salvaged: n }; }
+    const u = this.data.bagN++; this.data.bag.push({ u, i: it, lk: it[2] >= 3 ? 1 : 0, f: 0 }); return { it, u };
+  },
+  setLock(u, v) { const x = this.bagItem(u); if (x) { x.lk = v ? 1 : 0; this.write(); } },
+  // 強化：花金幣＋碎片，失敗只扣材料（每次失敗下次成功率 +5%）
+  enhRate(x) { return Math.min(1, ENH_RATE[x.i[3]] + 0.05 * (x.f || 0)); },
+  enhance(u) {
+    const x = this.bagItem(u); if (!x || x.i[3] >= ENH_MAX) return null;
+    const c = enhCost(x.i); if (this.data.coins < c.coins || this.data.shards < c.shards) return null;
+    this.data.coins -= c.coins; this.data.shards -= c.shards;
+    const ok = Math.random() < this.enhRate(x);
+    if (ok) { x.i[3]++; x.f = 0; } else x.f = (x.f || 0) + 1;
+    this.write(); return { ok, e: x.i[3] };
+  },
+  // 分解：鎖定中或有人穿著的不分解
+  salvage(us) {
+    let n = 0; const set = new Set(us);
+    this.data.bag = this.data.bag.filter((x) => { if (!set.has(x.u) || x.lk || this.wornBy(x.u).length) return true; n += salvageShards(x.i); return false; });
+    this.data.shards += n; this.write(); return n;
+  },
+  // 重洗一條詞綴（特殊換特殊、一般換一般）
+  reroll(u, k) {
+    const x = this.bagItem(u); if (!x || !x.i[4][k]) return null;
+    const c = rerollCost(x.i); if (this.data.coins < c.coins || this.data.shards < c.shards) return null;
+    this.data.coins -= c.coins; this.data.shards -= c.shards;
+    const old = x.i[4][k], sp = AFFIX[old[0]].cat === 6, keep = x.i[4].filter((_, j) => j !== k), base = BASE[x.i[0]];
+    const used = new Set(keep.map((a) => a[0]).concat(base.fix ? [base.fix] : [], [old[0]]));
+    const pool = Object.values(AFFIX).filter((a) => !used.has(a.id) && (a.cat === 6) === sp);
+    const a = pool[Math.floor(Math.random() * pool.length)];
+    x.i[4][k] = [a.id, Math.round(Math.random() * 100) / 100];
+    this.write(); return x.i[4][k];
+  },
+  // 打過的最遠章節（轉蛋只出這些章節的東西）
+  farChapter() { let m = 0; for (const id in this.data.cleared) { const st = STAGES[id]; if (st && st.chapter) m = Math.max(m, st.chapter); } return m; },
+  gachaInfo() { const ch = Math.max(1, this.farChapter()), ilv = stageIlv(ch, 0); return { ch, ilv, price: gachaPrice(ilv), pity: this.data.gacha, open: this.farChapter() > 0 }; },
+  gacha(n = 1) {
+    const g = this.gachaInfo(); if (!g.open || this.data.coins < g.price * n) return null;
+    this.data.coins -= g.price * n; const out = [], st = this.data.gacha;
+    for (let k = 0; k < n; k++) {
+      const ch = 1 + Math.floor(Math.random() * g.ch), el = ch >= 7 ? CHAPTER_ELS[ch] : '';
+      st.n++; st.e++; st.l++;
+      let floor = 0; if (st.l >= GACHA_PITY.legend) floor = 4; else if (st.e >= GACHA_PITY.epic) floor = 3;
+      const it = makeItem(Math.random, { chapter: ch, el, ilv: Math.max(1, g.ilv - Math.floor(Math.random() * 4)), floor, weights: GACHA_W });
+      if (it[2] >= 3) st.e = 0; if (it[2] >= 4) st.l = 0;
+      out.push(this.addItem(it));
+    }
+    this.write(); return out;
   },
   // ── 副武器：基本 4 把一開始就有；章節副武器打倒特定首領（通關該關卡）後永久解鎖，全角色共用。出戰前最多選 4 把放進抽卡池 ──
   subUnlocked(id) { const u = WEAPONS[id].unlock; return !u || DEV || !!this.data.cleared[u]; },
@@ -224,8 +319,12 @@ export const save = {
   bonusFor(charId) {
     const b = emptyBonus();
     // v3：全域天賦已移除；成長來自素質點、分支、裝備
-    applyStats(b, this.stats(charId));
-    b.gear = this.gearFor(charId); b.evo = this.evoSel(charId); b.subs = this.subPool(); b.charm = this.charmEquipped(); b.cos = this.skinFor(charId);
+    const gear = this.gearFor(charId), es = equipSummary(gear), stt = Object.assign({}, this.stats(charId));
+    for (const k in es.stat) stt[k] = (stt[k] || 0) + es.stat[k];      // 裝備的素質點（可超過配點上限）
+    applyStats(b, stt);
+    for (const k in es.b) b[k] = (b[k] || 0) + es.b[k];      // 拾取、經驗、金幣、掉寶
+    b.gear = gear;
+    { const cm = this.charmEquipped(); if (cm && cm[0] === 'treasure') b.drop += charmVal('treasure', cm[1]).a * 3; } b.evo = this.evoSel(charId); b.subs = this.subPool(); b.charm = this.charmEquipped(); b.cos = this.skinFor(charId);
     b.br = this.branch(charId); b.bsk = this.branchSkillSel(charId);
     return b;
   },
@@ -242,13 +341,15 @@ export const save = {
     const newSubs = won && !d.cleared[res.stage] ? SUB_WEAPONS.filter((id) => WEAPONS[id].unlock === res.stage) : [];      // 第一次打倒這個首領：解鎖牠身上的副武器
     if (won) d.cleared[res.stage] = Math.max(d.cleared[res.stage] || 0, res.diff + 1);
     d.stats.runs++; if (won) d.stats.wins++; d.stats.kills += res.kills;
-    // 裝備掉落（給這一場用的角色）：通關屬性章節才會掉。防具有機率（首領關必掉），武器配件只有首領關機率掉
-    const drops = [];
-    if (won && res.el && EL[res.el]) {
-      const boss = st.kind === 'boss', luck = diff.reward;
-      if (Math.random() < Math.min(1, (boss ? DROP.armorBoss : DROP.armor) * luck)) drops.push(this.addGear(res.myChar, res.el, ARMOR_SLOTS[Math.floor(Math.random() * 3)]));
-      if (boss && (st.accSure || Math.random() < Math.min(1, DROP.acc * luck))) drops.push(this.addGear(res.myChar, res.el, 'acc'));
-    }
+    // 裝備掉落：精英與首領倒下時噴的裝備箱，結算時一次領（多人各拿各的）。幸運與老瑾的撒幣會提高掉寶與稀有度
+    const drops = [], ch = st.chapter || 1, el = ch >= 7 && EL[res.el] ? res.el : '';
+    const luck = (b.drop || 0) + ((res.players || []).some((q) => q.charId === 'laojin') ? 0.1 : 0);
+    const roll = (o) => drops.push(this.addItem(makeItem(Math.random, Object.assign({ chapter: ch, diff: res.diff, el, drop: luck }, o))));
+    for (let i = 0; i < Math.min(8, res.elites | 0); i++) if (Math.random() < 0.3 * (1 + luck) * diff.reward) roll({});
+    for (let i = 0; i < Math.min(2, res.bosses | 0); i++) roll({ floor: 1 });
+    if (won && st.kind !== 'boss' && Math.random() < 0.35 * (1 + luck)) roll({});
+    if (won && st.kind === 'boss' && UNIQUE_BY_STAGE[res.stage] && Math.random() < Math.min(1, (first ? 0.5 : 0.15) * diff.reward * (1 + luck))) roll({ base: UNIQUE_BY_STAGE[res.stage] });
+    drops.splice(10);
     // 御守：打倒對應的首領有機率掉落（已滿星就不掉）
     const charms = [];
     if (won && st.kind === 'boss') for (const c of CHARMS) if (c.drop === res.stage && this.charmStar(c.id) < CHARM_MAX && Math.random() < Math.min(1, CHARM_DROP * diff.reward)) charms.push(this.addCharm(c.id));

@@ -756,3 +756,46 @@ body.touch #chat .cbtn span { display: none; }
 .training .objs { display: none; }
 .trainbox.fold .trrow { display: none; } .trainbox .trhead .btn + .btn { margin-left: 0; }
 @media (max-height: 480px) { .trainbox { top: 92px; bottom: auto; } .trainbox:not(.fold) { max-height: calc(100vh - 200px); overflow-y: auto; } }
+
+/* ── v3 裝備 ── */
+.btn.tiny { padding: 2px 7px; font-size: 11px; margin-left: 6px; }
+.chtab.small { padding: 4px 9px; font-size: 12px; border-radius: 3px; }
+.eqtop { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 10px; margin-bottom: 8px; }
+.eqslots { display: grid; gap: 5px; }
+.eqslot { display: flex; gap: 8px; align-items: center; text-align: left; border: 1px solid var(--c); border-radius: 3px; padding: 4px 8px; background: rgba(8, 10, 16, .6); color: var(--text); font-size: 12.5px; cursor: pointer; min-width: 0; }
+.eqslot > div { display: grid; min-width: 0; } .eqslot b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .eqslot em { font-style: normal; color: #ff7a7a; font-size: 11px; }
+.eqempty { width: 38px; height: 38px; display: grid; place-items: center; border: 1px dashed var(--line); border-radius: 4px; color: var(--dim); flex: none; }
+.glyph.eqic { width: 38px; height: 38px; flex: none; border-color: var(--c); }
+.glyph.eqic.big { width: 56px; height: 56px; }
+.gfx .on { color: #ffe39a; }
+.eqbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; font-size: 12.5px; margin: 4px 0 6px; }
+.eqfilt { display: flex; gap: 4px; flex-wrap: wrap; }
+.eqmain { display: grid; grid-template-columns: minmax(0, 1fr) minmax(250px, 340px); gap: 10px; align-items: start; }
+.eqgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(54px, 1fr)); gap: 5px; align-content: start; }
+.eqt { position: relative; aspect-ratio: 1; border: 1px solid color-mix(in srgb, var(--c) 70%, transparent); border-radius: 4px; background: color-mix(in srgb, var(--c) 10%, rgba(8, 10, 16, .75)); display: grid; place-items: center; padding: 0; cursor: pointer; color: var(--text); }
+.eqt.r3, .eqt.r4 { box-shadow: inset 0 0 10px color-mix(in srgb, var(--c) 45%, transparent); }
+.eqt.sel { outline: 2px solid var(--gold); outline-offset: 1px; }
+.eqt.low { opacity: .55; }
+.eqt .glyph.eqic { width: 70%; height: 70%; border: 0; background: none; }
+.eqt u { position: absolute; left: 2px; bottom: 1px; font-size: 9.5px; text-decoration: none; color: var(--dim); }
+.eqt b { position: absolute; right: 3px; bottom: 1px; font-size: 10px; color: #ffe39a; }
+.eqt i { position: absolute; right: 2px; top: 1px; font-size: 9.5px; font-style: normal; background: var(--teal); color: #000; border-radius: 2px; padding: 0 2px; }
+.eqt i.o { background: #8f9ab2; }
+.eqt s { position: absolute; left: 2px; top: 1px; font-size: 9.5px; text-decoration: none; color: var(--gold); }
+.eqdet { border: 1px solid var(--line); border-radius: 4px; padding: 8px; background: rgba(8, 10, 16, .6); font-size: 12.5px; display: grid; gap: 6px; position: sticky; top: 0; }
+.eqcard { display: grid; gap: 4px; line-height: 1.55; }
+.eqh { display: flex; gap: 8px; align-items: center; } .eqh b { color: var(--c); font-size: 15px; }
+.eqm { border-top: 1px solid var(--line); padding-top: 4px; }
+.eqa.fix { color: #bfe6ff; } .eqa.sp { color: #ffb070; }
+.equ { color: #ff9a3c; border: 1px solid rgba(255, 154, 60, .4); border-radius: 3px; padding: 3px 6px; }
+.eqset { border-top: 1px solid var(--line); padding-top: 4px; color: var(--dim); } .eqset b { color: #ffe39a; } .eqset .on { color: #ffe39a; }
+.eqacts { display: flex; flex-wrap: wrap; gap: 5px; }
+.eqhint { font-size: 11.5px; line-height: 1.6; }
+.eqdrops { margin: 8px 0; display: grid; gap: 4px; } .eqdrops .eqgrid { grid-template-columns: repeat(auto-fill, 50px); justify-content: center; }
+.eqdl { display: flex; flex-wrap: wrap; gap: 4px 12px; justify-content: center; font-size: 12px; }
+.gacha { display: grid; gap: 10px; justify-items: center; padding: 14px; text-align: center; }
+.gprob { display: flex; gap: 14px; flex-wrap: wrap; justify-content: center; font-weight: 700; }
+.gbtns { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+.glast { width: min(620px, 100%); grid-template-columns: repeat(auto-fill, 56px); justify-content: center; }
+@media (max-width: 760px) { .eqtop, .eqmain { grid-template-columns: 1fr; } .eqdet { position: static; } }
+.eqtop .gfx { align-content: start; }

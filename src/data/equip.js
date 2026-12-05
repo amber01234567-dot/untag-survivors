@@ -1,0 +1,314 @@
+// 正式版裝備（v3）。
+// 部位 6 格：頭部、上衣、下身、鞋子、飾品（這 5 格是隨機裝備），以及御守（沿用 charms.js 的吊飾，不在這裡）。
+// 一件裝備 = 底材（名稱、部位、主屬性、所屬套裝或首領專屬效果）＋ 裝備等級 ＋ 稀有度 ＋ 強化 ＋ 隨機詞綴。
+// 背包全帳號共用，同一件裝備每隻角色都能穿。裝備不改變外觀。
+// 存檔與網路用的精簡格式（陣列）：[底材 id, 裝備等級, 稀有度 0~4, 強化 0~10, [[詞綴 id, 0~1 擲骰值], ...], 飾品屬性]
+import { EL, EL_IDS } from './gear.js';
+
+export const ESLOTS = [
+  { id: 'head', name: '頭部', glyph: '頭' },
+  { id: 'top', name: '上衣', glyph: '衣' },
+  { id: 'pants', name: '下身', glyph: '褲' },
+  { id: 'shoes', name: '鞋子', glyph: '鞋' },
+  { id: 'acc', name: '飾品', glyph: '飾' },
+];
+export const ESLOT = Object.fromEntries(ESLOTS.map((s) => [s.id, s]));
+export const ESLOT_IDS = ESLOTS.map((s) => s.id);
+export const ILV_MAX = 40, ENH_MAX = 10, BAG_MAX = 300;
+
+export const RARITY = [
+  { name: '普通', color: '#c9ced8', aff: 0, mul: 1 },
+  { name: '精良', color: '#5dff9d', aff: 1, mul: 1.15 },
+  { name: '稀有', color: '#5ab8ff', aff: 2, mul: 1.3 },
+  { name: '史詩', color: '#b56bff', aff: 3, mul: 1.5 },
+  { name: '傳說', color: '#ff9a3c', aff: 4, mul: 1.75 },
+];
+// 等級係數：1 級 0.36 → 40 級 1
+export const lvScale = (lv) => 0.35 + 0.65 * Math.max(1, Math.min(ILV_MAX, lv)) / ILV_MAX;
+export const reqLevel = (lv) => Math.max(1, lv - 5);      // 角色要幾級才能穿
+export const enhMul = (e) => 1 + 0.07 * e;                // 強化：主屬性每級 +7%
+
+// ── 數值的去處 ──
+// st：和分支的 st 同一套鍵（dmg crit critDmg area hp armor speed cd haste ult dot regenPct heal）
+// f ：和分支旗標同一套鍵（bossDmg dodge dr lowDr lifesteal execute killHaste killHeal stunDmg dotDmg fullDmg farDmg minionDmg minionLife berserk）
+// b ：只影響結算或帶進場的加成（magnet xp coin drop）
+// stat：素質點（str agi vit int luk）
+// el：元素（elPow 飾品屬性效果、elAdv 克制傷害、eres 全屬性抗性）
+const P = (v) => Math.round(v * 1000) / 10 + '%';
+const N = (v) => String(Math.round(v * 10) / 10);
+const SEC = (v) => Math.round(v * 10) / 10 + ' 秒';
+
+// 主屬性（40 級、普通、未強化時的數值）
+export const MAIN = {
+  head: [['st', 'hp', 0.06], ['st', 'cd', 0.03]],
+  top: [['st', 'hp', 0.1], ['st', 'armor', 2]],
+  pants: [['st', 'armor', 2.5], ['st', 'speed', 0.025]],
+  shoes: [['st', 'speed', 0.06], ['f', 'dodge', 0.015]],
+  acc: [['st', 'dmg', 0.08], ['el', 'elPow', 0]],      // 飾品：傷害，並把武器轉成飾品的屬性
+};
+
+// ── 詞綴：7 類 43 種。lo~hi 是 40 級的數值（等級越低越小；素質點與護甲取整數）──
+export const AFFIX_CATS = ['基礎', '攻擊', '防禦', '元素', '流派', '功能', '特殊'];
+export const AFFIXES = [
+  // 基礎：素質點
+  { id: 'str', cat: 0, name: '力量', to: ['stat', 'str'], lo: 2, hi: 6, int: true, fmt: (v) => `力量 +${v}` },
+  { id: 'agi', cat: 0, name: '敏捷', to: ['stat', 'agi'], lo: 2, hi: 6, int: true, fmt: (v) => `敏捷 +${v}` },
+  { id: 'vit', cat: 0, name: '體質', to: ['stat', 'vit'], lo: 2, hi: 6, int: true, fmt: (v) => `體質 +${v}` },
+  { id: 'int', cat: 0, name: '智力', to: ['stat', 'int'], lo: 2, hi: 6, int: true, fmt: (v) => `智力 +${v}` },
+  { id: 'luk', cat: 0, name: '幸運', to: ['stat', 'luk'], lo: 2, hi: 6, int: true, fmt: (v) => `幸運 +${v}` },
+  // 攻擊
+  { id: 'dmg', cat: 1, to: ['st', 'dmg'], lo: 0.03, hi: 0.07, fmt: (v) => `傷害 +${P(v)}` },
+  { id: 'haste', cat: 1, to: ['st', 'haste'], lo: 0.03, hi: 0.06, fmt: (v) => `攻擊速度 +${P(v)}` },
+  { id: 'crit', cat: 1, to: ['st', 'crit'], lo: 0.02, hi: 0.04, fmt: (v) => `暴擊率 +${P(v)}` },
+  { id: 'critDmg', cat: 1, to: ['st', 'critDmg'], lo: 0.08, hi: 0.18, fmt: (v) => `暴擊傷害 +${P(v)}` },
+  { id: 'area', cat: 1, to: ['st', 'area'], lo: 0.04, hi: 0.09, fmt: (v) => `攻擊範圍 +${P(v)}` },
+  { id: 'boss', cat: 1, to: ['f', 'bossDmg'], lo: 0.05, hi: 0.1, fmt: (v) => `對首領與精英傷害 +${P(v)}` },
+  { id: 'full', cat: 1, to: ['f', 'fullDmg'], lo: 0.08, hi: 0.15, fmt: (v) => `對生命 90% 以上的敵人傷害 +${P(v)}` },
+  { id: 'far', cat: 1, to: ['f', 'farDmg'], lo: 0.06, hi: 0.12, fmt: (v) => `對遠處敵人傷害 +${P(v)}` },
+  // 防禦
+  { id: 'hp', cat: 2, to: ['st', 'hp'], lo: 0.04, hi: 0.09, fmt: (v) => `最大生命 +${P(v)}` },
+  { id: 'armor', cat: 2, to: ['st', 'armor'], lo: 1, hi: 3, int: true, fmt: (v) => `護甲 +${v}` },
+  { id: 'dodge', cat: 2, to: ['f', 'dodge'], lo: 0.01, hi: 0.03, fmt: (v) => `閃避 +${P(v)}` },
+  { id: 'dr', cat: 2, to: ['f', 'dr'], lo: 0.02, hi: 0.04, fmt: (v) => `受到的傷害 -${P(v)}` },
+  { id: 'regen', cat: 2, to: ['st', 'regenPct'], lo: 0.002, hi: 0.005, fmt: (v) => `每秒回復 ${P(v)} 最大生命` },
+  { id: 'lowDr', cat: 2, to: ['f', 'lowDr'], lo: 0.08, hi: 0.15, fmt: (v) => `生命低於 30% 時受到的傷害 -${P(v)}` },
+  { id: 'eres', cat: 2, to: ['el', 'eres'], lo: 0.06, hi: 0.14, fmt: (v) => `屬性怪物的傷害與負面效果 -${P(v)}` },
+  // 元素
+  { id: 'elPow', cat: 3, to: ['el', 'elPow'], lo: 0.1, hi: 0.25, fmt: (v) => `飾品屬性效果 +${P(v)}` },
+  { id: 'elAdv', cat: 3, to: ['el', 'elAdv'], lo: 0.03, hi: 0.07, fmt: (v) => `對被克制的屬性怪物傷害 +${P(v)}` },
+  { id: 'stunDmg', cat: 3, to: ['f', 'stunDmg'], lo: 0.06, hi: 0.12, fmt: (v) => `對暈眩中的敵人傷害 +${P(v)}` },
+  { id: 'dotDmg', cat: 3, to: ['f', 'dotDmg'], lo: 0.06, hi: 0.12, fmt: (v) => `對燃燒、中毒中的敵人傷害 +${P(v)}` },
+  // 流派
+  { id: 'minionDmg', cat: 4, to: ['f', 'minionDmg'], lo: 0.06, hi: 0.14, fmt: (v) => `召喚物傷害 +${P(v)}` },
+  { id: 'minionLife', cat: 4, to: ['f', 'minionLife'], lo: 0.08, hi: 0.16, fmt: (v) => `召喚物持續時間 +${P(v)}` },
+  { id: 'heal', cat: 4, to: ['st', 'heal'], lo: 0.06, hi: 0.14, fmt: (v) => `治療與護盾 +${P(v)}` },
+  { id: 'dot', cat: 4, to: ['st', 'dot'], lo: 0.06, hi: 0.14, fmt: (v) => `持續傷害 +${P(v)}` },
+  // 功能
+  { id: 'cd', cat: 5, to: ['st', 'cd'], lo: 0.02, hi: 0.05, fmt: (v) => `技能冷卻 -${P(v)}` },
+  { id: 'ult', cat: 5, to: ['st', 'ult'], lo: 0.04, hi: 0.09, fmt: (v) => `寶具充能 +${P(v)}` },
+  { id: 'speed', cat: 5, to: ['st', 'speed'], lo: 0.02, hi: 0.05, fmt: (v) => `移動速度 +${P(v)}` },
+  { id: 'magnet', cat: 5, to: ['b', 'magnet'], lo: 0.1, hi: 0.25, fmt: (v) => `拾取範圍 +${P(v)}` },
+  { id: 'xp', cat: 5, to: ['b', 'xp'], lo: 0.03, hi: 0.07, fmt: (v) => `經驗 +${P(v)}` },
+  { id: 'coin', cat: 5, to: ['b', 'coin'], lo: 0.04, hi: 0.1, fmt: (v) => `金幣 +${P(v)}` },
+  { id: 'drop', cat: 5, to: ['b', 'drop'], lo: 0.04, hi: 0.1, fmt: (v) => `掉寶率 +${P(v)}` },
+  // 特殊：只出現在史詩以上
+  { id: 'lifesteal', cat: 6, to: ['f', 'lifesteal'], lo: 0.02, hi: 0.04, fmt: (v) => `吸血 ${P(v)}（每秒最多回 6% 生命）` },
+  { id: 'execute', cat: 6, to: ['f', 'execute'], lo: 0.05, hi: 0.08, fmt: (v) => `直接處決生命低於 ${P(v)} 的敵人` },
+  { id: 'killHaste', cat: 6, to: ['f', 'killHaste'], lo: 0.08, hi: 0.15, fmt: (v) => `擊殺後 3 秒內攻擊速度 +${P(v)}` },
+  { id: 'killHeal', cat: 6, to: ['f', 'killHeal'], lo: 0.004, hi: 0.008, fmt: (v) => `擊殺時回復 ${P(v)} 最大生命` },
+  { id: 'berserk', cat: 6, to: ['f', 'berserk'], lo: 0.1, hi: 0.2, fmt: (v) => `生命越低傷害越高（最多 +${P(v)}）` },
+  { id: 'xNova', cat: 6, fx: { on: 'kill', k: 'nova', chance: 0.08, cd: 0.6, r: 90, mul: 1.5 }, lo: 0.06, hi: 0.12, fmt: (v) => `擊殺時 ${P(v)} 機率爆炸` },
+  { id: 'xChain', cat: 6, fx: { on: 'crit', k: 'chain', chance: 0.15, cd: 0.5, n: 2, mul: 0.6 }, lo: 0.1, hi: 0.2, fmt: (v) => `暴擊時 ${P(v)} 機率放出連鎖閃電` },
+  { id: 'xGuard', cat: 6, fx: { on: 'hurt', k: 'shield', cd: 8, pct: 0.06 }, lo: 0.04, hi: 0.08, fmt: (v) => `受傷時獲得 ${P(v)} 生命的護盾（8 秒一次）` },
+];
+export const AFFIX = Object.fromEntries(AFFIXES.map((a) => [a.id, a]));
+// 擲骰值 0~1 → 實際數值（隨等級縮放）
+export function affixVal(id, roll, lv) {
+  const a = AFFIX[id]; if (!a) return 0;
+  const v = (a.lo + (a.hi - a.lo) * Math.max(0, Math.min(1, roll))) * (a.int ? 0.5 + 0.5 * lvScale(lv) : lvScale(lv));
+  return a.int ? Math.max(1, Math.round(v)) : v;
+}
+
+// ── 套裝：每套 5 件（五個部位），穿 2 件、4 件各觸發一次 ──
+// 元素套在該屬性的系列掉落；流派套全章節都會掉
+const ESET_NAMES = {
+  ice: ['冰甲頭盔', '冰甲胸鎧', '冰甲腿甲', '冰甲戰靴', '冰晶徽章'],
+  fire: ['獵龍頭盔', '火龍皮甲', '獵龍護腿', '獵龍長靴', '龍牙項鍊'],
+  poison: ['死神兜帽', '瘴氣長袍', '死神綁腿', '死神布靴', '骨鈴'],
+  gold: ['武將金盔', '武將金甲', '武將戰裙', '武將金靴', '虎符'],
+  wind: ['天狗面具', '天狗羽衣', '天狗袴', '天狗木屐', '羽扇墜'],
+  earth: ['忍者頭巾', '大地忍裝', '忍者綁腿', '忍者足袋', '土遁卷軸'],
+  thunder: ['雷神頭帶', '太鼓法被', '雷神燈籠褲', '雷神草鞋', '雷鼓墜子'],
+};
+export const SETS = [
+  { id: 'ice', el: 'ice', name: '騎士冰甲', two: '冰屬性抗性 +15%，對火屬性怪物傷害 +6%', four: '每 8 秒凍結身邊的敵人 1 秒',
+    s2: { el: { res: 0.15, adv: 0.06 } }, s4: { fx: [{ on: 'tick', k: 'nova', cd: 8, r: 150, mul: 0.5, stun: 1, color: 1 }] } },
+  { id: 'fire', el: 'fire', name: '火龍獵人', two: '火屬性抗性 +15%，對毒屬性怪物傷害 +6%', four: '擊殺時留下一片火焰（1 秒一次）',
+    s2: { el: { res: 0.15, adv: 0.06 } }, s4: { fx: [{ on: 'kill', k: 'fire', cd: 1, r: 70, dur: 2.5, mul: 0.4 }] } },
+  { id: 'poison', el: 'poison', name: '瘴氣死神', two: '毒屬性抗性 +15%，對金屬性怪物傷害 +6%', four: '持續傷害 +20%，對中毒的敵人傷害 +15%',
+    s2: { el: { res: 0.15, adv: 0.06 } }, s4: { st: { dot: 0.2 }, f: { dotDmg: 0.15 } } },
+  { id: 'gold', el: 'gold', name: '黃金武將', two: '金屬性抗性 +15%，對風屬性怪物傷害 +6%', four: '傷害 +10%，金幣 +10%',
+    s2: { el: { res: 0.15, adv: 0.06 } }, s4: { st: { dmg: 0.1 }, b: { coin: 0.1 } } },
+  { id: 'wind', el: 'wind', name: '天狗行者', two: '風屬性抗性 +15%，對土屬性怪物傷害 +6%', four: '移動速度 +8%，閃避 +4%',
+    s2: { el: { res: 0.15, adv: 0.06 } }, s4: { st: { speed: 0.08 }, f: { dodge: 0.04 } } },
+  { id: 'earth', el: 'earth', name: '大地忍者', two: '土屬性抗性 +15%，對雷屬性怪物傷害 +6%', four: '護甲 +4，受傷時 15% 機率震開周圍的敵人',
+    s2: { el: { res: 0.15, adv: 0.06 } }, s4: { st: { armor: 4 }, fx: [{ on: 'hurt', k: 'nova', chance: 0.15, cd: 1.5, r: 130, mul: 1, kb: 300 }] } },
+  { id: 'thunder', el: 'thunder', name: '雷神太鼓', two: '雷屬性抗性 +15%，對冰屬性怪物傷害 +6%', four: '暴擊時放出連鎖閃電，跳 3 個敵人',
+    s2: { el: { res: 0.15, adv: 0.06 } }, s4: { fx: [{ on: 'crit', k: 'chain', chance: 1, cd: 0.5, n: 3, mul: 0.4 }] } },
+  { id: 'hunter', type: '輸出', name: '獵首者', two: '傷害 +6%', four: '暴擊傷害 +25%，對首領與精英傷害 +10%',
+    s2: { st: { dmg: 0.06 } }, s4: { st: { critDmg: 0.25 }, f: { bossDmg: 0.1 } }, names: ['獵首者面罩', '獵首者風衣', '獵首者長褲', '獵首者靴', '獵首者勳章'] },
+  { id: 'siege', type: '範圍', name: '破城者', two: '攻擊範圍 +8%', four: '擊殺時 20% 機率引發爆炸',
+    s2: { st: { area: 0.08 } }, s4: { fx: [{ on: 'kill', k: 'nova', chance: 0.2, cd: 0.4, r: 100, mul: 1.6 }] }, names: ['破城者頭盔', '破城者胸甲', '破城者護腿', '破城者鐵靴', '破城者火藥袋'] },
+  { id: 'warden', type: '控場', name: '鎮壓者', two: '對暈眩中的敵人傷害 +10%', four: '每 10 秒暈眩身邊的敵人 0.8 秒',
+    s2: { f: { stunDmg: 0.1 } }, s4: { fx: [{ on: 'tick', k: 'nova', cd: 10, r: 170, mul: 0.6, stun: 0.8, color: 2 }] }, names: ['鎮壓者頭盔', '鎮壓者制服', '鎮壓者長褲', '鎮壓者短靴', '鎮壓者警哨'] },
+  { id: 'bastion', type: '坦', name: '鋼鐵堡壘', two: '最大生命 +8%', four: '受到的傷害 -5%，受傷時獲得 5% 生命的護盾（6 秒一次）',
+    s2: { st: { hp: 0.08 } }, s4: { f: { dr: 0.05 }, fx: [{ on: 'hurt', k: 'shield', cd: 6, pct: 0.05 }] }, names: ['堡壘鐵盔', '堡壘重鎧', '堡壘腿甲', '堡壘鐵靴', '堡壘鉚釘環'] },
+  { id: 'legion', type: '召喚', name: '百鬼夜行', two: '召喚物傷害 +12%', four: '召喚物傷害再 +15%，持續時間 +30%',
+    s2: { f: { minionDmg: 0.12 } }, s4: { f: { minionDmg: 0.15, minionLife: 0.3 } }, names: ['百鬼面具', '百鬼羽織', '百鬼袴', '百鬼草履', '百鬼燈籠'] },
+  { id: 'sunny', type: '支援', name: '暖陽', two: '治療與護盾 +12%', four: '每 12 秒幫附近的隊友（含自己）回復 6% 生命',
+    s2: { st: { heal: 0.12 } }, s4: { fx: [{ on: 'tick', k: 'heal', cd: 12, pct: 0.06, team: 360 }] }, names: ['暖陽遮陽帽', '暖陽圍裙', '暖陽短褲', '暖陽涼鞋', '暖陽向日葵胸針'] },
+];
+export const SET = Object.fromEntries(SETS.map((s) => [s.id, s]));
+
+// ── 底材 ──
+// loose：散件（每件自帶一條固定詞綴）；set：套裝件；unique：首領專屬（固定效果＋隨機詞綴，必定史詩以上）
+const LOOSE = {
+  head: [['安全帽', 'armor'], ['棒球帽', 'crit'], ['毛線帽', 'hp'], ['電競耳機', 'cd'], ['運動頭帶', 'haste'], ['墨鏡', 'critDmg'], ['狐狸面具', 'dodge'], ['紙王冠', 'luk']],
+  top: [['連帽衫', 'hp'], ['皮夾克', 'armor'], ['運動外套', 'speed'], ['廚師服', 'heal'], ['防彈背心', 'dr'], ['花襯衫', 'coin'], ['實驗袍', 'int'], ['道袍', 'ult']],
+  pants: [['工作褲', 'armor'], ['運動褲', 'speed'], ['牛仔褲', 'hp'], ['迷彩褲', 'dodge'], ['海灘短褲', 'haste'], ['戰術褲', 'area'], ['西裝褲', 'boss'], ['睡褲', 'regen']],
+  shoes: [['球鞋', 'speed'], ['夾腳拖', 'luk'], ['釘鞋', 'dmg'], ['雨鞋', 'eres'], ['皮靴', 'armor'], ['滑板鞋', 'haste'], ['高跟鞋', 'critDmg'], ['布鞋', 'dodge']],
+  acc: [['骷髏項鍊', 'dmg'], ['銀戒指', 'crit'], ['機械錶', 'cd'], ['錢包鍊', 'coin'], ['幸運手環', 'luk'], ['耳環', 'critDmg'], ['狗牌', 'hp'], ['念珠', 'heal']],
+};
+// 首領專屬：[章, 部位, 名稱, 飾品屬性, 固定詞綴 {st,f,b,el}, 特效 fx, 說明]
+const UNIQ = [
+  [1, 'head', '垃圾王的鐵桶盔', '', { st: { armor: 2 } }, [{ on: 'hurt', k: 'nova', chance: 0.2, cd: 2, r: 130, mul: 1.5, kb: 260 }], '受傷時 20% 機率爆出垃圾，炸開周圍的敵人'],
+  [2, 'top', '冠軍腰帶背心', '', {}, [{ on: 'kill', k: 'stack', cd: 0, max: 10, t: 8, dmg: 0.03 }], '擊殺時傷害 +3%，最多疊 10 層（8 秒）'],
+  [3, 'acc', '零與一的晶片', 'thunder', { st: { cd: 0.04 } }, [{ on: 'crit', k: 'chain', chance: 0.25, cd: 0.4, n: 4, mul: 0.5 }], '暴擊時 25% 機率放出跳 4 次的連鎖閃電'],
+  [4, 'shoes', '斷橋飛車靴', '', { f: { moveDmg: 0.12 } }, [], '移動中傷害 +12%'],
+  [5, 'pants', '沙蟲甲褲', '', {}, [{ on: 'tick', k: 'shield', cd: 10, pct: 0.08 }], '每 10 秒獲得 8% 生命的護盾'],
+  [6, 'acc', '墜星碎片', 'fire', {}, [{ on: 'kill', k: 'meteor', chance: 0.15, cd: 0.8, r: 120, mul: 3 }], '擊殺時 15% 機率召喚隕石落下'],
+  [7, 'top', '船長大衣', '', { f: { lowDr: 0.25 } }, [], '生命低於 30% 時受到的傷害 -25%'],
+  [8, 'head', '冰晶礦燈', '', {}, [{ on: 'tick', k: 'nova', cd: 8, r: 140, mul: 0.5, stun: 1, color: 1 }], '每 8 秒凍結身邊的敵人 1 秒'],
+  [9, 'acc', '極光之心', 'ice', { el: { elPow: 0.4 }, st: { cd: 0.06 } }, [], '飾品屬性效果 +40%，技能冷卻 -6%'],
+  [10, 'shoes', '蠻牛蹄靴', '', {}, [{ on: 'kill', k: 'fire', chance: 0.12, cd: 0.8, r: 80, dur: 3, mul: 0.5 }], '擊殺時 12% 機率踩出一片火焰'],
+  [11, 'acc', '蠍尾毒針', 'poison', { f: { dotDmg: 0.2 } }, [], '對燃燒、中毒中的敵人傷害 +20%'],
+  [12, 'top', '炎龍鱗甲', '', {}, [{ on: 'hurt', k: 'nova', chance: 0.25, cd: 1.5, r: 140, mul: 1.8, burn: 1 }], '受傷時 25% 機率噴出龍炎燒傷周圍的敵人'],
+  [13, 'pants', '泥沼蛙皮褲', '', { st: { regenPct: 0.006 } }, [{ on: 'hurt', k: 'heal', chance: 0.1, cd: 2, pct: 0.03 }], '每秒回復 0.6% 生命；受傷時 10% 機率回復 3%'],
+  [14, 'head', '母菇帽', '', {}, [{ on: 'kill', k: 'cloud', chance: 0.12, cd: 0.8, r: 90, dur: 3, mul: 0.35 }], '擊殺時 12% 機率噴出一團毒孢子'],
+  [15, 'acc', '瘟疫鐘', 'poison', { st: { dot: 0.25 } }, [], '持續傷害 +25%'],
+  [16, 'shoes', '金牌樓靴', '', { b: { coin: 0.12, drop: 0.1 } }, [], '金幣 +12%，掉寶率 +10%'],
+  [17, 'top', '兵俑陶甲', '', { st: { armor: 5 } }, [{ on: 'hurt', k: 'invuln', chance: 0.1, cd: 8, t: 1 }], '護甲 +5；受傷時 10% 機率 1 秒無敵（8 秒一次）'],
+  [18, 'acc', '黃金王印', 'gold', { st: { dmg: 0.12 }, f: { bossDmg: 0.12 } }, [], '傷害 +12%，對首領與精英傷害 +12%'],
+  [19, 'shoes', '大鵬羽靴', '', { st: { speed: 0.08 }, f: { dodge: 0.05 } }, [], '移動速度 +8%，閃避 +5%'],
+  [20, 'head', '風車頭巾', '', {}, [{ on: 'tick', k: 'nova', cd: 6, r: 160, mul: 1.2, kb: 320, color: 3 }], '每 6 秒捲起一圈旋風，吹開周圍的敵人'],
+  [21, 'acc', '天狗團扇', 'wind', {}, [{ on: 'kill', k: 'cdr', chance: 0.1, cd: 0.3, sec: 1 }], '擊殺時 10% 機率技能冷卻 -1 秒'],
+  [22, 'pants', '龜甲護腿', '', { f: { dr: 0.06 } }, [{ on: 'hurt', k: 'shield', cd: 5, pct: 0.06 }], '受到的傷害 -6%；受傷時獲得 6% 生命的護盾（5 秒一次）'],
+  [23, 'head', '忍者頭帶', '', { st: { crit: 0.06, critDmg: 0.2 } }, [], '暴擊率 +6%，暴擊傷害 +20%'],
+  [24, 'top', '天守鎧', '', { st: { hp: 0.15 }, f: { bossDmg: 0.08 } }, [], '最大生命 +15%，對首領與精英傷害 +8%'],
+  [25, 'acc', '雷鼓槌', 'thunder', {}, [{ on: 'tick', k: 'chain', cd: 7, n: 3, mul: 1.2, self: 1 }], '每 7 秒用雷擊打周圍 3 個敵人'],
+  [26, 'shoes', '避雷針靴', '', {}, [{ on: 'kill', k: 'ult', chance: 0.15, cd: 0.2, amt: 0.03 }], '擊殺時 15% 機率寶具充能 +3%'],
+  [27, 'acc', '雷神之錘', 'thunder', {}, [{ on: 'crit', k: 'meteor', chance: 0.3, cd: 0.5, r: 100, mul: 2.5, stun: 0.3, bolt: 1 }], '暴擊時 30% 機率落雷，暈眩敵人'],
+];
+
+export const BASES = [];
+for (const slot of ESLOT_IDS) LOOSE[slot].forEach(([name, fix], i) => BASES.push({ id: `l_${slot}${i}`, kind: 'loose', slot, name, fix }));
+for (const s of SETS) ESLOT_IDS.forEach((slot, i) => BASES.push({ id: `s_${s.id}_${slot}`, kind: 'set', slot, set: s.id, name: (s.names || ESET_NAMES[s.el])[i], el: slot === 'acc' && s.el ? s.el : '' }));
+for (const [ch, slot, name, el, mod, fx, desc] of UNIQ) BASES.push({ id: `u_${ch}`, kind: 'unique', slot, name, el, mod, fx, desc, ch, stage: ch + '-B' });
+export const BASE = Object.fromEntries(BASES.map((b) => [b.id, b]));
+export const UNIQUE_BY_STAGE = Object.fromEntries(BASES.filter((b) => b.kind === 'unique').map((b) => [b.stage, b.id]));
+
+// ── 裝備等級：跟著章節走（第 1 章約 2 級、第 27 章 40 級），困難 +2、地獄 +4 ──
+export const stageIlv = (chapter, diff) => Math.min(ILV_MAX, Math.round(2 + (chapter - 1) * 38 / 26) + (diff | 0) * 2);
+
+// ── 產生一件裝備 ──
+// rng()：0~1 亂數。o = { chapter, diff, el(章節屬性), drop(掉寶加成), floor(最低稀有度), base(指定底材), ilv }
+export const RARITY_W = [45, 32, 16, 6, 1];
+export function rollRarity(rng, drop = 0, diff = 0, floor = 0, weights = RARITY_W) {
+  const boost = (1 + drop) * [1, 1.4, 1.9][diff | 0];
+  const w = weights.map((x, i) => (i < floor ? 0 : i >= 2 ? x * boost : x));
+  let t = rng() * w.reduce((a, b) => a + b, 0);
+  for (let i = 0; i < w.length; i++) { t -= w[i]; if (t < 0) return i; }
+  return w.length - 1;
+}
+export function pickBase(rng, chapter, el) {
+  // 散件 60%；有屬性的章節：該屬性套 30%、流派套 10%；沒有屬性的章節：流派套 40%
+  const r = rng(), types = SETS.filter((s) => s.type);
+  let pool;
+  if (r < 0.6) pool = BASES.filter((b) => b.kind === 'loose');
+  else if (el && SET[el] && r < 0.9) pool = BASES.filter((b) => b.set === el);
+  else pool = BASES.filter((b) => b.kind === 'set' && types.some((s) => s.id === b.set));
+  return pool[Math.floor(rng() * pool.length)];
+}
+export function rollAffixes(rng, base, rarity, keep) {
+  const n = RARITY[rarity].aff, out = keep ? keep.slice() : [], used = new Set(out.map((a) => a[0]));
+  if (base.fix) used.add(base.fix);
+  let special = rarity >= 4 ? 1 : 0;      // 傳說：必有 1 條特殊；史詩：30% 機率 1 條特殊
+  if (rarity === 3 && rng() < 0.3) special = 1;
+  while (out.length < n) {
+    const wantSp = special > 0;
+    const pool = AFFIXES.filter((a) => !used.has(a.id) && (wantSp ? a.cat === 6 : a.cat !== 6));
+    const a = pool[Math.floor(rng() * pool.length)];
+    out.push([a.id, Math.round(rng() * 100) / 100]); used.add(a.id); if (wantSp) special--;
+  }
+  return out;
+}
+export function makeItem(rng, o) {
+  const base = o.base ? BASE[o.base] : pickBase(rng, o.chapter || 1, o.el);
+  let r = o.rarity !== undefined ? o.rarity : rollRarity(rng, o.drop || 0, o.diff || 0, o.floor || 0, o.weights);
+  if (base.kind === 'unique') r = Math.max(3, r);
+  const lv = o.ilv || stageIlv(o.chapter || 1, o.diff || 0);
+  const el = base.slot === 'acc' ? base.el || EL_IDS[Math.floor(rng() * EL_IDS.length)] : '';
+  return [base.id, lv, r, 0, rollAffixes(rng, base, r), el];
+}
+export const itemValid = (it) => Array.isArray(it) && BASE[it[0]] && it[1] >= 1 && it[2] >= 0 && it[2] < RARITY.length;
+
+// ── 強化、分解、重洗 ──
+export const ENH_RATE = [1, 1, 0.95, 0.9, 0.8, 0.7, 0.6, 0.5, 0.4, 0.3];      // +0→+1 … +9→+10 的成功率（每次失敗下次 +5%）
+export const enhCost = (it) => ({ coins: Math.round(60 + it[1] * 25 * Math.pow(it[3] + 1, 1.35)), shards: (it[3] + 1) * 2 });
+export const salvageShards = (it) => [1, 2, 4, 8, 16][it[2]] + Math.floor(it[1] / 10) + it[3];
+export const rerollCost = (it) => ({ coins: Math.round(40 + it[1] * 15), shards: [0, 3, 6, 12, 24][it[2]] });
+
+// ── 轉蛋：只用金幣、內容與打怪掉落相同（只出你打過的章節）。保底：20 抽內必出史詩、80 抽內必出傳說 ──
+export const GACHA_W = [0, 60, 30, 8.5, 1.5];
+export const GACHA_PITY = { epic: 20, legend: 80 };
+export const gachaPrice = (ilv) => Math.round((150 + 15 * Math.pow(ilv, 1.6)) / 10) * 10;
+
+// ── 彙總：把穿著的裝備（陣列）整理成戰鬥用的加成 ──
+// 裝備這一層的上限（同一項從多件裝備疊加時，超過就截斷）
+export const CAP = {
+  st: { dmg: 0.5, hp: 0.6, crit: 0.15, critDmg: 0.6, haste: 0.35, cd: 0.25, speed: 0.2, area: 0.35, armor: 14, ult: 0.4, regenPct: 0.012, heal: 0.5, dot: 0.5 },
+  f: { dodge: 0.1, dr: 0.12, bossDmg: 0.4, lifesteal: 0.06, execute: 0.12, lowDr: 0.35, killHaste: 0.3, killHeal: 0.015, berserk: 0.35, stunDmg: 0.3, dotDmg: 0.4, fullDmg: 0.3, farDmg: 0.3, minionDmg: 0.5, minionLife: 0.6, moveDmg: 0.2 },
+  b: { magnet: 0.6, xp: 0.2, coin: 0.4, drop: 0.5 },
+};
+const add = (o, k, v) => { o[k] = (o[k] || 0) + v; };
+export function equipSummary(items) {
+  const s = { st: {}, f: {}, b: {}, stat: {}, fx: [], acc: null, accMul: 0, set: null, allFive: false, resist: {}, adv: {}, sets: {}, setOn: [], pieces: {}, n: 0, eres: 0, elPow: 0, elAdv: 0 };
+  const list = (items || []).filter(itemValid);
+  const apply = (m, mul = 1) => { if (!m) return; for (const g of ['st', 'f', 'b']) for (const k in m[g] || {}) add(s[g], k, m[g][k] * mul); if (m.el) { s.elPow += m.el.elPow || 0; s.elAdv += m.el.elAdv || 0; s.eres += m.el.eres || 0; } };
+  for (const it of list) {
+    const base = BASE[it[0]], lv = it[1], r = it[2], m = lvScale(lv) * RARITY[r].mul * enhMul(it[3]);
+    s.n++;
+    for (const [g, k, v] of MAIN[base.slot]) if (v) { if (g === 'st' && k === 'armor') add(s.st, k, v * m); else if (g === 'st' || g === 'f') add(s[g], k, v * m); }
+    const affs = (it[4] || []).slice(); if (base.fix) affs.push([base.fix, 0.6]);
+    for (const [id, roll] of affs) {
+      const a = AFFIX[id]; if (!a) continue;
+      const v = affixVal(id, roll, lv);
+      if (a.fx) { s.fx.push(Object.assign({}, a.fx, a.fx.k === 'shield' ? { pct: v } : { chance: v })); continue; }
+      const [g, k] = a.to;
+      if (g === 'stat') add(s.stat, k, v); else if (g === 'el') s[k] += v; else add(s[g], k, v);
+    }
+    if (base.kind === 'unique') { apply(base.mod); for (const f of base.fx) s.fx.push(Object.assign({ src: base.id }, f)); }
+    if (base.set) add(s.sets, base.set, 1);
+    if (base.slot === 'acc') { s.acc = it[5] || base.el || null; s.accMul = m; }
+  }
+  for (const id in s.sets) {
+    const set = SET[id], n = s.sets[id];
+    if (n >= 2) { apply(set.s2); s.setOn.push([id, 2]); if (set.el) { add(s.resist, set.el, set.s2.el.res); add(s.adv, set.el, set.s2.el.adv); } }
+    if (n >= 4) { apply(set.s4); s.setOn.push([id, 4]); for (const f of set.s4.fx || []) s.fx.push(Object.assign({ src: id }, f)); }
+  }
+  // 元素：飾品屬性效果、克制、抗性
+  if (s.acc) { s.accMul = Math.min(2.5, (0.7 + 0.3 * s.accMul) * (1 + s.elPow)); add(s.adv, s.acc, 0.05 + s.elAdv); }
+  if (s.eres) for (const el of EL_IDS) add(s.resist, el, s.eres);
+  for (const g of ['st', 'f', 'b']) for (const k in s[g]) if (CAP[g][k] !== undefined) s[g][k] = Math.min(CAP[g][k], s[g][k]);
+  if (s.st.armor) s.st.armor = Math.round(s.st.armor);
+  for (const k in s.stat) s.stat[k] = Math.round(s.stat[k]);
+  return s;
+}
+
+// ── 顯示用 ──
+export const itemName = (it) => (it && BASE[it[0]] ? BASE[it[0]].name : '？') + (it && it[3] ? ` +${it[3]}` : '');
+export const itemColor = (it) => RARITY[(it && it[2]) | 0].color;
+// 主屬性與詞綴的說明文字
+export function itemLines(it) {
+  const base = BASE[it[0]], lv = it[1], m = lvScale(lv) * RARITY[it[2]].mul * enhMul(it[3]), out = { main: [], fix: '', aff: [], unique: '', set: null, el: '' };
+  const nm = { hp: (v) => `最大生命 +${P(v)}`, cd: (v) => `技能冷卻 -${P(v)}`, armor: (v) => `護甲 +${N(v)}`, speed: (v) => `移動速度 +${P(v)}`, dodge: (v) => `閃避 +${P(v)}`, dmg: (v) => `傷害 +${P(v)}` };
+  for (const [g, k, v] of MAIN[base.slot]) if (v && nm[k]) out.main.push(nm[k](v * m));
+  if (base.slot === 'acc') { const el = it[5] || base.el; if (EL[el]) out.el = `${EL[el].name}屬性：${EL[el].acc}`; }
+  if (base.fix) out.fix = AFFIX[base.fix].fmt(affixVal(base.fix, 0.6, lv));
+  for (const [id, roll] of it[4] || []) if (AFFIX[id]) out.aff.push({ id, special: AFFIX[id].cat === 6, text: AFFIX[id].fmt(affixVal(id, roll, lv)) });
+  if (base.kind === 'unique') out.unique = base.desc;
+  if (base.set) out.set = SET[base.set];
+  return out;
+}
+export const affixCat = (id) => AFFIX_CATS[AFFIX[id].cat];
+export { SEC };

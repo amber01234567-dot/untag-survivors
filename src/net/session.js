@@ -347,7 +347,7 @@ export class HostRuntime {
   finish() {
     this.ended = true;
     const W = this.world;
-    const res = { state: W.state, stage: this.info.stage, diff: this.info.diff, time: Math.round(W.time), kills: W.kills, level: W.level, coins: Math.round(W.coins), zones: W.ctl.cleared - 1, el: W.el,
+    const res = { state: W.state, stage: this.info.stage, diff: this.info.diff, time: Math.round(W.time), kills: W.kills, level: W.level, coins: Math.round(W.coins), zones: W.ctl.cleared - 1, el: W.el, elites: W.elites | 0, bosses: W.bossKills | 0,
       players: W.players.map((p) => ({ id: p.id, name: p.name, charId: p.charId, dmg: Math.round(p.stats.dmg), kills: p.stats.kills, heal: Math.round(p.stats.heal), taken: Math.round(p.stats.taken), downs: p.stats.downs, gone: p.gone })) };
     this.endRes = res;
     this.session.broadcast(JSON.stringify({ t: 'end', res }));
