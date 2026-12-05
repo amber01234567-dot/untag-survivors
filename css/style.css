@@ -672,3 +672,14 @@ body.touch #chat .cbtn span { display: none; }
 .acbox .accode { font-family: "Courier New", monospace; font-size: 18px; letter-spacing: .08em; color: #ffd76b; margin: 0 6px; user-select: all; }
 @media (max-width: 700px) { .plazahint { display: none; } #plazalog { max-height: 84px; } }
 #plazain { width: 100%; }
+/* 矮螢幕（手機橫向）：主選單改成四欄、縮小間距，並允許捲動，避免按鈕被切掉 */
+@media (max-height: 520px) {
+  .home { justify-content: flex-start; overflow-y: auto; padding-bottom: 34px; }
+  .home .logo, .home .tagline { display: none; }
+  .home .row { margin-bottom: 6px; }
+  .home .menu { grid-template-columns: repeat(4, minmax(110px, 190px)); gap: 7px; }
+  .home .menu .wide { grid-column: span 2; }
+  .home .menu .btn, .home .menu .field { padding-top: 9px; padding-bottom: 9px; }
+  .home .sound { margin-top: 6px; }
+  .home .foot { position: static; margin-top: 8px; }
+}
