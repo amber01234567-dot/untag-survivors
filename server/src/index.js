@@ -107,6 +107,21 @@ export class Hub extends DurableObject {
   }
 }
 
+// 測試網頁：直接讀 GitHub 上 v3-dev 分支的檔案（公開的 repo）。只有測試環境這樣做；正式版的網頁放在 GitHub Pages。
+const API = /^\/(auth|me|save|whoami)(\/|$)/;
+const REPO = 'https://raw.githubusercontent.com/amber01234567-dot/untag-survivors/v3-dev';
+const TYPES = { html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8', mjs: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8', json: 'application/json; charset=utf-8', webp: 'image/webp', png: 'image/png', jpg: 'image/jpeg', svg: 'image/svg+xml', mp3: 'audio/mpeg', woff2: 'font/woff2', ico: 'image/x-icon' };
+async function site(req, url) {
+  if (req.method !== 'GET' && req.method !== 'HEAD') return json({ error: 'not_found' }, 404);
+  let path = decodeURIComponent(url.pathname); if (path.endsWith('/')) path += 'index.html';
+  if (path.includes('..') || !/^\/(index\.html|css\/|src\/|vendor\/|assets\/)/.test(path)) return json({ error: 'not_found' }, 404);
+  const ext = path.slice(path.lastIndexOf('.') + 1).toLowerCase(), code = ext === 'html' || ext === 'js' || ext === 'css';
+  const r = await fetch(REPO + path, { cf: { cacheTtl: code ? 60 : 86400, cacheEverything: true } });
+  if (!r.ok) return json({ error: 'not_found' }, 404);
+  // 程式檔不讓瀏覽器久存（測試期間常更新）；圖片音樂可以存久一點，省請求數
+  return new Response(r.body, { headers: { 'content-type': TYPES[ext] || 'application/octet-stream', 'cache-control': code ? 'no-cache' : 'public, max-age=86400', 'x-robots-tag': 'noindex' } });
+}
+
 export default {
   async fetch(req, env) {
     if (req.method === 'OPTIONS') return new Response(null, { headers: CORS });
@@ -123,6 +138,7 @@ export default {
       const fwd = new Request(req.url, req); fwd.headers.set('x-player-id', me.id); fwd.headers.set('x-player-name', encodeURIComponent(me.name || ''));
       return env.LOBBY.get(env.LOBBY.idFromName(room)).fetch(fwd);
     }
-    try { return await hub.fetch(req); } catch (e) { return json({ error: 'server_error' }, 500); }
+    if (API.test(url.pathname)) { try { return await hub.fetch(req); } catch (e) { return json({ error: 'server_error' }, 500); } }
+    return site(req, url);
   },
 };
