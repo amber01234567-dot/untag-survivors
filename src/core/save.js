@@ -9,12 +9,13 @@ import { CHARMS, CHARM, CHARM_MAX, CHARM_PRICE, CHARM_DROP } from '../data/charm
 import { SKIN, skinOnSale } from '../data/skins.js';
 import { SAVE_KEY, IS_TEST } from './config.js';
 import { BRANCHES, BRANCH_NODES, branchPoints, cleanAlloc } from '../data/branches.js';
+import { STAT, STAT_CAP, statPoints, cleanStats, applyStats } from '../data/stats.js';
 const KEY = SAVE_KEY;      // v3：新的存檔名稱，不讀寫現行版本的存檔
 export const SAVE_VERSION = 2;
 const DEV = new URLSearchParams(location.search).get('dev') === '1' || (typeof window !== 'undefined' && !!window.__TEST);
 
 function fresh() {
-  return { v: SAVE_VERSION, name: '', coins: 0, talents: {}, chars: {}, gear: {}, equip: {}, evos: {}, evoSel: {}, subSel: [], charms: {}, charmSel: '', skins: [], skinSel: {}, branch: {}, unlocked: [], cleared: {}, char: 'tingge',
+  return { v: SAVE_VERSION, name: '', coins: 0, talents: {}, chars: {}, gear: {}, equip: {}, evos: {}, evoSel: {}, subSel: [], charms: {}, charmSel: '', skins: [], skinSel: {}, branch: {}, stats2: {}, unlocked: [], cleared: {}, char: 'tingge',
     settings: { sfx: 0.5, music: 0.35, shake: true, dmgNum: true }, stats: { runs: 0, wins: 0, kills: 0 } };
 }
 function migrate(s) {
@@ -36,6 +37,7 @@ function b64dec(str) { const b = atob(str.replace(/-/g, '+').replace(/_/g, '/'))
 function checksum(str) { let h = 2166136261; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36); }
 // 匯入的資料不可信：型別不對的欄位換回預設值，數字夾在合理範圍內，不認得的角色 / 天賦 / 關卡丟掉
 function sanitize(s) {
+  { const st = {}; if (s.stats2 && typeof s.stats2 === 'object' && !Array.isArray(s.stats2)) for (const c in s.stats2) if (CHARS[c]) st[c] = cleanStats(s.stats2[c]); s.stats2 = st; }
   { const br = {}; if (s.branch && typeof s.branch === 'object' && !Array.isArray(s.branch)) for (const c in s.branch) if (BRANCHES[c] && Array.isArray(s.branch[c])) br[c] = cleanAlloc(c, s.branch[c]); s.branch = br; }
   const f = fresh(), obj = (v) => v && typeof v === 'object' && !Array.isArray(v), int = (v, lo, hi) => Math.max(lo, Math.min(hi, Math.floor(+v) || 0));
   for (const k of ['talents', 'chars', 'gear', 'equip', 'evos', 'evoSel', 'cleared', 'settings', 'stats']) if (!obj(s[k])) s[k] = f[k];
@@ -78,7 +80,12 @@ export const save = {
   write() { if (DEV) return; try { localStorage.setItem(KEY, JSON.stringify(this.data)); } catch (e) { /* 無痕模式等情況：忽略 */ } if (this.onWrite) this.onWrite(); },
   wipe() { const keep = this.data.settings; this.data = fresh(); this.data.settings = keep; this.data.name = '玩家' + Math.floor(100 + Math.random() * 900); try { localStorage.setItem(KEY, JSON.stringify(this.data)); } catch (e) { /* 忽略 */ } },
   // 測試開關（只在測試環境有效）：所有角色熟練度調滿 / 歸零
-  testRank(max) { if (!IS_TEST) return false; for (const c of CHAR_LIST) { const cur = this.data.chars[c.id] || (this.data.chars[c.id] = { xp: 0, rank: 0 }); cur.rank = max ? MASTERY.maxRank : 0; cur.xp = 0; } if (!max) this.data.branch = {}; this.write(); return true; },
+  testRank(max) { if (!IS_TEST) return false; for (const c of CHAR_LIST) { const cur = this.data.chars[c.id] || (this.data.chars[c.id] = { xp: 0, rank: 0 }); cur.rank = max ? MASTERY.maxRank : 0; cur.xp = 0; } if (!max) { this.data.branch = {}; this.data.stats2 = {}; } this.write(); return true; },
+  // ── 素質點 ──
+  stats(charId) { return cleanStats((this.data.stats2 || {})[charId], this.rank(charId)); },
+  statLeft(charId) { const a = this.stats(charId); return statPoints(this.rank(charId)) - Object.values(a).reduce((x, y) => x + y, 0); },
+  statAdd(charId, id, n) { if (!STAT[id]) return 0; const a = this.stats(charId), k = Math.max(0, Math.min(n, this.statLeft(charId), STAT_CAP - a[id])); if (!k) return 0; a[id] += k; (this.data.stats2 || (this.data.stats2 = {}))[charId] = a; this.write(); return k; },
+  statReset(charId) { if (this.data.stats2) delete this.data.stats2[charId]; this.write(); },
   // ── 打法分支 ──
   branch(charId) { return cleanAlloc(charId, (this.data.branch || {})[charId], this.rank(charId)); },
   branchLeft(charId) { return branchPoints(this.rank(charId)) - this.branch(charId).reduce((a, b) => a + b, 0); },
@@ -205,9 +212,8 @@ export const save = {
   // 帶進戰場的加成 = 天賦 + 該角色熟練度 + 裝備
   bonusFor(charId) {
     const b = emptyBonus();
-    for (const t of TALENTS) { const lv = this.talent(t.id); if (lv) t.apply(b, lv); }
-    const r = this.rank(charId);
-    b.hp += r * MASTERY.perRank.hp; b.dmg += r * MASTERY.perRank.dmg;
+    // v3：全域天賦已移除；成長來自素質點、分支、裝備
+    applyStats(b, this.stats(charId));
     b.gear = this.gearFor(charId); b.evo = this.evoSel(charId); b.subs = this.subPool(); b.charm = this.charmEquipped(); b.cos = this.skinFor(charId);
     b.br = this.branch(charId);
     return b;

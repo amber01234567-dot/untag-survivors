@@ -2,6 +2,7 @@
 import { CHARS, CHAR_LIST, ROLES, MASTERY } from '../data/characters.js';
 import { cloud } from '../net/cloud.js';
 import { IS_TEST } from '../core/config.js';
+import { STATS, STAT_CAP, MILESTONE, LEVEL_CAP, statPoints } from '../data/stats.js';
 import { BRANCHES, BRANCH_NODES, branchPoints, nextPointRank } from '../data/branches.js';
 import { Plaza } from './plaza.js';
 import { WEAPONS, EVO_NEED, SUB_WEAPONS } from '../data/weapons.js';
@@ -135,7 +136,9 @@ export class Screens {
         case 'backup': this.back = 'home'; this.bkMsg = ''; this.acMsg = ''; this.acCode = ''; this.show('backup'); break;
         case 'plaza': this.back = 'home'; this.show('plaza'); break;
         case 'bradd': if (save.branchAdd(save.data.char, +v)) { sfx('click'); if (ses.lobby.players.length) ses.updateMe(); } this.refresh(); break;
-        case 'testrank': if (save.testRank(v === '1')) { app.toast(v === '1' ? '測試：全角色熟練度已調滿' : '測試：熟練度已歸零'); if (ses.lobby.players.length) ses.updateMe(); } this.refresh(); break;
+        case 'testrank': if (save.testRank(v === '1')) { app.toast(v === '1' ? '測試：全角色等級已調滿' : '測試：等級已歸零'); if (ses.lobby.players.length) ses.updateMe(); } this.refresh(); break;
+        case 'stadd': { const [id, n] = v.split(':'); if (save.statAdd(save.data.char, id, +n)) { sfx('click'); if (ses.lobby.players.length) ses.updateMe(); } this.refresh(); break; }
+        case 'streset': save.statReset(save.data.char); if (ses.lobby.players.length) ses.updateMe(); this.refresh(); break;
         case 'brreset': save.branchReset(save.data.char); if (ses.lobby.players.length) ses.updateMe(); this.refresh(); break;
         case 'accode': { if (!cloud.ready) { app.toast('尚未連上伺服器'); break; } const c = await cloud.makeCode(); this.acCode = c || ''; this.acMsg = c ? '' : '✗ 產生失敗，請稍後再試'; this.refresh(); break; }
         case 'accopy': { try { await navigator.clipboard.writeText(this.acCode); app.toast('引繼碼已複製'); } catch (e) { app.toast('無法自動複製，請手動抄下來'); } break; }
@@ -233,7 +236,6 @@ export class Screens {
         <input class="field" id="code" maxlength="5" placeholder="輸入房號" value="${esc(room)}" style="width:100%;text-transform:uppercase;letter-spacing:.2em">
         <button class="btn" data-a="join">加入房間</button>
         <button class="btn ghost" data-a="loadout">角色</button>
-        <button class="btn ghost" data-a="talents">天賦強化</button>
         <button class="btn ghost" data-a="shop">商城</button>
         <button class="btn ghost" data-a="help">遊戲說明</button>
         ${cloud.on ? '<button class="btn ghost" data-a="backup">帳號・存檔</button>' : ''}
@@ -276,7 +278,7 @@ export class Screens {
     const allReady = ses.canLaunch();
     return `<div class="page">
       <div class="topbar"><button class="btn small ghost" data-a="leave">← 離開</button><div class="title">${ses.mode === 'solo' ? '單人出擊' : '作戰大廳'}</div><div class="sp"></div><div class="coin gold" style="font-weight:700">${save.data.coins}</div>
-        <button class="btn small" data-a="loadout">角色</button><button class="btn small" data-a="talents">天賦</button><button class="btn small" data-a="shop">商城</button><button class="btn small ghost" data-a="help">說明</button></div>
+        <button class="btn small" data-a="loadout">角色</button><button class="btn small" data-a="shop">商城</button><button class="btn small ghost" data-a="help">說明</button></div>
       <div class="lobby-grid ${!this.mapZoom && host ? 'world' : ''}">
         <div class="panel party">${ses.mode !== 'solo' ? `<div class="roomcode"><div class="sub">ROOM CODE</div><b>${ses.code}</b><div><button class="btn small ghost" data-a="copy" style="margin-top:6px">複製邀請連結</button></div></div>` : ''}${slots}
           ${ses.mode !== 'solo' ? '<div class="dim" style="font-size:11px;line-height:1.6">把房號或邀請連結傳給朋友即可加入。房主的瀏覽器就是主機，請保持分頁開啟。</div>' : ''}</div>
@@ -339,7 +341,7 @@ export class Screens {
         <div class="sub">${c.en}</div><h2>${c.name}</h2>
         <div><span class="tag" style="--c:${col}">${ROLES[c.role].name}</span> <span class="tag">${c.cls}</span></div>
         <div class="stats"><div><b>${c.hp}</b>生命</div><div><b>${c.speed}</b>移速</div><div><b>${c.armor}</b>護甲</div></div>
-        <div style="width:100%"><div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:3px"><span>熟練度 <b style="color:var(--teal)">Rank ${rank}</b></span><span class="dim">${rank >= MASTERY.maxRank ? 'MAX' : xp + ' / ' + need}</span></div><div class="bar"><i style="width:${rank >= MASTERY.maxRank ? 100 : xp / need * 100}%"></i></div></div>
+        <div style="width:100%"><div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:3px"><span>等級 <b style="color:var(--teal)">Lv ${rank + 1}</b> <span class="dim">/ ${LEVEL_CAP}</span></span><span class="dim">${rank >= MASTERY.maxRank ? 'MAX' : xp + ' / ' + need}</span></div><div class="bar"><i style="width:${rank >= MASTERY.maxRank ? 100 : xp / need * 100}%"></i></div></div>
         <div class="lchips">
           ${chip('武器', evoId && WEAPONS[evoId] ? WEAPONS[evoId].name : w.name, evoId ? 'var(--gold2)' : '#2de2e6', 'weapon')}
           ${chip('裝備', sum.acc || sum.set ? `${sum.acc ? EL[sum.acc].name + '屬性' : '無屬性'}${sum.set ? '・' + EL[sum.set].set : ''}` : '', sum.acc ? EL[sum.acc].color : sum.set ? EL[sum.set].color : '', 'gear')}
@@ -351,13 +353,23 @@ export class Screens {
         ${c.sheet ? `<img class="sheet-thumb" src="assets/sheets/${cid}.jpg" data-a="sheet" data-v="${cid}" alt="${c.name} 設定圖">` : ''}
         <div class="dim" style="font-size:11px">左邊選到的角色就是出戰角色</div></div>`;
     // 右：分頁
-    const tabs = [['weapon', '武器'], ['branch', '分支'], ['gear', '裝備'], ['charm', '御守'], ['skin', '造型']].map(([v, n]) => `<button class="chtab ${tab === v ? 'on' : ''}" data-a="ltab" data-v="${v}">${n}</button>`).join('');
+    const tabs = [['weapon', '武器'], ['stat', '素質' + (save.statLeft(cid) ? ' •' : '')], ['branch', '分支' + (BRANCHES[cid] && save.branchLeft(cid) ? ' •' : '')], ['gear', '裝備'], ['charm', '御守'], ['skin', '造型']].map(([v, n]) => `<button class="chtab ${tab === v ? 'on' : ''}" data-a="ltab" data-v="${v}">${n}</button>`).join('');
     let body = '';
-    if (tab === 'branch') {
+    if (tab === 'stat') {
+      const al = save.stats(cid), left = save.statLeft(cid), rank = save.rank(cid), total = statPoints(rank);
+      body = `<div class="brhead"><div>素質點數　<b class="gold">${left}</b> / ${total}　<span class="dim">每升一級 +3 點・單項上限 ${STAT_CAP}</span></div><span class="brbtns">${IS_TEST ? `<button class="btn small testbtn" data-a="testrank" data-v="${rank >= LEVEL_CAP - 1 ? 0 : 1}">測試：${rank >= LEVEL_CAP - 1 ? '等級歸零' : '全角色等級調滿'}</button>` : ''}<button class="btn small ghost" data-a="streset" ${total - left ? '' : 'disabled'}>重置（免費）</button></span></div>
+        <div class="stlist">${STATS.map((s) => { const n = al[s.id], can = left > 0 && n < STAT_CAP; return `<div class="strow" style="--c:${s.color}">
+          <div class="stname"><i>${s.glyph}</i><div><b>${s.name}</b><span>每點：${s.desc}</span></div></div>
+          <div class="stbar"><div class="stfill" style="width:${n / STAT_CAP * 100}%"></div>${s.ms.map((m, i) => `<em class="${n >= (i + 1) * MILESTONE ? 'on' : ''}" style="left:${(i + 1) * MILESTONE / STAT_CAP * 100}%" title="${m[0]}"></em>`).join('')}<b>${n}</b></div>
+          <div class="stbtn"><button class="btn small" data-a="stadd" data-v="${s.id}:1" ${can ? '' : 'disabled'}>+1</button><button class="btn small" data-a="stadd" data-v="${s.id}:5" ${can ? '' : 'disabled'}>+5</button></div>
+          <div class="stms">${s.ms.map((m, i) => `<span class="${n >= (i + 1) * MILESTONE ? 'on' : ''}"><u>${(i + 1) * MILESTONE} 點</u> <b>${m[0]}</b>：${m[1]}</span>`).join('')}</div>
+        </div>`; }).join('')}</div>
+        <div class="dim" style="font-size:12px;padding:6px 2px">素質點每隻角色各自計算。每項每累積 ${MILESTONE} 點會獲得一個里程碑效果。隨時能免費重置。</div>`;
+    } else if (tab === 'branch') {
       const br = BRANCHES[cid], al = save.branch(cid), left = save.branchLeft(cid), rank = save.rank(cid), total = branchPoints(rank), nx = nextPointRank(rank);
       const TYPE_COL = { 輸出: '#e2574c', 範圍: '#ff9a3c', 控場: '#5ab8ff', 坦: '#9aa7b8', 召喚: '#b56bff', 支援: '#5dff9d', 機動: '#2de2e6' };
       body = !br ? '<div class="dim" style="padding:20px">這隻角色的打法分支還在製作中。</div>' : `
-        <div class="brhead"><div>分支點數　<b class="gold">${left}</b> / ${total}　<span class="dim">${nx ? `熟練度 Rank ${nx} 再得 1 點` : '已取得全部點數'}</span></div><span class="brbtns">${IS_TEST ? `<button class="btn small testbtn" data-a="testrank" data-v="${rank >= 10 ? 0 : 1}">測試：${rank >= 10 ? '熟練度歸零' : '全角色熟練度調滿'}</button>` : ''}<button class="btn small ghost" data-a="brreset" ${al.some((n) => n) ? '' : 'disabled'}>重置（免費）</button></span></div>
+        <div class="brhead"><div>分支點數　<b class="gold">${left}</b> / ${total}　<span class="dim">${nx ? `Lv ${nx + 1} 再得 1 點` : '已取得全部點數'}</span></div><span class="brbtns">${IS_TEST ? `<button class="btn small testbtn" data-a="testrank" data-v="${rank >= LEVEL_CAP - 1 ? 0 : 1}">測試：${rank >= LEVEL_CAP - 1 ? '等級歸零' : '全角色等級調滿'}</button>` : ''}<button class="btn small ghost" data-a="brreset" ${al.some((n) => n) ? '' : 'disabled'}>重置（免費）</button></span></div>
         <div class="brgrid">${br.map((b, i) => `<div class="brcol" style="--c:${TYPE_COL[b.type] || 'var(--gold)'}">
           <div class="brname"><b>${b.name}</b><span class="tag" style="--c:${TYPE_COL[b.type] || 'var(--gold)'}">${b.type}</span></div>
           <div class="dim brdesc">${b.desc}</div>

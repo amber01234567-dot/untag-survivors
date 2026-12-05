@@ -7,6 +7,7 @@ import { CHARS } from '../src/data/characters.js';
 import { WEAPONS } from '../src/data/weapons.js';
 import { CHAPTER_EL, BEATEN_BY } from '../src/data/gear.js';
 import { botStep } from './bot.mjs';
+import { applyStats } from '../src/data/stats.js';
 
 const [range = '1-27', sts = '1,4,B', chs = 'laoliu,tingge,feijie,yingzhang,allen,maomaochong', seedsN = '2', nP = '1', diff = '0'] = process.argv.slice(2);
 const [c0, c1] = range.split('-').map(Number);
@@ -29,6 +30,7 @@ function bonusOf(ch, charId) {
   if (pf.gear && el) { const g = BEATEN_BY[el], [n, st] = pf.gear; b.gear = { top: [g, st], pants: [g, st], shoes: [g, st] }; if (n > 3) b.gear.acc = [g, st]; }
   if (pf.subs) b.subs = ['sub_blades', 'sub_lightning', 'sub_icering', 'sub_drum'];
   if (pf.charm) b.charm = pf.charm;
+  if (process.env.ST) applyStats(b, Object.fromEntries(process.env.ST.split(',').map((x) => { const [k, v] = x.split(':'); return [k, +v]; })));      // 素質配點：ST=str:60,vit:60
   if (process.env.BR !== undefined) { b.br = [0, 0, 0]; b.br[+process.env.BR] = 4; }      // 打法分支：指定分支點滿
   return b;
 }

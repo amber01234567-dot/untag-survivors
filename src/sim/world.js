@@ -244,6 +244,7 @@ export class World {
   strike(p, e, base, o) {
     let d = base * (p ? p.st.dmg * bDmg(p) : 1), crit = false;
     if (p && p.bonus.boss && (e.def.boss || e.elite)) d *= 1 + p.bonus.boss;
+    if (p && p.bonus.lucky && this.rng.next() < p.bonus.lucky) { d *= 2; this.emit('t', e.x | 0, (e.y - e.r - 10) | 0, '幸運一擊', 1); }      // 幸運里程碑
     if (p && p.bf) {      // 打法分支
       if (p.bf.bossDmg && (e.def.boss || e.elite)) d *= 1 + p.bf.bossDmg;
       if (p.bf.berserk) d *= 1 + p.bf.berserk * (1 - Math.max(0, p.hp) / p.st.maxHp);
@@ -298,10 +299,10 @@ export class World {
       if (o.kb && res > 0) {
         let nx = o.nx, ny = o.ny;
         if (nx === undefined) { const sx = o.sx !== undefined ? o.sx : (p ? p.x : e.x), sy = o.sy !== undefined ? o.sy : (p ? p.y : e.y); const dx = e.x - sx, dy = e.y - sy, d = Math.hypot(dx, dy) || 1; nx = dx / d; ny = dy / d; }
-        const k = o.kb * res * (e.elite ? 0.5 : 1);
+        const k = o.kb * res * (e.elite ? 0.5 : 1) * (p && p.bonus.kbMul ? 1 + p.bonus.kbMul : 1);
         e.kx += nx * k; e.ky += ny * k;
       }
-      if (o.dot) { e.dot = Math.max(e.dot, o.dot * (p ? p.st.dmg : 1)); e.dotT = Math.max(e.dotT, o.dotDur || 3); e.dotP = p; e.dotEl = o.dotEl || 1; }
+      if (o.dot) { e.dot = Math.max(e.dot, o.dot * (p ? p.st.dmg * (p.st.dotMul || 1) : 1)); e.dotT = Math.max(e.dotT, o.dotDur || 3); e.dotP = p; e.dotEl = o.dotEl || 1; }
       if (o.corr) { e.corr = Math.max(e.corr || 0, o.corr); e.corrV = Math.max(e.corrV || 0, o.corrV || 0); }
       if (o.slow) { e.slowF = Math.max(e.slowT > 0 ? e.slowF : 0, o.slow); e.slowT = Math.max(e.slowT, o.slowDur || 1.5); }
       if (o.stun && !e.def.boss) e.stunT = Math.max(e.stunT, o.stun * (e.elite ? 0.5 : 1));
@@ -348,7 +349,8 @@ export class World {
     { let dr = 0; for (const k in p.buffs) if (p.buffs[k].dr > dr) dr = p.buffs[k].dr;
       if (p.bf && p.bf.lowDr && p.hp < p.st.maxHp * 0.3 && p.bf.lowDr > dr) dr = p.bf.lowDr;
       let g = 0; for (const q of this.players) if (q !== p && q.guardV && !q.down && !q.gone && dist2(p.x, p.y, q.x, q.y) <= q.guardR * q.guardR && q.guardV > g) g = q.guardV;
-      if (dr || g) amount = Math.max(1, amount * (1 - dr) * (1 - g)); }
+      if (dr || g) amount = Math.max(1, amount * (1 - dr) * (1 - g));
+      if (p.bonus.bigHit && amount > p.st.maxHp * 0.25) amount *= 1 - p.bonus.bigHit; }      // 體質里程碑「不屈」
     // 夜梟的守護連結：一部分傷害轉給夜梟（他只吃其中一部分，而且不會因此倒地）
     if (p.ward && p.ward.t >= this.time) { const s2 = p.ward.src; if (s2 && !s2.down && !s2.gone) { const sh = amount * p.ward.share; amount -= sh; const c = sh * p.ward.cost; if (s2.shield > 0) { const a = Math.min(s2.shield, c); s2.shield -= a; s2.hp = Math.max(1, s2.hp - (c - a)); } else s2.hp = Math.max(1, s2.hp - c); s2.stats.taken += c; s2.stats.guard = (s2.stats.guard || 0) + sh; s2.hurt = Math.max(s2.hurt, 0.1); } }
     // 鍋妹的反震

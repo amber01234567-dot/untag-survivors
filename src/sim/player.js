@@ -42,8 +42,9 @@ export function recalc(p) {
   const s = {
     maxHp: d.hp * (1 + b.hp), speed: d.speed * (1 + b.speed), dmg: 1 + b.dmg, cd: 1 - b.cd, area: 1 + (b.area || 0),
     crit: 0.05 + b.crit, critDmg: 2, armor: d.armor + b.armor, regen: b.regen, magnet: 100 * (1 + b.magnet),
-    xp: 1 + b.xp, heal: 1, ultRate: 1 + b.ult,
+    xp: 1 + b.xp, heal: 1 + (b.healMul || 0), ultRate: 1 + b.ult, haste: 1 + (b.haste || 0), dotMul: 1 + (b.dotMul || 0),
   };
+  if (b.regenPct) s.regen += d.hp * (1 + b.hp) * b.regenPct;
   { const t = p.bm ? p.bm.st : {}; s.maxHp *= 1 + (t.hp || 0); s.speed *= 1 + (t.speed || 0); s.dmg += t.dmg || 0; s.cd *= 1 - (t.cd || 0); s.area += t.area || 0; s.crit += t.crit || 0; s.critDmg += t.critDmg || 0; s.armor += t.armor || 0; }
   for (const id in p.passives) PASSIVES[id].apply(s, p.passives[id]);
   const gs = p.gs;
@@ -80,7 +81,7 @@ export function addBuff(p, key, b) {
   p.buffs[key] = Object.assign({}, b);
 }
 export function bDmg(p) { let m = 1; for (const k in p.buffs) m *= 1 + (p.buffs[k].dmg || 0); return m; }
-export function bHaste(p) { let m = 1; for (const k in p.buffs) m *= 1 + (p.buffs[k].haste || 0); return m; }
+export function bHaste(p) { let m = p.st.haste || 1; for (const k in p.buffs) m *= 1 + (p.buffs[k].haste || 0); return m; }
 function bSpeed(p) { let m = 1; for (const k in p.buffs) m *= 1 + (p.buffs[k].speed || 0); return m; }
 export function buffBits(p) {
   let f = 0;
@@ -176,12 +177,12 @@ export function updatePlayer(W, p, dt) {
   if (p.moving && Math.abs(mx) > 0.15) p.face = mx > 0 ? 1 : -1;
   else if (tgt && !p.moving) p.face = Math.cos(p.aim) >= 0 ? 1 : -1;
 
-  if (!p.jump) for (const w of p.weapons) BEH[w.def.beh](W, p, w, dt);
+  if (!p.jump) for (const w of p.weapons) { const n0 = w.n; BEH[w.def.beh](W, p, w, dt); if (p.bonus.echo && w.n !== n0 && w === p.weapons[0] && W.rng.next() < p.bonus.echo) w.t = Math.min(w.t, 0.08); }      // 敏捷里程碑「連擊」
 
   // 主動技能 / 寶具
   p.skillCd -= dt;
   if ((p.in.k & 1) && p.skillCd <= 0 && !p.jump && !p.dash) {
-    p.skillCd = p.def.skill.cd * p.st.cd * (p.bf.skillCd || 1); p.castN++;
+    p.skillCd = p.bonus.freeCast && W.rng.next() < p.bonus.freeCast ? 0.4 : p.def.skill.cd * p.st.cd * (p.bf.skillCd || 1); p.castN++;      // 智力里程碑「迴響」
     W.emit('sk', p.id, 0, p.def.skill.name);
     SKILLS[p.def.skill.id](W, p);
   }

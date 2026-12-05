@@ -12,6 +12,8 @@ export const ROLES = {
   support: { name: '輔助', color: '#e8b34a' },
 };
 
+import { LEVEL_CAP, levelNeed } from './stats.js';
+
 // ───────── 近戰 ─────────
 C({
   id: 'laoliu', name: '老劉', en: 'LAO LIU', role: 'melee', cls: 'Saber', species: '擬人化小白狗',
@@ -201,4 +203,5 @@ C({
 });
 
 // 角色熟練度：每一階的累積需求與加成（之後要加專屬天賦可直接擴充這張表）
-export const MASTERY = { maxRank: 10, need: (rank) => 80 + rank * 70, perRank: { hp: 0.03, dmg: 0.03 } };
+// 角色等級（v3）：rank = 等級 - 1。數值成長改由素質點、分支、裝備提供，等級本身不再直接加生命與傷害
+export const MASTERY = { maxRank: LEVEL_CAP - 1, need: levelNeed, perRank: { hp: 0, dmg: 0 } };

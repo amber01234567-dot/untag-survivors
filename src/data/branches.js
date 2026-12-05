@@ -88,8 +88,9 @@ export const BRANCHES = {
 export const BRANCH_NODES = 4;
 // 分支點數：隨角色熟練度取得。滿階共 6 點，可以點滿一條再加兩點，或分散投資
 const PT_RANKS = [1, 3, 5, 7, 9, 10];
-export const branchPoints = (rank) => PT_RANKS.filter((r) => rank >= r).length;
-export const nextPointRank = (rank) => PT_RANKS.find((r) => r > rank) || 0;
+// （過渡）分支還是舊的 4 節點結構：先按等級比例給 1～6 點。改成新結構後會變成每級 1 點
+export const branchPoints = (rank) => PT_RANKS.filter((r) => rank + 1 >= r * 4).length;
+export const nextPointRank = (rank) => { const r = PT_RANKS.find((x) => x * 4 > rank + 1); return r ? r * 4 - 1 : 0; };
 // 把配點（[a, b, c] 各 0..4）整理成合法的值：不超過節點數與可用點數
 export function cleanAlloc(charId, alloc, rank) {
   const br = BRANCHES[charId]; if (!br) return [0, 0, 0];

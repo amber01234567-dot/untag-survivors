@@ -173,7 +173,7 @@ export class Hud {
       ${rw.drops && rw.drops.length ? `<div class="drops">${rw.drops.map((d) => `<div style="--c:${EL[d.el].color}">${d.maxed ? '（已滿星）' : d.isNew ? '獲得' : '升星'}　${gearName(d.el, d.slot)}　${'★'.repeat(d.star)}</div>`).join('')}</div>` : ''}
       ${rw.charms && rw.charms.length ? `<div class="drops">${rw.charms.map((c) => `<div style="--c:${CHARM[c.id].color}">★ 首領掉落御守　${CHARM[c.id].name}${c.isNew ? '（新取得，可在商城裝備）' : `　升到 ${c.star} 星`}</div>`).join('')}</div>` : ''}
       ${rw.newSubs && rw.newSubs.length ? `<div class="drops">${rw.newSubs.map((id) => `<div style="--c:#ff8ad8">★ 取得新副武器　${WEAPONS[id].name}（已加入抽卡池，可在角色頁調整）</div>`).join('')}</div>` : ''}
-      <div class="rewards"><div><b>+${rw.coins}</b>金幣${rw.first ? '（首次通關 ×2）' : ''}</div><div><b>+${rw.xp}</b>${CHARS[me.charId].name} 熟練經驗</div><div><b style="color:var(--teal)">Rank ${rw.rank}</b>${rw.ranksUp ? '熟練度提升！' : '目前熟練度'}</div></div>
+      <div class="rewards"><div><b>+${rw.coins}</b>金幣${rw.first ? '（首次通關 ×2）' : ''}</div><div><b>+${rw.xp}</b>${CHARS[me.charId].name} 經驗</div><div><b style="color:var(--teal)">Lv ${rw.rank + 1}</b>${rw.ranksUp ? `升級！素質點 +${rw.ranksUp * 3}` : '目前等級'}</div></div>
       <button class="btn primary" data-a="lobby">${host ? '返回大廳' : '返回大廳（等待房主）'}</button></div>`);
     sfx(won ? 'chest' : 'down');
   }
