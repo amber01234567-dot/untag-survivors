@@ -182,8 +182,8 @@ export default (K) => {
     // 紅髮深深
     ss_volley(W, p) {      // 符文：符文齊射
       const s = p.weapons[0].s;
-      W.addZone({ kind: 'ss_halo', owner: p, follow: p, x: p.x, y: p.y, r: 100, dur: 0.5, tick: 9, upd() {} });      // 特效：十二符印冠環
-      ring(W, p, 12, 'ss_rune', { speed: 430, dmg: wdmg(p) * 2.4, pierce: s.pierce || 0, homing: (s.homing || 6) + 2, life: 1.8 * (s.life / 1.7 || 1), r: 9, y: p.y - 14 }, p.aim);
+      ring(W, p, 12, 'rune',      // 使用者要求：符文沿用原本的樣式與顏色
+         { speed: 430, dmg: wdmg(p) * 2.4, pierce: s.pierce || 0, homing: (s.homing || 6) + 2, life: 1.8 * (s.life / 1.7 || 1), r: 9, y: p.y - 14 }, p.aim);
       smite(W, p);
     },
     ss_bind2(W, p) {       // 法陣：連環束縛
@@ -192,7 +192,7 @@ export default (K) => {
         let c = null;
         for (const e of near(p, W.enemiesIn(p.x, p.y, 560))) if (used.every((u) => dist2(u.x, u.y, e.x, e.y) > 200 * 200)) { c = e; break; }
         const a = p.aim + (i - 1) * 0.9, pos = c ? { x: c.x, y: c.y } : { x: p.x + Math.cos(a) * 220, y: p.y + Math.sin(a) * 220 };
-        used.push(pos); bindAt(W, p, pos.x, pos.y, 0.72, 0.85, 'ss_bind');
+        used.push(pos); bindAt(W, p, pos.x, pos.y, 0.72, 0.85);      // 使用者要求：法陣沿用原本的樣式與顏色
       }
       smite(W, p);
     },
@@ -208,7 +208,7 @@ export default (K) => {
     tk_burst(W, p) {       // 鬼火：鬼火齊放
       const s = p.weapons[0].s, mul = 9 / 5 * (s.nine ? 3 : 1) * 0.7;
       W.addZone({ kind: 'tk_burstfx', owner: p, follow: p, x: p.x, y: p.y, r: 120, dur: 0.5, tick: 9, upd() {} });      // 特效：故障電路環
-      ring(W, p, 8, 'tk_wisp', { speed: 520, homing: 8, dmg: wdmg(p) * mul, aoe: s.aoe ? s.aoe * p.st.area : 0, life: 1.6, aux: 9, r: 9, fx: 6, y: p.y - 22 }, p.aim);
+      ring(W, p, 8, 'tk_wisp', { speed: 260, homing: 8, dmg: wdmg(p) * mul, aoe: s.aoe ? s.aoe * p.st.area : 0, life: 3.2, aux: 9, r: 9, fx: 6, y: p.y - 22 }, p.aim);
       W.emit('r', p.x | 0, p.y | 0, 60, 0);
     },
     tk_twin(W, p) {        // 黑洞：雙子黑洞

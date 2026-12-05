@@ -15,7 +15,7 @@ export default {
   zone: ['yz_spinfx', 'yz_fan', 'yz_mark', 'yz_drop', 'ss_halo', 'ss_bind', 'ss_pillar', 'ss_jmark', 'tk_burstfx', 'tk_hole', 'tk_lock', 'tk_link',
     'hjm_trail', 'hjm_kata', 'hjm_rain', 'hjm_drops', 'wc_ripple', 'wc_array', 'wc_mark', 'mou_launch', 'mou_quake', 'mou_turret', 'mou_pad'],
   sprites: ['yz_spinring', 'yz_heavyround', 'yz_fanblast', 'yz_target', 'yz_shelldrop', 'yz_blast',
-    'ss_rune', 'ss_halo', 'ss_bindcircle', 'ss_chains', 'ss_pillar', 'ss_judgemark',
+    'ss_pillar', 'ss_judgemark',
     'tk_ghost9', 'tk_glitchring', 'tk_vortex', 'tk_hacklock', 'tk_dataline',
     'hjm_rolltrail', 'hjm_poof', 'hjm_gunkata', 'hjm_raintarget', 'hjm_dropround',
     'wc_kunai', 'wc_ripple', 'wc_blade', 'wc_arraycircle', 'wc_soulknife', 'wc_soulmark',

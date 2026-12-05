@@ -97,7 +97,7 @@ export default (K) => {
       W.addZone({ kind: 'nf_cast', owner: p, follow: p, x: p.x, y: p.y, r: 80, dur: 2, tick: 9, upd() {} });      // 腳下的龍炎法印
       channel(W, p, 2, 0.2, (W2) => {
         const t = W2.nearestEnemy(p.x, p.y, 560), a = t ? Math.atan2(t.y - p.y, t.x - p.x) : p.aim;
-        W2.shoot(p, { kind: 'nf_fireball', a: a + W2.rng.range(-0.08, 0.08), speed: 520, dmg: wdmg(p) * 3.2, life: 1.2, r: 12, aoe: 110 * p.st.area, fx: 1, dot: Math.max(8, s.dot || 0), dotEl: 1, dotDur: 3, x: p.x, y: p.y - 18 });
+        W2.shoot(p, { kind: 'nf_fireball', a: a + W2.rng.range(-0.08, 0.08), speed: 364, dmg: wdmg(p) * 3.2, life: 1.714, r: 12, aoe: 110 * p.st.area, fx: 1, dot: Math.max(8, s.dot || 0), dotEl: 1, dotDur: 3, x: p.x, y: p.y - 18 });
       });
     },
     nf_scorch(W, p) {      // 領域：焦土
@@ -123,11 +123,11 @@ export default (K) => {
       allies(W, p, 700, (q) => { if (q === p) return; const r = q.hp / q.st.maxHp; if (r < lo) { lo = r; tgt = q; } });
       if (tgt) {
         const a = Math.atan2(tgt.y - p.y, tgt.x - p.x), d = Math.max(0, Math.sqrt(dist2(p.x, p.y, tgt.x, tgt.y)) - 40);
-        dash(p, a, Math.min(d, 420), 0.22, { dmg: wdmg(p) * 2, hitR: 50, hitOpt: { kb: 260 } });
-        W.addZone({ kind: 'gm_dash', owner: p, x: p.x, y: p.y - 12, a, len: Math.min(d, 420), w: 80, r: 40, dur: 0.55, tick: 9, upd() {} });      // 衝刺殘影
+        dash(p, a, Math.min(d, 420), 0.44, { dmg: wdmg(p) * 2, hitR: 50, hitOpt: { kb: 260 } });
+        W.addZone({ kind: 'gm_dash', owner: p, x: p.x, y: p.y - 12, a, len: Math.min(d, 420), w: 80, r: 40, dur: 1.1, tick: 9, upd() {} });      // 衝刺殘影
         addBuff(tgt, 'escort', { t: 4, dr: 0.5 }); W.emit('l', p.x | 0, (p.y - 30) | 0, tgt.x | 0, (tgt.y - 28) | 0, 8);
         W.addZone({ kind: 'gm_escort', owner: p, follow: tgt, x: tgt.x, y: tgt.y, r: 40, dur: 4, tick: 9, upd() {} });      // 隊友身前的護衛鍋蓋
-      } else { const a = moveDir(p); dash(p, a, 220, 0.2, { dmg: wdmg(p) * 2.5, hitR: 56, hitOpt: { kb: 320, stun: 0.5 } }); W.addZone({ kind: 'gm_dash', owner: p, x: p.x, y: p.y - 12, a, len: 220, w: 80, r: 40, dur: 0.55, tick: 9, upd() {} }); }
+      } else { const a = moveDir(p); dash(p, a, 220, 0.4, { dmg: wdmg(p) * 2.5, hitR: 56, hitOpt: { kb: 320, stun: 0.5 } }); W.addZone({ kind: 'gm_dash', owner: p, x: p.x, y: p.y - 12, a, len: 220, w: 80, r: 40, dur: 1.1, tick: 9, upd() {} }); }
       addBuff(p, 'hold', { t: 4, dr: 0.35 }); clang(W, p, 320);
       W.emit('t', p.x | 0, (p.y - 70) | 0, '我來擋！', 1);
     },
@@ -168,8 +168,8 @@ export default (K) => {
     yx_lamps(W, p) {       // 燈火：燈火齊放
       const s = ws(p); let off = p.aim;
       W.addZone({ kind: 'yx_lampring', owner: p, follow: p, x: p.x, y: p.y, r: 70, dur: 0.5, tick: 9, upd() {} });      // 每輪放燈的燈環
-      channel(W, p, 1.6, 0.5, (W2) => { off += 0.2; W2.addZone({ kind: 'yx_lampring', owner: p, follow: p, x: p.x, y: p.y, r: 70, aux: 1, dur: 0.5, tick: 9, upd() {} }); ring(W2, p, 8, 'yx_lantern', { speed: 460, dmg: wdmg(p) * 1.3, pierce: 1 + (s.pierce || 0), life: 1.5, r: 9, homing: 7, y: p.y - 30 }, off); }, null);
-      ring(W, p, 8, 'yx_lantern', { speed: 460, dmg: wdmg(p) * 1.3, pierce: 1 + (s.pierce || 0), life: 1.5, r: 9, homing: 7, y: p.y - 30 }, off);
+      channel(W, p, 1.6, 0.5, (W2) => { off += 0.2; W2.addZone({ kind: 'yx_lampring', owner: p, follow: p, x: p.x, y: p.y, r: 70, aux: 1, dur: 0.5, tick: 9, upd() {} }); ring(W2, p, 8, 'yx_lantern', { speed: 322, dmg: wdmg(p) * 1.3, pierce: 1 + (s.pierce || 0), life: 2.143, r: 9, homing: 7, y: p.y - 30 }, off); }, null);
+      ring(W, p, 8, 'yx_lantern', { speed: 322, dmg: wdmg(p) * 1.3, pierce: 1 + (s.pierce || 0), life: 2.143, r: 9, homing: 7, y: p.y - 30 }, off);
     },
   };
 };

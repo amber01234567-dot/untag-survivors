@@ -187,7 +187,8 @@ export default (K) => {
     },
     qq_drift(W, p) {       // 衝撞：雙段衝刺
       const s = p.weapons[0].s, R = s.ramR * p.st.area;
-      const go = (W2, q, second) => (W2.addZone({ kind: 'qq_drift', owner: q, x: q.x, y: q.y - 6, a: moveDir(q), len: 260 * (s.boostDist / 130), w: 96, r: 40, dur: 0.7, aux: second ? 1 : 0, tick: 9, upd() {} }), W2.addZone({ kind: 'qq_boost', owner: q, x: q.x, y: q.y, r: 85, dur: 0.4, tick: 9, upd() {} }), dash(q, moveDir(q), 260 * (s.boostDist / 130), 0.22, { dmg: s.dmg * s.boostMul * 1.4, hitR: R + 18, hitOpt: { kb: s.kb * 2.4, stun: 0.5 },
+      const go = (W2, q, second) => (W2.addZone({ kind: 'qq_drift', owner: q, x: q.x, y: q.y - 6, a: moveDir(q), len: 260 * (s.boostDist / 130), w: 96, r: 40, dur: 1, aux: second ? 1 : 0, tick: 9, upd() {} }), W2.addZone({ kind: 'qq_boost', owner: q, x: q.x, y: q.y, r: 85, dur: 0.4, tick: 9, upd() {} }), dash(q, moveDir(q), 260 * (s.boostDist / 130), 0.314, {      // 速度 -30%（時間拉長，距離不變）
+        dmg: s.dmg * s.boostMul * 1.4, hitR: R + 18, hitOpt: { kb: s.kb * 2.4, stun: 0.5 },
         onEnd(W3, r) { W3.emit('sh', 6); if (s.trail) W3.addZone({ kind: 'fire', owner: r, x: r.x, y: r.y, r: 62, dur: 2.5, tick: 0.4, dmg: s.dmg * 0.5, hitOpt: { quiet: true } }); if (!second && !r.down) channel(W3, r, 0.12, 9, () => {}, (W4) => go(W4, r, true)); } }));
       go(W, p, false);
     },

@@ -1,6 +1,6 @@
 // 分支技能專屬特效 — 第 A 組。只改這個檔就好，種類會自動登錄（見 src/fx/index.js）。
 // 繪製函式的 H = { FXS, disc, tinted, TAU, fx }；z / p 是快照裡的區域 / 子彈（z.p 為 0→1 的進度、z.r 半徑、z.a 角度、z.len 長度、z.aux 自訂整數）。
-// 這組負責：夏（琥珀熔岩＋岩塊）、狗企（毒綠＋暗紫煙）、庭哥（拳擊紅白漫畫衝擊）、少年（電光黃＋黑刺）、飛姐（霓虹洋紅準星）、嗯雞抖（紫外光稜鏡）。
+// 這組負責：夏（血紅＋墨黑＋白熱刃光）、狗企（毒綠＋暗紫煙）、庭哥（拳擊紅白漫畫衝擊）、少年（電光黃＋黑刺）、飛姐（霓虹洋紅準星）、嗯雞抖（紫外光稜鏡）。
 
 const ease = (p) => 1 - (1 - p) * (1 - p);
 const clamp01 = (v) => Math.max(0, Math.min(1, v));
@@ -61,25 +61,27 @@ export default {
   // ───────── 地面層 ─────────
   ground: {
     // ── 夏 ──
-    xia_hurricane(g, z, t, H) {        // 颶風斬：往內捲的琥珀旋風（夾著碎石與斧影）＋中央高速轉動的雙刃斧
-      const { FXS, disc } = H, fade = Math.min(1, z.p * 14, (1 - z.p) * 8);
-      if (FXS.xia_hurricane) { disc(g, FXS.xia_hurricane, z.x, z.y - 8, z.r * 1.12, -t * 5, fade * 0.92); add(g); disc(g, FXS.xia_hurricane, z.x, z.y - 8, z.r * 0.8, -t * 8 + 1, fade * 0.25); norm(g); }
-      if (FXS.xia_axewheel) disc(g, FXS.xia_axewheel, z.x, z.y - 10, Math.min(70, z.r * 0.45), t * 18, fade * 0.8);
-      if (Math.random() < 0.3) { const a = Math.random() * H.TAU; H.fx.spark(z.x + Math.cos(a) * z.r, z.y + Math.sin(a) * z.r * 0.86, 1, '#8a5a32', 90, 0.45, 4, false); }
+    xia_hurricane(g, z, t, H) {        // 颶風斬：血紅刃風高速旋轉（外圈斬擊弧＋內圈反轉）＋四道斧影
+      const { FXS, disc } = H, fade = Math.min(1, z.p * 14, (1 - z.p) * 8), R = z.r;
+      if (FXS.xia_hurricane) { disc(g, FXS.xia_hurricane, z.x, z.y - 8, R * 1.12, t * 9, fade * 0.95); add(g); disc(g, FXS.xia_hurricane, z.x, z.y - 8, R * 0.7, -t * 14 + 1.2, fade * 0.5); norm(g); }
+      if (FXS.xia_axewheel) disc(g, FXS.xia_axewheel, z.x, z.y - 8, R * 0.82, t * 12, fade * 0.9);
+      if (Math.random() < 0.5) { const a = Math.random() * H.TAU; H.fx.spark(z.x + Math.cos(a) * R, z.y + Math.sin(a) * R * 0.86, 1, Math.random() < 0.5 ? '#ff2a3a' : '#ffffff', 160, 0.35, 2.5); }
     },
-    xia_windup(g, z, t, H) {           // 斷頭斬蓄力：斧頭將要落下的位置先浮出裂痕，越來越亮
-      const cx = z.x + Math.cos(z.a) * 90, cy = z.y + Math.sin(z.a) * 90, k = z.p;
-      g.strokeStyle = `rgba(255,138,47,${0.35 + 0.5 * k})`; g.lineWidth = 3 + 3 * k; g.setLineDash([16, 10]); g.lineDashOffset = -t * 60;
-      g.beginPath(); g.ellipse(cx, cy, z.r, z.r * 0.86, 0, 0, H.TAU); g.stroke(); g.setLineDash([]);
-      g.fillStyle = `rgba(255,138,47,${0.1 + 0.15 * k})`; g.beginPath(); g.ellipse(cx, cy, z.r * k, z.r * 0.86 * k, 0, 0, H.TAU); g.fill();
-      if (H.FXS.xia_crater) { add(g); H.disc(g, H.FXS.xia_crater, cx, cy, z.r * (0.5 + 0.4 * k), z.a, 0.15 + 0.3 * k); norm(g); }
+    xia_windup(g, z, t, H) {           // 斷頭斬蓄力：前方浮出一道血紅預備斬線，越來越亮
+      const k = z.p, im = H.FXS.xia_crater, L = z.r * 2.4, cx = z.x + Math.cos(z.a) * 90, cy = z.y + Math.sin(z.a) * 90;
+      g.save(); g.translate(cx, cy); g.rotate(z.a);
+      g.strokeStyle = `rgba(255,40,60,${0.3 + 0.6 * k})`; g.lineWidth = 2 + 3 * k; g.setLineDash([22, 10]); g.lineDashOffset = -t * 90;
+      g.beginPath(); g.moveTo(-L / 2, 0); g.lineTo(L / 2, 0); g.stroke(); g.setLineDash([]);
+      if (im) { add(g); g.globalAlpha = 0.15 + 0.45 * k * k; const w = L * k, h = w * im.height / im.width; g.drawImage(im, -w / 2, -h / 2, w, h); }
+      g.restore();
     },
-    xia_crater(g, z, t, H) {           // 斷頭斬：地面被一斧劈開，裂縫透出熔岩光
+    xia_crater(g, z, t, H) {           // 斷頭斬：沿斬擊方向裂開一道血紅地裂，裂縫爆出白光
       const im = H.FXS.xia_crater; if (!im) return;
-      const e = ease(Math.min(1, z.p / 0.12)), fade = Math.min(1, (1 - z.p) * 3);
-      H.disc(g, im, z.x, z.y, z.r * (0.7 + 0.4 * e), z.a, fade);
-      if (z.p < 0.25) { add(g); H.disc(g, im, z.x, z.y, z.r * 1.1, z.a, (0.25 - z.p) * 3); norm(g); }
-      if (z.p < 0.12 && Math.random() < 0.7) H.fx.spark(z.x, z.y, 3, '#ffb35a', 260, 0.5, 4, true, 300);
+      const e = ease(Math.min(1, z.p / 0.1)), fade = Math.min(1, (1 - z.p) * 3), L = z.r * 2.6 * (0.4 + 0.6 * e), h = L * im.height / im.width * 2.4;
+      g.save(); g.translate(z.x, z.y); g.rotate(z.a); g.globalAlpha = fade; g.drawImage(im, -L / 2, -h / 2, L, h);
+      if (z.p < 0.3) { add(g); g.globalAlpha = (0.3 - z.p) * 3.3; g.drawImage(im, -L / 2, -h * 0.75, L, h * 1.5); }
+      g.restore();
+      if (z.p < 0.12 && Math.random() < 0.8) H.fx.spark(z.x, z.y, 3, Math.random() < 0.5 ? '#ff2a3a' : '#ffffff', 300, 0.4, 3, true, 320);
     },
     xia_roarwave(g, z, t, H) {         // 戰吼：鋸齒狀的吼聲衝擊波往外炸開
       const im = H.FXS.xia_roarwave; if (!im) return;
@@ -90,7 +92,7 @@ export default {
     xia_roaraura(g, z, t, H) {         // 戰吼減傷期間：腳下的蠻牛印，火舌晃動
       const im = H.FXS.xia_roaraura; if (!im) return;
       const fade = Math.min(1, z.p * 12, (1 - z.p) * 6), pulse = 1 + Math.sin(t * 7) * 0.05;
-      H.disc(g, im, z.x, z.y, z.r * pulse * (z.p < 0.08 ? 1.6 - z.p / 0.08 * 0.6 : 1), Math.sin(t * 1.5) * 0.15, fade * 0.85);
+      H.disc(g, im, z.x, z.y, z.r * 1.5 * pulse * (z.p < 0.08 ? 1.6 - z.p / 0.08 * 0.6 : 1), Math.sin(t * 1.5) * 0.15, fade * 0.85);
     },
     // ── 狗企 ──
     gq_toxburst(g, z, t, H) {          // 毒爆：每隻中毒的敵人身上炸出一團毒液
