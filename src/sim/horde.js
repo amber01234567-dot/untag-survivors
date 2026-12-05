@@ -287,7 +287,7 @@ export class HordeCtl {
       if (this.t >= this.nextHunt) {
         this.nextHunt += W.stage.huntEvery || 36;
         const left = this.huntN - this.hunted, live = W.enemies.filter((e) => !e.dead && e.hunt).length, k = Math.min(left - live, (W.n > 1 ? 2 : 1) + Math.floor(this.t / 150));      // 一開始一次一隻，越後面一次越多
-        if (k > 0) { const p = W.rng.pick(ps); for (let i = 0; i < k; i++) { const pt = this.ring(p, 520, 700); if (pt) { const e = spawnEnemy(W, this.pick(this.elitePool), pt.x, pt.y, { zone: 0, hpMul: 1.7 }); e.hunt = 1; e.isObj = true; } } W.emit('bn', '精英部隊出現', 'ELITE SQUAD', 0); W.emit('a', 'gate'); }
+        if (k > 0) { const p = W.rng.pick(ps); for (let i = 0; i < k; i++) { const pt = this.ring(p, 520, 700); if (pt) { const e = spawnEnemy(W, this.pick(this.elitePool), pt.x, pt.y, { zone: 0, hpMul: 1.4 }); e.hunt = 1; e.isObj = true; } } W.emit('bn', '精英部隊出現', 'ELITE SQUAD', 0); W.emit('a', 'gate'); }
       }
     }
     return false;
