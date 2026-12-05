@@ -8,7 +8,7 @@ import { EL, EL_IDS, SLOTS, ARMOR_SLOTS, MAX_STAR, DROP, gearId } from '../data/
 import { CHARMS, CHARM, CHARM_MAX, CHARM_PRICE, CHARM_DROP } from '../data/charms.js';
 import { SKIN, skinOnSale } from '../data/skins.js';
 import { SAVE_KEY, IS_TEST } from './config.js';
-import { BRANCHES, BRANCH_NODES, branchPoints, cleanAlloc } from '../data/branches.js';
+import { BRANCHES, branchPoints, cleanAlloc, allocSpent, nodeOpen } from '../data/branches.js';
 import { STAT, STAT_CAP, statPoints, cleanStats, applyStats } from '../data/stats.js';
 const KEY = SAVE_KEY;      // v3：新的存檔名稱，不讀寫現行版本的存檔
 export const SAVE_VERSION = 2;
@@ -88,8 +88,9 @@ export const save = {
   statReset(charId) { if (this.data.stats2) delete this.data.stats2[charId]; this.write(); },
   // ── 打法分支 ──
   branch(charId) { return cleanAlloc(charId, (this.data.branch || {})[charId], this.rank(charId)); },
-  branchLeft(charId) { return branchPoints(this.rank(charId)) - this.branch(charId).reduce((a, b) => a + b, 0); },
-  branchAdd(charId, i) { const a = this.branch(charId); if (!BRANCHES[charId] || this.branchLeft(charId) <= 0 || a[i] >= BRANCH_NODES) return false; a[i]++; (this.data.branch || (this.data.branch = {}))[charId] = a; this.write(); return true; },
+  branchLeft(charId) { return branchPoints(this.rank(charId)) - allocSpent(this.branch(charId)); },
+  // 在第 i 條分支的第 k 個節點加一級
+  branchAdd(charId, i, k) { const br = BRANCHES[charId], a = this.branch(charId); if (!br || !br[i] || !br[i].nodes[k] || this.branchLeft(charId) <= 0 || a[i][k] >= br[i].nodes[k].max || !nodeOpen(br[i], a[i], k)) return false; a[i][k]++; (this.data.branch || (this.data.branch = {}))[charId] = a; this.write(); return true; },
   branchReset(charId) { if (this.data.branch) delete this.data.branch[charId]; this.write(); },
   // 用雲端的存檔取代目前的（登入、換裝置、另一台裝置比較新時）
   replace(d) { try { this.data = sanitize(migrate(d)); if (!this.data.name) this.data.name = '玩家' + Math.floor(100 + Math.random() * 900); localStorage.setItem(KEY, JSON.stringify(this.data)); } catch (e) { /* 資料有問題就維持原狀 */ } },

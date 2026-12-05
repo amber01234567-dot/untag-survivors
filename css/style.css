@@ -690,13 +690,21 @@ body.touch #chat .cbtn span { display: none; }
 .brcol { border: 1px solid var(--line); border-top: 3px solid var(--c); background: rgba(8,10,16,.55); padding: 10px; display: flex; flex-direction: column; gap: 7px; }
 .brname { display: flex; align-items: center; justify-content: space-between; font-family: var(--serif); font-size: 17px; }
 .brdesc { font-size: 12px; min-height: 2.6em; }
-.brnode { display: flex; gap: 8px; align-items: flex-start; text-align: left; padding: 8px; border: 1px solid var(--line); background: rgba(255,255,255,.02); color: var(--dim); opacity: .6; }
-.brnode i { flex: none; width: 20px; height: 20px; line-height: 20px; text-align: center; font-style: normal; font-size: 12px; border: 1px solid currentColor; border-radius: 50%; }
-.brnode b { display: block; color: inherit; font-size: 13px; } .brnode span { display: block; font-size: 12px; line-height: 1.45; margin-top: 2px; }
-.brnode.sig i { border-radius: 3px; }
-.brnode.on { opacity: 1; color: var(--text); border-color: var(--c); background: color-mix(in srgb, var(--c) 14%, transparent); }
+.brprog { position: relative; height: 16px; border: 1px solid var(--line); background: rgba(0,0,0,.35); }
+.brprog div { height: 100%; background: color-mix(in srgb, var(--c) 55%, transparent); transition: width .15s; }
+.brprog span { position: absolute; inset: 0; text-align: center; font-size: 11px; line-height: 15px; color: var(--text); }
+.brnode { display: flex; gap: 8px; align-items: flex-start; text-align: left; padding: 7px 8px; border: 1px solid var(--line); background: rgba(255,255,255,.02); color: var(--dim); }
+.brnode > div { flex: 1; min-width: 0; }
+.brnode i { flex: none; width: 34px; line-height: 18px; text-align: center; font-style: normal; font-size: 11px; border: 1px solid currentColor; border-radius: 9px; }
+.brnode.kx i { border-radius: 3px; } .brnode.ks i { border-radius: 3px; border-width: 2px; font-weight: 700; }
+.brnode b { display: flex; justify-content: space-between; gap: 6px; color: inherit; font-size: 13px; } .brnode b u { text-decoration: none; font-weight: 400; font-size: 12px; opacity: .8; }
+.brnode span { display: block; font-size: 12px; line-height: 1.45; margin-top: 2px; } .brnode span em { display: block; font-style: normal; opacity: .6; }
+.brnode s { display: flex; gap: 3px; margin-top: 5px; text-decoration: none; } .brnode q { flex: 1; max-width: 26px; height: 4px; background: rgba(255,255,255,.14); } .brnode q.on { background: var(--c); } .brnode q::before, .brnode q::after { content: none; }
+.brnode.lock { opacity: .45; }
+.brnode.on { color: var(--text); border-color: color-mix(in srgb, var(--c) 60%, transparent); background: color-mix(in srgb, var(--c) 10%, transparent); }
 .brnode.on i { background: var(--c); color: #0a0c12; border-color: var(--c); }
-.brnode.next { opacity: 1; color: var(--text); border-style: dashed; border-color: var(--gold); cursor: pointer; }
+.brnode.full { border-color: var(--c); background: color-mix(in srgb, var(--c) 18%, transparent); }
+.brnode.next { color: var(--text); cursor: pointer; } .brnode.next:not(.on) { border-style: dashed; border-color: var(--gold); }
 .brnode.next:hover { background: rgba(226,181,62,.12); }
 @media (max-width: 760px) { .brgrid { grid-template-columns: 1fr; } .brdesc { min-height: 0; } }
 .brbtns { display: flex; gap: 8px; align-items: center; }

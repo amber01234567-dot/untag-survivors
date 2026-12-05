@@ -1,6 +1,7 @@
 // 平衡量測：依「打到這一章時玩家大概有什麼」的進度設定，讓機器人跑各章抽樣關卡，輸出通關率 / 時間 / 最低血量。
 // 用法：node tools/baltest.mjs [章節範圍=1-27] [關卡=1,4,B] [角色=...] [種子數=2] [人數=1] [難度=0]
 //   PROFILE=none|talent|full  覆寫進度設定（預設 auto：依章節）
+import { BRANCHES, cleanAlloc } from '../src/data/branches.js';
 import { World } from '../src/sim/world.js';
 import { STAGES } from '../src/data/chapters.js';
 import { CHARS } from '../src/data/characters.js';
@@ -31,8 +32,15 @@ function bonusOf(ch, charId) {
   if (pf.subs) b.subs = ['sub_blades', 'sub_lightning', 'sub_icering', 'sub_drum'];
   if (pf.charm) b.charm = pf.charm;
   if (process.env.ST) applyStats(b, Object.fromEntries(process.env.ST.split(',').map((x) => { const [k, v] = x.split(':'); return [k, +v]; })));      // 素質配點：ST=str:60,vit:60
-  if (process.env.BR !== undefined) { b.br = [0, 0, 0]; b.br[+process.env.BR] = 4; }      // 打法分支：指定分支點滿
+  if (process.env.BR !== undefined) b.br = fullAlloc(charId, process.env.BR);      // 打法分支：BR=0 點滿第一條；BR=0+1 第一條點滿、其餘點數投第二條（共 40 點）
   return b;
+}
+function fullAlloc(charId, spec) {
+  if (!BRANCHES[charId]) return [];
+  const [a, b2] = String(spec).split('+').map(Number), al = BRANCHES[charId].map((b) => b.nodes.map(() => 0));
+  al[a] = BRANCHES[charId][a].nodes.map((n) => n.max);
+  if (b2 !== undefined && !isNaN(b2)) { let left = 13; al[b2] = BRANCHES[charId][b2].nodes.map((n) => { const v = n.req <= 13 - left ? Math.min(n.max, left) : 0; left -= v; return v; }); }
+  return cleanAlloc(charId, al, 39);
 }
 function run(stage, chars, ch, seed) {
   const W = new World({ stage, diff: +diff, seed, el: CHAPTER_EL[ch], players: chars.map((c, i) => ({ id: i, name: 'b' + i, charId: c, bonus: bonusOf(ch, c) })) });

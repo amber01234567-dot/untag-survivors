@@ -45,7 +45,7 @@ export function recalc(p) {
     xp: 1 + b.xp, heal: 1 + (b.healMul || 0), ultRate: 1 + b.ult, haste: 1 + (b.haste || 0), dotMul: 1 + (b.dotMul || 0),
   };
   if (b.regenPct) s.regen += d.hp * (1 + b.hp) * b.regenPct;
-  { const t = p.bm ? p.bm.st : {}; s.maxHp *= 1 + (t.hp || 0); s.speed *= 1 + (t.speed || 0); s.dmg += t.dmg || 0; s.cd *= 1 - (t.cd || 0); s.area += t.area || 0; s.crit += t.crit || 0; s.critDmg += t.critDmg || 0; s.armor += t.armor || 0; }
+  { const t = p.bm ? p.bm.st : {}; s.maxHp *= 1 + (t.hp || 0); s.speed *= 1 + (t.speed || 0); s.dmg += t.dmg || 0; s.cd *= 1 - (t.cd || 0); s.area += t.area || 0; s.crit += t.crit || 0; s.critDmg += t.critDmg || 0; s.armor += t.armor || 0; s.haste += t.haste || 0; s.ultRate += t.ult || 0; s.dotMul += t.dot || 0; if (t.regenPct) s.regen += s.maxHp * t.regenPct; }
   for (const id in p.passives) PASSIVES[id].apply(s, p.passives[id]);
   const gs = p.gs;
   if (gs && gs.acc === 'gold') s.dmg += ACC.gold.dmg * gs.accMul;

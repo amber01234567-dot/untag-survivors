@@ -248,6 +248,10 @@ export class World {
     if (p && p.bf) {      // 打法分支
       if (p.bf.bossDmg && (e.def.boss || e.elite)) d *= 1 + p.bf.bossDmg;
       if (p.bf.berserk) d *= 1 + p.bf.berserk * (1 - Math.max(0, p.hp) / p.st.maxHp);
+      if (p.bf.stunDmg && e.stunT > 0) d *= 1 + p.bf.stunDmg;
+      if (p.bf.dotDmg && e.dotT > 0) d *= 1 + p.bf.dotDmg;
+      if (p.bf.fullDmg && e.hp >= e.maxHp * 0.9) d *= 1 + p.bf.fullDmg;
+      if (p.bf.farDmg && dist2(p.x, p.y, e.x, e.y) > 300 * 300) d *= 1 + p.bf.farDmg;
     }
     if (p && (o && o.crit || this.rng.next() < p.st.crit + (o && o.critAdd || 0))) { d *= p.st.critDmg; crit = true; }
     if (this.el) { if (p && p.gs) d *= advMul(p.gs, this.el); if (p) for (const w of p.weapons) if (w.def.sub && w.def.el && BEATS[w.def.el] === this.el) d *= 1.01;      // 屬性副武器：對被克制的怪 +1%
@@ -257,6 +261,7 @@ export class World {
       if (p.bf.lifesteal && !p.down) { const now = this.time; if (now - (p.lsT || 0) >= 1) { p.lsT = now; p.lsN = 0; } const cap = p.st.maxHp * 0.06, h = Math.min(d * p.bf.lifesteal, cap - (p.lsN || 0)); if (h > 0) { p.lsN = (p.lsN || 0) + h; p.hp = Math.min(p.st.maxHp, p.hp + h); } }      // 吸血：每秒最多回 6% 生命
       if (p.bf.execute && !e.dead && !e.def.boss && !e.def.structure && e.hp < e.maxHp * p.bf.execute * (e.elite ? 0.5 : 1)) { this.emit('t', e.x | 0, (e.y - e.r - 8) | 0, '處決', 3); this.damageEnemy(e, e.hp + 1, p, true, { quiet: true }); }
       if (p.bf.killHaste && e.dead) addBuff(p, 'killrage', { t: 3, haste: p.bf.killHaste });
+      if (p.bf.killHeal && e.dead && !p.down) p.hp = Math.min(p.st.maxHp, p.hp + p.st.maxHp * p.bf.killHeal);
     }
     if (p && p.gs && p.gs.acc && !e.dead && !(o && o.noEl)) this.accProc(p, e, d);
   }
@@ -341,7 +346,8 @@ export class World {
   }
   damagePlayer(p, amount, src) {
     if (p.down || p.gone || p.invuln > 0 || p.jump) return;
-    if (p.bonus.dodge && this.rng.next() < p.bonus.dodge) { this.emit('t', p.x | 0, (p.y - 60) | 0, '閃避', 1); return; }
+    const dodge = (p.bonus.dodge || 0) + (p.bf && p.bf.dodge || 0);
+    if (dodge && this.rng.next() < dodge) { this.emit('t', p.x | 0, (p.y - 60) | 0, '閃避', 1); return; }
     let foeRes = 0;
     if (this.foe) { foeRes = Math.min(0.75, (p.gs && p.gs.resist[this.el]) || 0); amount *= (1 + (this.foe.dmg || 0)) * (1 - foeRes); }      // 屬性怪：金屬性較痛；同屬性防具減傷
     amount = Math.max(1, amount - p.st.armor);
@@ -350,6 +356,7 @@ export class World {
       if (p.bf && p.bf.lowDr && p.hp < p.st.maxHp * 0.3 && p.bf.lowDr > dr) dr = p.bf.lowDr;
       let g = 0; for (const q of this.players) if (q !== p && q.guardV && !q.down && !q.gone && dist2(p.x, p.y, q.x, q.y) <= q.guardR * q.guardR && q.guardV > g) g = q.guardV;
       if (dr || g) amount = Math.max(1, amount * (1 - dr) * (1 - g));
+      if (p.bf && p.bf.dr) amount = Math.max(1, amount * (1 - p.bf.dr));
       if (p.bonus.bigHit && amount > p.st.maxHp * 0.25) amount *= 1 - p.bonus.bigHit; }      // 體質里程碑「不屈」
     // 夜梟的守護連結：一部分傷害轉給夜梟（他只吃其中一部分，而且不會因此倒地）
     if (p.ward && p.ward.t >= this.time) { const s2 = p.ward.src; if (s2 && !s2.down && !s2.gone) { const sh = amount * p.ward.share; amount -= sh; const c = sh * p.ward.cost; if (s2.shield > 0) { const a = Math.min(s2.shield, c); s2.shield -= a; s2.hp = Math.max(1, s2.hp - (c - a)); } else s2.hp = Math.max(1, s2.hp - c); s2.stats.taken += c; s2.stats.guard = (s2.stats.guard || 0) + sh; s2.hurt = Math.max(s2.hurt, 0.1); } }

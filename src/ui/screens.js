@@ -3,7 +3,7 @@ import { CHARS, CHAR_LIST, ROLES, MASTERY } from '../data/characters.js';
 import { cloud } from '../net/cloud.js';
 import { IS_TEST } from '../core/config.js';
 import { STATS, STAT_CAP, MILESTONE, LEVEL_CAP, statPoints } from '../data/stats.js';
-import { BRANCHES, BRANCH_NODES, branchPoints, nextPointRank } from '../data/branches.js';
+import { BRANCHES, BRANCH_MAX, branchPoints, nodeOpen as brOpen } from '../data/branches.js';
 import { Plaza } from './plaza.js';
 import { WEAPONS, EVO_NEED, SUB_WEAPONS } from '../data/weapons.js';
 import { PASSIVES } from '../data/upgrades.js';
@@ -135,7 +135,7 @@ export class Screens {
         case 'goshop': this.back = 'loadout'; this.shopTab = v; this.show('shop'); if (v === 'skin') this.loadSkinPics(); break;
         case 'backup': this.back = 'home'; this.bkMsg = ''; this.acMsg = ''; this.acCode = ''; this.show('backup'); break;
         case 'plaza': this.back = 'home'; this.show('plaza'); break;
-        case 'bradd': if (save.branchAdd(save.data.char, +v)) { sfx('click'); if (ses.lobby.players.length) ses.updateMe(); } this.refresh(); break;
+        case 'bradd': if (save.branchAdd(save.data.char, +v.split(':')[0], +v.split(':')[1])) { sfx('click'); if (ses.lobby.players.length) ses.updateMe(); } this.refresh(); break;
         case 'testrank': if (save.testRank(v === '1')) { app.toast(v === '1' ? '測試：全角色等級已調滿' : '測試：等級已歸零'); if (ses.lobby.players.length) ses.updateMe(); } this.refresh(); break;
         case 'stadd': { const [id, n] = v.split(':'); if (save.statAdd(save.data.char, id, +n)) { sfx('click'); if (ses.lobby.players.length) ses.updateMe(); } this.refresh(); break; }
         case 'streset': save.statReset(save.data.char); if (ses.lobby.players.length) ses.updateMe(); this.refresh(); break;
@@ -366,16 +366,24 @@ export class Screens {
         </div>`; }).join('')}</div>
         <div class="dim" style="font-size:12px;padding:6px 2px">素質點每隻角色各自計算。每項每累積 ${MILESTONE} 點會獲得一個里程碑效果。隨時能免費重置。</div>`;
     } else if (tab === 'branch') {
-      const br = BRANCHES[cid], al = save.branch(cid), left = save.branchLeft(cid), rank = save.rank(cid), total = branchPoints(rank), nx = nextPointRank(rank);
+      const br = BRANCHES[cid], al = save.branch(cid), left = save.branchLeft(cid), rank = save.rank(cid), total = branchPoints(rank);
       const TYPE_COL = { 輸出: '#e2574c', 範圍: '#ff9a3c', 控場: '#5ab8ff', 坦: '#9aa7b8', 召喚: '#b56bff', 支援: '#5dff9d', 機動: '#2de2e6' };
+      const KIND = { b: '基礎', x: '專屬', s: '流派' };
+      const node = (b, i, n, k) => {
+        const lv = al[i][k], spent = al[i].reduce((x, y) => x + y, 0), open = brOpen(b, al[i], k), full = lv >= n.max, can = open && !full && left > 0;
+        const txt = !lv ? n.desc(1) : full ? n.desc(lv) : `${n.desc(lv)}<em>下一級：${n.desc(lv + 1)}</em>`;
+        return `<button class="brnode k${n.kind} ${lv ? 'on' : ''} ${full ? 'full' : ''} ${can ? 'next' : ''} ${open ? '' : 'lock'}" ${can ? `data-a="bradd" data-v="${i}:${k}"` : 'disabled'}>
+          <i>${KIND[n.kind]}</i><div><b>${n.name}<u>${lv} / ${n.max}</u></b><span>${open ? txt : `這條分支再投入 ${n.req - (spent - lv)} 點後開放<em>${n.desc(1)}</em>`}</span><s>${Array.from({ length: n.max }, (_, x) => `<q class="${x < lv ? 'on' : ''}"></q>`).join('')}</s></div></button>`;
+      };
       body = !br ? '<div class="dim" style="padding:20px">這隻角色的打法分支還在製作中。</div>' : `
-        <div class="brhead"><div>分支點數　<b class="gold">${left}</b> / ${total}　<span class="dim">${nx ? `Lv ${nx + 1} 再得 1 點` : '已取得全部點數'}</span></div><span class="brbtns">${IS_TEST ? `<button class="btn small testbtn" data-a="testrank" data-v="${rank >= LEVEL_CAP - 1 ? 0 : 1}">測試：${rank >= LEVEL_CAP - 1 ? '等級歸零' : '全角色等級調滿'}</button>` : ''}<button class="btn small ghost" data-a="brreset" ${al.some((n) => n) ? '' : 'disabled'}>重置（免費）</button></span></div>
-        <div class="brgrid">${br.map((b, i) => `<div class="brcol" style="--c:${TYPE_COL[b.type] || 'var(--gold)'}">
+        <div class="brhead"><div>分支點數　<b class="gold">${left}</b> / ${total}　<span class="dim">${rank + 1 < LEVEL_CAP ? '每升一級得 1 點' : '已取得全部點數'}</span></div><span class="brbtns">${IS_TEST ? `<button class="btn small testbtn" data-a="testrank" data-v="${rank >= LEVEL_CAP - 1 ? 0 : 1}">測試：${rank >= LEVEL_CAP - 1 ? '等級歸零' : '全角色等級調滿'}</button>` : ''}<button class="btn small ghost" data-a="brreset" ${total - left ? '' : 'disabled'}>重置（免費）</button></span></div>
+        <div class="brgrid">${br.map((b, i) => { const spent = al[i].reduce((x, y) => x + y, 0); return `<div class="brcol" style="--c:${TYPE_COL[b.type] || 'var(--gold)'}">
           <div class="brname"><b>${b.name}</b><span class="tag" style="--c:${TYPE_COL[b.type] || 'var(--gold)'}">${b.type}</span></div>
           <div class="dim brdesc">${b.desc}</div>
-          ${b.nodes.map((n, k) => { const on = k < al[i], next = k === al[i] && left > 0; return `<button class="brnode ${on ? 'on' : ''} ${next ? 'next' : ''} ${k >= 2 ? 'sig' : ''}" ${next ? `data-a="bradd" data-v="${i}"` : 'disabled'}><i>${k + 1}</i><div><b>${n.name}</b><span>${n.desc}</span></div></button>`; }).join('')}
-        </div>`).join('')}</div>
-        <div class="dim" style="font-size:12px;padding:4px 2px">每條分支要照順序點。前兩個是基礎強化，後兩個會改變這隻角色的武器、技能或寶具。不同分支可以混著點，隨時能免費重置。</div>`;
+          <div class="brprog"><div style="width:${spent / BRANCH_MAX * 100}%"></div><span>${spent} / ${BRANCH_MAX}</span></div>
+          ${b.nodes.map((n, k) => node(b, i, n, k)).join('')}
+        </div>`; }).join('')}</div>
+        <div class="dim" style="font-size:12px;padding:4px 2px">每點一下加一級。基礎節點可以直接點；專屬與流派節點要在同一條分支投入足夠點數才會開放。滿級 ${LEVEL_CAP} 點，最多點滿一條半，不同分支可以混著點，隨時能免費重置。</div>`;
     } else if (tab === 'weapon') {
       body = `<div class="kit">${icon('icons/w_' + w.id, w.glyph, col)}<div><b>${w.name}</b>　<span class="dim">專屬武器・自動攻擊</span><ul class="lvlist">${w.lv.map((l, i) => `<li data-l="${i + 2}">${l[0]}</li>`).join('')}</ul></div></div>
         ${evoKit(w, cid)}
