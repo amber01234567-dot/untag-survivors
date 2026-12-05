@@ -762,7 +762,7 @@ export class Renderer {
     const k = ZONE_KINDS[z.k], ca = Math.cos(z.a), sa = Math.sin(z.a);
     if (k === 'dashtrail') {                       // 二段衝鋒斬：衝刺殘影，沿路徑延伸後淡出
       const im = FXS.ll_dashtrail; if (!im) return;
-      const grow = Math.min(1, z.p / 0.35), fade = Math.min(1, (1 - z.p) * 2.2), L = z.len * grow + 60, h = z.w * (z.aux ? 1.25 : 1);
+      const grow = Math.min(1, z.p / 0.55), fade = Math.min(1, (1 - z.p) * 2.8), L = z.len * grow + 60, h = z.w * (z.aux ? 1.25 : 1);
       g.save(); g.translate(z.x, z.y); g.rotate(z.a); g.globalCompositeOperation = 'lighter'; g.globalAlpha = fade; g.drawImage(im, -30, -h / 2, L, h); g.restore(); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
       return;
     }

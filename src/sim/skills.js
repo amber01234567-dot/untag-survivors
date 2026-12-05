@@ -248,9 +248,9 @@ export const SKILLS = {
   },
   // ═════ 一般技能與寶具 ═════
   // ── 老劉 ──
-  ll_charge(W, p) {
+  ll_charge(W, p, dt = 0.22) {
     const a = moveDir(p), f = p.bf;
-    dash(p, a, 280 * (1 + (f.ll_dist || 0)), 0.22, { dmg: wdmg(p) * 2.5 * (1 + (f.ll_dashDmg || 0)), hitR: 60, hitOpt: { kb: 200 }, onEnd: (W2, q) => {
+    dash(p, a, 280 * (1 + (f.ll_dist || 0)), dt, { dmg: wdmg(p) * 2.5 * (1 + (f.ll_dashDmg || 0)), hitR: 60, hitOpt: { kb: 200 }, onEnd: (W2, q) => {
       if (f.ll_spin) { swing(W2, q, q.aim, 150 * q.st.area, TAU, wdmg(q) * f.ll_spin, { kb: 260, fx: 0, stun: f.ll_spin >= 4.5 ? 0.6 : 0 }); W2.emit('sh', 5); }      // 分支：收刀迴旋
       if (f.ll_rush) addBuff(q, 'rush', { t: 3, haste: f.ll_rush, crit: f.ll_rushCrit });
       if (f.ll_inv) q.invuln = Math.max(q.invuln, f.ll_inv);                                                             // 分支：乘勝追擊
@@ -260,9 +260,9 @@ export const SKILLS = {
   // 分支技能
   ll_charge2(W, p) {      // 衝鋒：二段衝鋒斬
     const a = moveDir(p), len = 280 * (1 + (p.bf.ll_dist || 0)), second = !!p.sk2;
-    SKILLS.ll_charge(W, p);
-    W.addZone({ kind: 'dashtrail', owner: p, x: p.x, y: p.y - 10, a, len, w: 90, r: 40, aux: second ? 1 : 0, dur: 0.5, tick: 9, upd() {} });      // 衝刺殘影（第二段尾端多一個十字斬痕）
-    if (!second) { p.sk2 = 1; p.skillCd = 0.45; } else p.sk2 = 0;
+    SKILLS.ll_charge(W, p, 0.44);      // 衝刺時間加倍＝速度減半
+    W.addZone({ kind: 'dashtrail', owner: p, x: p.x, y: p.y - 10, a, len, w: 90, r: 40, aux: second ? 1 : 0, dur: 0.8, tick: 9, upd() {} });      // 衝刺殘影（第二段尾端多一個十字斬痕）
+    if (!second) { p.sk2 = 1; p.skillCd = 0.6; } else p.sk2 = 0;
   },
   ll_iai(W, p) {          // 劍氣：拔刀斬
     addBuff(p, 'iai', { t: 0.45, speed: -0.6 });
