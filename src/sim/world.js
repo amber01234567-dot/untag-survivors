@@ -357,11 +357,13 @@ export class World {
       let g = 0; for (const q of this.players) if (q !== p && q.guardV && !q.down && !q.gone && dist2(p.x, p.y, q.x, q.y) <= q.guardR * q.guardR && q.guardV > g) g = q.guardV;
       if (dr || g) amount = Math.max(1, amount * (1 - dr) * (1 - g));
       if (p.bf && p.bf.dr) amount = Math.max(1, amount * (1 - p.bf.dr));
-      if (p.bonus.bigHit && amount > p.st.maxHp * 0.25) amount *= 1 - p.bonus.bigHit; }      // 體質里程碑「不屈」
+      if (p.bonus.bigHit && amount > p.st.maxHp * 0.25) amount *= 1 - p.bonus.bigHit;
+      if (p.bf && p.bf.shieldDr && p.shield > 0) amount = Math.max(1, amount * (1 - p.bf.shieldDr)); }      // 分支：有護盾時減傷      // 體質里程碑「不屈」
     // 夜梟的守護連結：一部分傷害轉給夜梟（他只吃其中一部分，而且不會因此倒地）
     if (p.ward && p.ward.t >= this.time) { const s2 = p.ward.src; if (s2 && !s2.down && !s2.gone) { const sh = amount * p.ward.share; amount -= sh; const c = sh * p.ward.cost; if (s2.shield > 0) { const a = Math.min(s2.shield, c); s2.shield -= a; s2.hp = Math.max(1, s2.hp - (c - a)); } else s2.hp = Math.max(1, s2.hp - c); s2.stats.taken += c; s2.stats.guard = (s2.stats.guard || 0) + sh; s2.hurt = Math.max(s2.hurt, 0.1); } }
     // 鍋妹的反震
-    if (p.thorn && !(p.thornCd > this.time)) { p.thornCd = this.time + 0.35; this.aoe(p.x, p.y, p.thornR, p.thorn, p, { kb: 180, stun: p.thornStun, noFx: true }); this.addZone({ kind: 'wokclang', owner: p, x: p.x, y: p.y, r: p.thornR, dur: 0.3, tick: 9, upd() {} }); this.emit('a', 'clang'); }
+    if (p.thorn && !(p.thornCd > this.time)) { p.thornCd = this.time + 0.35 * (1 - (p.bf && p.bf.gm_quick || 0)); if (p.bf && p.bf.gm_thornHeal) p.hp = Math.min(p.st.maxHp, p.hp + p.st.maxHp * p.bf.gm_thornHeal);      // 分支：以牙還牙
+      this.aoe(p.x, p.y, p.thornR, p.thorn, p, { kb: 180, stun: p.thornStun, noFx: true }); this.addZone({ kind: 'wokclang', owner: p, x: p.x, y: p.y, r: p.thornR, dur: 0.3, tick: 9, upd() {} }); this.emit('a', 'clang'); }
     if (this.foe) this.foeDebuff(p, amount, 1 - foeRes);
     if (p.shield > 0) { const a = Math.min(p.shield, amount); p.shield -= a; amount -= a; }
     if (amount <= 0) return;
@@ -568,6 +570,7 @@ export class World {
       });
     }
     if (z.heal || z.buff) this.playersIn(z.x, z.y, z.r, (q) => { if (z.heal) this.heal(q, z.heal * z.tick, p); if (z.buff) addBuff(q, z.kind, z.buff); });
+    if (z.kind === 'dragonfire' && p && p.bf && p.bf.nf_lord) this.playersIn(z.x, z.y, z.r, (q) => this.heal(q, q.st.maxHp * p.bf.nf_lord * z.tick, p));      // 分支：燎原
   }
 
   // ───────── 召喚物 ─────────
@@ -692,7 +695,9 @@ export class World {
     this.pickups.delete(g.id);
     switch (g.type) {
       case 'g': this.giveXp(g.v * p.st.xp); break;
-      case 'c': this.coins += g.v * (p.st.coinMul || 1); this.emit('a', 'coin'); break;
+      case 'c': this.coins += g.v * (p.st.coinMul || 1); this.emit('a', 'coin');
+        if (p.bf && p.bf.lk_rich) { p.richN = Math.min(5, (p.buffs.rich ? p.richN || 0 : 0) + 1); addBuff(p, 'rich', { t: 4, dmg: p.bf.lk_rich * p.richN }); }      // 分支：財源滾滾
+        break;
       case 'h': this.heal(p, (g.v + p.st.maxHp * 0.12) * (1 + (p.bonus.pick || 0)), null); this.emit('a', 'heal'); break;
       case 'k': this.heal(p, g.v, g.src || null); addBuff(p, 'food', { t: 7, haste: g.buff || 0.15, dmg: g.bdmg || 0 }); this.emit('a', 'heal'); break;
       case 'm': for (const o of this.pickups.values()) if (o.type === 'g' || o.type === 'c') this.attract(o, p); this.emit('t', p.x | 0, (p.y - 60) | 0, '磁力吸收！', 1); break;

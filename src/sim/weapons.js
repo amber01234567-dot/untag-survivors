@@ -122,7 +122,8 @@ export const BEH = {
   shield(W, p, w, dt) {
     const s = w.s, hold = p.buffs.hold;
     p.tauntR = (hold ? 460 : s.tauntR) * (p.st.area * 0.5 + 0.5);
-    p.guardR = s.guardR * (p.st.area * 0.5 + 0.5); p.guardV = s.guardV;
+    p.guardR = s.guardR * (p.st.area * 0.5 + 0.5); p.guardV = s.guardV + (hold && p.bf.gm_wall ? p.bf.gm_wall : 0);
+    if (hold && p.bf.gm_wallHeal && !p.down) p.hp = Math.min(p.st.maxHp, p.hp + p.st.maxHp * p.bf.gm_wallHeal * dt);      // 分支：不動如山
     p.thorn = s.thorn * s.dmg; p.thornR = s.thornR; p.thornStun = s.thornStun || 0;
     if (!w.zone || w.zone.dead) w.zone = W.addZone({ kind: 'wokguard', owner: p, follow: p, r: p.guardR, dur: 1e9, tick: 9, upd() {} });
     w.zone.r = p.guardR; w.zone.aux = p.down ? 1 : 0;
@@ -142,6 +143,8 @@ export const BEH = {
       for (const q of w.links) { q.ward = { src: p, t: W.time + 0.6, share: s.share, cost: s.shareCost }; if (s.linkRegen) addBuff(q, 'lamp', { t: 0.6, regen: s.linkRegen * p.st.heal }); }
       for (const q of w.links) W.emit('l', p.x | 0, (p.y - 34) | 0, q.x | 0, (q.y - 28) | 0, 8);      // 守護連結：持續的羽光鎖鏈
       if (!w.links.length && p.shield > 0) addBuff(p, 'vigil', { t: 0.5, dmg: s.soloDmg });       // 單人：有護盾時傷害提升
+      if (!w.links.length && p.bf.yx_solo) addBuff(p, 'vigilDr', { t: 0.5, dr: p.bf.yx_solo });      // 分支：心燈相連（沒有連結對象時減傷）
+      if (p.bf.yx_blade && p.shield > 0) addBuff(p, 'featherBlade', { t: 0.5, dmg: p.bf.yx_blade });      // 分支：盾中利刃
     }
     w.st = (w.st === undefined ? 3 : w.st) - dt;
     if (w.st <= 0) {                               // 定期的小護盾（單人時也有，才吃得到上面的加成）
@@ -210,7 +213,7 @@ export const BEH = {
     w.pt = s.purrCd * p.st.cd;
     const R = s.purrR * p.st.area;
     for (const [x, y] of [[c.x, c.y], [p.x, p.y]]) { W.emit('r', x | 0, y | 0, R | 0, 2); }
-    for (const q of W.players) if (!q.gone && !q.down && (dist2(q.x, q.y, c.x, c.y) <= R * R || dist2(q.x, q.y, p.x, p.y) <= R * R)) { W.heal(q, s.purrHeal * 3, p); if (s.purrHaste) addBuff(q, 'purr', { t: 4, haste: s.purrHaste }); }
+    for (const q of W.players) if (!q.gone && !q.down && (dist2(q.x, q.y, c.x, c.y) <= R * R || dist2(q.x, q.y, p.x, p.y) <= R * R)) { W.heal(q, s.purrHeal * 3, p); if (s.purrHaste) addBuff(q, 'purr', { t: 4, haste: s.purrHaste }); if (p.bf.xs_purrShield) q.shield = Math.min(q.st.maxHp * 0.4, q.shield + q.st.maxHp * p.bf.xs_purrShield); }
   },
   // 進化：幽冥骷髏 —— 一顆大骷髏自己追著敵群啃咬（不會離主人太遠）
   skull(W, p, w, dt) {
@@ -511,7 +514,7 @@ export const BEH = {
     const done = new Set();
     for (const c of w.cs) {
       W.emit('r', c.x | 0, c.y | 0, s.purrR | 0, 2);
-      W.playersIn(c.x, c.y, s.purrR, (q) => { if (done.has(q)) return; done.add(q); W.heal(q, s.purrHeal, p); if (s.purrHaste) addBuff(q, 'purr', { t: 4, haste: s.purrHaste }); });
+      W.playersIn(c.x, c.y, s.purrR, (q) => { if (done.has(q)) return; done.add(q); W.heal(q, s.purrHeal, p); if (s.purrHaste) addBuff(q, 'purr', { t: 4, haste: s.purrHaste }); if (p.bf.xs_purrShield) q.shield = Math.min(q.st.maxHp * 0.4, q.shield + q.st.maxHp * p.bf.xs_purrShield); });      // 分支：呼嚕護體
     }
   },
 
@@ -541,13 +544,14 @@ export const BEH = {
     if (!w.zone || w.zone.dead) w.zone = W.addZone({ kind: 'aura', owner: p, follow: p, r, dur: 1e9, tick: 9, upd() {} });
     w.zone.r = r;
     w.at = (w.at || 0) - dt;
-    if (w.at <= 0 && !p.down) { w.at = 0.4; W.playersIn(p.x, p.y, r, (q) => addBuff(q, 'dragon', { t: 0.9, dmg: s.buffDmg, haste: s.buffHaste })); }
+    if (w.at <= 0 && !p.down) { w.at = 0.4; W.playersIn(p.x, p.y, r, (q) => addBuff(q, 'dragon', { t: 0.9, dmg: s.buffDmg, haste: s.buffHaste, dr: p.bf.nf_scale || 0 })); }      // 分支：龍之鱗
     w.t -= dt * bHaste(p);
     if (w.t > 0) return;
     const tgt = W.nearestEnemy(p.x, p.y, s.range);
     if (!tgt) return;
     w.t = s.cd * p.st.cd; p.atkN++;
     const a = Math.atan2(tgt.y - p.y, tgt.x - p.x); p.atkA = a;
+    if (s.trail && (w.tn = (w.tn || 0) + 1) % s.trail === 0) W.addZone({ kind: 'fire', owner: p, x: tgt.x, y: tgt.y, r: 56 * p.st.area * (s.trailR || 1), dur: 2.5, tick: 0.4, dmg: s.dmg * 0.35, hitOpt: { quiet: true, dot: 6, dotEl: 1, dotDur: 2, slow: s.trailSlow || 0, slowDur: 0.6 } });      // 分支：火種
     if (s.dragon) {                               // 進化：真龍顯現 —— 手臂上的小火龍朝敵人吐出扇形龍息
       const bx = p.x + Math.cos(a) * 22, by = p.y - 22 + Math.sin(a) * 14, ba = Math.atan2(tgt.y - by, tgt.x - bx), R = s.breathR * p.st.area;
       swingFrom(W, p, bx, by, ba, R, s.breathArc, s.dmg, { dot: s.dot, dotEl: 1, dotDur: s.dotDur, kb: 60 });
@@ -800,6 +804,7 @@ export function plantMine(W, p, x, y, s, small) {
 // 丟出一個誘餌：吸引敵人，結束時爆炸
 export function throwDecoy(W, p, x, y, s, mark) {
   const r = s.decoyR * p.st.area;
+  if (s.tornado && p.bf && p.bf.lk_mark) mark = true;
   if (s.tornado) {                               // 進化：鈔票龍捲風 —— 會慢慢追著敵群移動、吸入並絞切
     const d = W.addDecoy(x, y, r, s.decoyDur);
     const z = W.addZone({ kind: 'cashnado', owner: p, x, y, r: r * 0.42, dur: s.decoyDur, tick: 0.22, pull: 170, dmg: s.boomDmg * 0.04, hitOpt: { quiet: true, mark: mark ? 0.7 : 0 },
@@ -809,15 +814,17 @@ export function throwDecoy(W, p, x, y, s, mark) {
         zz.tk -= dt; if (zz.tk <= 0) { zz.tk += zz.tick; W2.zoneTick(zz); }
       },
       onEnd(W2, zz) {
-        W2.aoe(zz.x, zz.y, s.boomR * p.st.area * 1.3, s.boomDmg, p, { fx: 1, kb: 240 });
+        W2.aoe(zz.x, zz.y, s.boomR * p.st.area * 1.3, s.boomDmg, p, { fx: 1, kb: 240, stun: (p.bf && p.bf.lk_stun) || 0 });
         for (let i = 0; i < (s.coins || 0); i++) W2.drop('c', zz.x + W2.rng.range(-40, 40), zz.y + W2.rng.range(-40, 40), 2);
       } });
     return z;
   }
   W.addDecoy(x, y, r, s.decoyDur);
+  mark = mark || !!(p.bf && p.bf.lk_mark);      // 分支：鈔能力（所有誘餌都標記）
+  const stun = (p.bf && p.bf.lk_stun) || 0;
   return W.addZone({ kind: 'decoy', owner: p, x, y, r, dur: s.decoyDur, tick: 0.5, dmg: 0, hitOpt: mark ? { mark: 0.7, quiet: true } : null,
     onEnd(W2, z) {
-      W2.aoe(z.x, z.y, s.boomR * p.st.area, s.boomDmg, p, { fx: 1, kb: 200 });
+      W2.aoe(z.x, z.y, s.boomR * p.st.area, s.boomDmg, p, { fx: 1, kb: 200, stun });
       for (let i = 0; i < (s.coins || 0); i++) W2.drop('c', z.x + W2.rng.range(-30, 30), z.y + W2.rng.range(-30, 30), 2);
     } });
 }

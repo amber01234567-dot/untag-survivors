@@ -194,6 +194,7 @@ export function updatePlayer(W, p, dt) {
 
   // 主動技能 / 寶具
   p.skillCd -= dt;
+  if (p.bf.xs_rage && !p.down) { p.xsRageT = (p.xsRageT === undefined ? p.bf.xs_rage : p.xsRageT) - dt; if (p.xsRageT <= 0) { p.xsRageT = p.bf.xs_rage; addBuff(p, 'catrage', { t: 2.5 }); } }      // 分支（小順子・貓貓暴動）：定期自動狂暴
   if ((p.in.k & 1) && p.skillCd <= 0 && !p.jump && !p.dash) {
     p.skillCd = p.bonus.freeCast && W.rng.next() < p.bonus.freeCast ? 0.4 : p.skill.cd * p.st.cd * (p.bf.skillCd || 1); p.castN++;      // 智力里程碑「迴響」
     W.emit('sk', p.id, 0, p.skill.name);
