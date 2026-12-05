@@ -7,7 +7,7 @@ import { EL, EL_IDS, SLOTS, ARMOR_SLOTS, MAX_STAR, DROP, gearId } from '../data/
 
 import { CHARMS, CHARM, CHARM_MAX, CHARM_PRICE, CHARM_DROP } from '../data/charms.js';
 import { SKIN, skinOnSale } from '../data/skins.js';
-import { SAVE_KEY } from './config.js';
+import { SAVE_KEY, IS_TEST } from './config.js';
 import { BRANCHES, BRANCH_NODES, branchPoints, cleanAlloc } from '../data/branches.js';
 const KEY = SAVE_KEY;      // v3：新的存檔名稱，不讀寫現行版本的存檔
 export const SAVE_VERSION = 2;
@@ -77,6 +77,8 @@ export const save = {
   },
   write() { if (DEV) return; try { localStorage.setItem(KEY, JSON.stringify(this.data)); } catch (e) { /* 無痕模式等情況：忽略 */ } if (this.onWrite) this.onWrite(); },
   wipe() { const keep = this.data.settings; this.data = fresh(); this.data.settings = keep; this.data.name = '玩家' + Math.floor(100 + Math.random() * 900); try { localStorage.setItem(KEY, JSON.stringify(this.data)); } catch (e) { /* 忽略 */ } },
+  // 測試開關（只在測試環境有效）：所有角色熟練度調滿 / 歸零
+  testRank(max) { if (!IS_TEST) return false; for (const c of CHAR_LIST) { const cur = this.data.chars[c.id] || (this.data.chars[c.id] = { xp: 0, rank: 0 }); cur.rank = max ? MASTERY.maxRank : 0; cur.xp = 0; } if (!max) this.data.branch = {}; this.write(); return true; },
   // ── 打法分支 ──
   branch(charId) { return cleanAlloc(charId, (this.data.branch || {})[charId], this.rank(charId)); },
   branchLeft(charId) { return branchPoints(this.rank(charId)) - this.branch(charId).reduce((a, b) => a + b, 0); },

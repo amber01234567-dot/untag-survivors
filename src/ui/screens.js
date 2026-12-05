@@ -1,6 +1,7 @@
 // 選單畫面：主選單、大廳（隊伍 + 世界節點圖 + 關卡資訊）、角色圖鑑、天賦。
 import { CHARS, CHAR_LIST, ROLES, MASTERY } from '../data/characters.js';
 import { cloud } from '../net/cloud.js';
+import { IS_TEST } from '../core/config.js';
 import { BRANCHES, BRANCH_NODES, branchPoints, nextPointRank } from '../data/branches.js';
 import { Plaza } from './plaza.js';
 import { WEAPONS, EVO_NEED, SUB_WEAPONS } from '../data/weapons.js';
@@ -134,6 +135,7 @@ export class Screens {
         case 'backup': this.back = 'home'; this.bkMsg = ''; this.acMsg = ''; this.acCode = ''; this.show('backup'); break;
         case 'plaza': this.back = 'home'; this.show('plaza'); break;
         case 'bradd': if (save.branchAdd(save.data.char, +v)) { sfx('click'); if (ses.lobby.players.length) ses.updateMe(); } this.refresh(); break;
+        case 'testrank': if (save.testRank(v === '1')) { app.toast(v === '1' ? '測試：全角色熟練度已調滿' : '測試：熟練度已歸零'); if (ses.lobby.players.length) ses.updateMe(); } this.refresh(); break;
         case 'brreset': save.branchReset(save.data.char); if (ses.lobby.players.length) ses.updateMe(); this.refresh(); break;
         case 'accode': { if (!cloud.ready) { app.toast('尚未連上伺服器'); break; } const c = await cloud.makeCode(); this.acCode = c || ''; this.acMsg = c ? '' : '✗ 產生失敗，請稍後再試'; this.refresh(); break; }
         case 'accopy': { try { await navigator.clipboard.writeText(this.acCode); app.toast('引繼碼已複製'); } catch (e) { app.toast('無法自動複製，請手動抄下來'); } break; }
@@ -355,7 +357,7 @@ export class Screens {
       const br = BRANCHES[cid], al = save.branch(cid), left = save.branchLeft(cid), rank = save.rank(cid), total = branchPoints(rank), nx = nextPointRank(rank);
       const TYPE_COL = { 輸出: '#e2574c', 範圍: '#ff9a3c', 控場: '#5ab8ff', 坦: '#9aa7b8', 召喚: '#b56bff', 支援: '#5dff9d', 機動: '#2de2e6' };
       body = !br ? '<div class="dim" style="padding:20px">這隻角色的打法分支還在製作中。</div>' : `
-        <div class="brhead"><div>分支點數　<b class="gold">${left}</b> / ${total}　<span class="dim">${nx ? `熟練度 Rank ${nx} 再得 1 點` : '已取得全部點數'}</span></div><button class="btn small ghost" data-a="brreset" ${al.some((n) => n) ? '' : 'disabled'}>重置（免費）</button></div>
+        <div class="brhead"><div>分支點數　<b class="gold">${left}</b> / ${total}　<span class="dim">${nx ? `熟練度 Rank ${nx} 再得 1 點` : '已取得全部點數'}</span></div><span class="brbtns">${IS_TEST ? `<button class="btn small testbtn" data-a="testrank" data-v="${rank >= 10 ? 0 : 1}">測試：${rank >= 10 ? '熟練度歸零' : '全角色熟練度調滿'}</button>` : ''}<button class="btn small ghost" data-a="brreset" ${al.some((n) => n) ? '' : 'disabled'}>重置（免費）</button></span></div>
         <div class="brgrid">${br.map((b, i) => `<div class="brcol" style="--c:${TYPE_COL[b.type] || 'var(--gold)'}">
           <div class="brname"><b>${b.name}</b><span class="tag" style="--c:${TYPE_COL[b.type] || 'var(--gold)'}">${b.type}</span></div>
           <div class="dim brdesc">${b.desc}</div>

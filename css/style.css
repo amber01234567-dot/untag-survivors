@@ -699,3 +699,5 @@ body.touch #chat .cbtn span { display: none; }
 .brnode.next { opacity: 1; color: var(--text); border-style: dashed; border-color: var(--gold); cursor: pointer; }
 .brnode.next:hover { background: rgba(226,181,62,.12); }
 @media (max-width: 760px) { .brgrid { grid-template-columns: 1fr; } .brdesc { min-height: 0; } }
+.brbtns { display: flex; gap: 8px; align-items: center; }
+.testbtn { border-color: #ff5a8a !important; color: #ff8fb0 !important; border-style: dashed !important; }
