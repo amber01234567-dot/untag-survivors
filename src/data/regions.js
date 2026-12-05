@@ -74,3 +74,43 @@ for (const R of REGIONS) {
   }
 }
 export function regionStages(rid) { const R = REGIONS.find((r) => r.id === rid); return R ? R.maps.flatMap((m) => m.stages.map((s) => STAGES[s.id])) : []; }
+
+// ───── 世界地圖（正式版）─────
+// 地圖是「系統 TAG 眼中的地圖」：十個區域沿著一條螺旋路線排列，就是系統處理廢棄物的路線——
+// 從下城區被抓走，往外經過冷凍、焚化，被丟到最外圈的荒地；再從汙水塔的管線往上打，最後回到正中央的系統核心。
+// pos：在 assets/ui/world_v3.webp 上的位置（百分比）；fog：黑霧大小（圖寬的百分比）。ready：已經做好可以玩。
+export const WORLD = [
+  { id: 1, name: '下城區', sub: 'DOWNTOWN', lv: [1, 10], el: '無', col: '#ff4fd8', pos: [33, 74], fog: 22, ready: true },
+  { id: 2, name: '冷凍封存庫', sub: 'COLD STORAGE', lv: [11, 20], el: '冰', col: '#7fd8ff', pos: [72, 70], fog: 22 },
+  { id: 3, name: '焚化熔爐', sub: 'INCINERATOR', lv: [21, 30], el: '火', col: '#ff8a3d', pos: [86, 47], fog: 20 },
+  { id: 4, name: '汙染荒地', sub: 'WASTELAND', lv: [31, 40], el: '毒', col: '#9dff3c', pos: [82, 18], fog: 22 },
+  { id: 5, name: '上城區金庫', sub: 'UPPER VAULT', lv: [41, 50], el: '金', col: '#ffd24d', pos: [60, 9], fog: 22 },
+  { id: 6, name: '訊號高塔', sub: 'SIGNAL SPIRES', lv: [51, 60], el: '風', col: '#b8f5e0', pos: [31, 11], fog: 22 },
+  { id: 7, name: '地底根系', sub: 'ROOT NETWORK', lv: [61, 70], el: '土', col: '#d9a066', pos: [17, 35], fog: 20 },
+  { id: 8, name: '電網中樞', sub: 'GRID HUB', lv: [71, 80], el: '雷', col: '#7ab8ff', pos: [19, 61], fog: 20 },
+  { id: 9, name: '數據之海', sub: 'DATA SEA', lv: [81, 90], el: '混合', col: '#3df2d2', pos: [42, 52], fog: 18 },
+  { id: 10, name: '系統核心', sub: 'SYSTEM CORE', lv: [91, 100], el: '全', col: '#ffffff', pos: [52, 30], fog: 20 },
+];
+// UNTAG 據點：系統地圖上一塊「沒有網格的空白」，每撕掉一座標籤塔就擴大一圈
+export const BASE_POS = [53, 83];
+// 劇情過場：對話框＋插圖。prologue 第一次打開世界地圖時播；end<n> 打倒第 n 區的區域首領後回到世界地圖時播
+export const INTERLUDES = {
+  prologue: { img: 'st_prologue', title: '序章　錯誤', lines: [
+    ['', '系統 TAG 替世上每個存在貼上標籤。標籤決定你是誰、能做什麼。'],
+    ['', '今天，你的標籤被改成了「錯誤」。押送車正把你載去格式化。'],
+    ['', '——然後，車在霓虹後巷翻了。'],
+    ['庭哥', '還活著嗎？抓住我的手。'],
+    ['狗企', '動作快，巡邏機三分鐘內就到。'],
+    ['庭哥', '我們叫 UNTAG，一群把標籤撕掉的人。歡迎加入——先活過今晚再說。'],
+  ] },
+  end1: { img: 'st_base', title: '據點顯形', lines: [
+    ['', '審查官倒下，廣場上的標籤塔跟著崩塌。'],
+    ['狗企', '看系統地圖！下城區中間那塊空白……變大了。'],
+    ['庭哥', '那就是我們的據點。系統看不見那裡，以後也不會看見。'],
+    ['少年', '大家都在搬東西進來了，連以前被貼上「選手」的打手都來了。'],
+    ['少年', '還有那些撕掉標籤的野貓、垃圾袋、路錐……牠們好像很喜歡這裡。'],
+    ['狗企', '等等，有訊號……是求救訊號，從城外的冷凍封存庫發出來的。'],
+    ['狗企', '頻率是舊的 UNTAG 暗號。被抓走的前一代成員，可能還活著。'],
+    ['庭哥', '那就去把他們帶回來。下一站：冷凍封存庫。'],
+  ] },
+};

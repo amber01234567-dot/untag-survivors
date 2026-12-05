@@ -817,3 +817,45 @@ body.touch #chat .cbtn span { display: none; }
 .region .rtip { font-size: 13px; padding: 8px 10px; border-left: 3px solid #ffd23c; background: rgba(255, 210, 60, .08); }
 .region .rlines { display: grid; gap: 6px; } .region .rl { display: grid; grid-template-columns: 64px 1fr; gap: 8px; font-size: 14px; line-height: 1.5; } .region .rl b { color: #ff6fae; text-align: right; }
 .region .rdiff { display: flex; gap: 6px; }
+
+/* ───── 正式版世界地圖 ───── */
+.world { display: flex; flex-direction: column; height: 100%; }
+.wv3 { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; padding: 6px; overflow: hidden; container-type: size; }
+.wv3in { position: relative; width: min(100cqw, 100cqh * 1.777); aspect-ratio: 1672 / 941; background-size: cover; background-position: center; border-radius: 14px; box-shadow: 0 0 0 2px rgba(80,140,255,.35), 0 10px 40px rgba(0,0,0,.6); overflow: hidden; }
+.wfog { position: absolute; aspect-ratio: 1; transform: translate(-50%, -50%); border-radius: 50%; pointer-events: none;
+  background: radial-gradient(circle, rgba(6,8,26,.62) 0 38%, rgba(6,8,26,.45) 55%, rgba(6,8,26,0) 71%),
+    repeating-linear-gradient(0deg, rgba(120,170,255,.08) 0 2px, transparent 2px 6px);
+  -webkit-backdrop-filter: blur(2px) grayscale(.85) brightness(.7); backdrop-filter: blur(2px) grayscale(.85) brightness(.7);
+  -webkit-mask-image: radial-gradient(circle, #000 45%, transparent 70%); mask-image: radial-gradient(circle, #000 45%, transparent 70%); animation: wfog 6s ease-in-out infinite alternate; }
+@keyframes wfog { from { opacity: .92; } to { opacity: 1; } }
+.wreg { position: absolute; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 4px 10px 5px; border-radius: 10px; border: 2px solid var(--c); background: rgba(8,10,30,.82); color: #fff; cursor: pointer; font: inherit; line-height: 1.1; box-shadow: 0 0 12px color-mix(in srgb, var(--c) 55%, transparent); transition: transform .15s; }
+.wreg:hover { transform: translate(-50%, -50%) scale(1.08); }
+.wreg i { position: absolute; left: -11px; top: -11px; width: 22px; height: 22px; border-radius: 50%; background: var(--c); color: #111; font-style: normal; font-weight: 800; font-size: 12px; display: grid; place-items: center; }
+.wreg b { font-size: clamp(11px, 1.35vw, 16px); letter-spacing: 1px; }
+.wreg small { font-size: clamp(9px, .95vw, 12px); opacity: .8; }
+.wreg.lock { border-color: rgba(150,160,200,.45); box-shadow: none; background: rgba(8,10,30,.6); color: rgba(220,225,255,.6); }
+.wreg.lock i { background: rgba(150,160,200,.5); }
+.wreg.next { border-style: dashed; border-color: var(--c); color: #fff; }
+.wreg.open { animation: wpulse 1.6s ease-in-out infinite; }
+@keyframes wpulse { 50% { box-shadow: 0 0 26px var(--c); } }
+.wtorn { position: absolute; transform: translate(-50%, -50%) rotate(-8deg); padding: 2px 8px; background: #fff; color: #e0142d; border: 2px dashed #e0142d; font-weight: 800; font-size: clamp(9px, 1vw, 13px); letter-spacing: 1px; pointer-events: none; clip-path: polygon(0 0, 100% 6%, 97% 100%, 4% 92%); }
+.wbase { position: absolute; aspect-ratio: 1; transform: translate(-50%, -50%); border-radius: 50%; pointer-events: none;
+  background: radial-gradient(circle, rgba(255,255,255,.95) 0 30%, rgba(255,255,255,.55) 50%, rgba(255,255,255,0) 70%); animation: wbase 3s ease-in-out infinite; display: grid; place-items: center; }
+.wbase span { font-size: clamp(8px, .9vw, 12px); font-weight: 800; color: #3a1550; white-space: nowrap; letter-spacing: 1px; }
+.wbase.grow { animation: wgrow 2.2s cubic-bezier(.2,.8,.2,1) both, wbase 3s 2.2s ease-in-out infinite; }
+@keyframes wbase { 50% { filter: brightness(1.15); box-shadow: 0 0 30px rgba(255,255,255,.5); } }
+@keyframes wgrow { from { transform: translate(-50%, -50%) scale(var(--from)); } 60% { transform: translate(-50%, -50%) scale(1.12); } to { transform: translate(-50%, -50%) scale(1); } }
+/* 劇情過場：插圖＋對話框 */
+.ilv { position: fixed; inset: 0; z-index: 50; background: rgba(2,3,12,.86); display: flex; align-items: center; justify-content: center; padding: 12px; cursor: pointer; animation: ilin .35s ease both; }
+@keyframes ilin { from { opacity: 0; } }
+.ilbox { width: min(960px, 100%); max-height: 100%; display: flex; flex-direction: column; background: #0c0f24; border: 2px solid rgba(255,79,216,.5); border-radius: 14px; overflow: hidden; box-shadow: 0 0 40px rgba(255,79,216,.25); }
+.ilimg { position: relative; aspect-ratio: 16 / 9; max-height: 52dvh; background-size: cover; background-position: center; flex-shrink: 0; }
+.iltitle { position: absolute; left: 14px; bottom: 10px; font-size: clamp(16px, 2.4vw, 26px); font-weight: 800; letter-spacing: 3px; color: #fff; text-shadow: 0 2px 8px #000, 0 0 16px #ff4fd8; }
+.illines { padding: 12px 16px 4px; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; min-height: 90px; }
+.ill { display: flex; gap: 10px; opacity: .45; font-size: clamp(13px, 1.5vw, 16px); line-height: 1.5; }
+.ill.now { opacity: 1; animation: illin .3s ease both; }
+@keyframes illin { from { opacity: 0; transform: translateY(6px); } }
+.ill b { flex: 0 0 auto; min-width: 3em; color: #ff8fe6; }
+.ill.nar span { color: #cfd6ff; font-style: italic; }
+.ilfoot { display: flex; justify-content: space-between; align-items: center; padding: 6px 14px 10px; font-size: 12px; color: rgba(255,255,255,.55); }
+@media (max-width: 900px) { .world .topbar .dim { display: none; } .world .topbar { flex-wrap: nowrap; } .world .topbar .btn { padding: 4px 8px; } }

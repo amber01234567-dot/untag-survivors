@@ -17,7 +17,7 @@ export const SAVE_VERSION = 3;
 const DEV = new URLSearchParams(location.search).get('dev') === '1' || (typeof window !== 'undefined' && !!window.__TEST);
 
 function fresh() {
-  return { v: SAVE_VERSION, name: '', coins: 0, talents: {}, chars: {}, gear: {}, equip: {}, evos: {}, evoSel: {}, subSel: [], charms: {}, charmSel: '', bag: [], bagN: 1, wear: {}, shards: 0, gacha: { n: 0, e: 0, l: 0 }, skins: [], skinSel: {}, branch: {}, stats2: {}, unlocked: [], cleared: {}, char: 'tingge',
+  return { v: SAVE_VERSION, name: '', coins: 0, talents: {}, chars: {}, gear: {}, equip: {}, evos: {}, evoSel: {}, subSel: [], charms: {}, charmSel: '', bag: [], bagN: 1, wear: {}, shards: 0, gacha: { n: 0, e: 0, l: 0 }, skins: [], skinSel: {}, branch: {}, stats2: {}, unlocked: [], cleared: {}, seen: {}, char: 'tingge',
     settings: { sfx: 0.5, music: 0.35, shake: true, dmgNum: true }, stats: { runs: 0, wins: 0, kills: 0 } };
 }
 function migrate(s) {
@@ -67,6 +67,7 @@ function sanitize(s) {
   const tl = {}; for (const t of TALENTS) if (s.talents[t.id]) tl[t.id] = int(s.talents[t.id], 0, t.max); s.talents = tl;
   const ch = {}; for (const id in s.chars) if (CHARS[id] && obj(s.chars[id])) ch[id] = { xp: int(s.chars[id].xp, 0, 1e7), rank: int(s.chars[id].rank, 0, MASTERY.maxRank) }; s.chars = ch;
   const cl = {}; for (const id in s.cleared) if (STAGES[id]) cl[id] = int(s.cleared[id], 0, DIFFS.length); s.cleared = cl;
+  { const sn = {}; if (obj(s.seen)) for (const k in s.seen) if (/^[a-z0-9]{1,16}$/.test(k) && s.seen[k]) sn[k] = 1; s.seen = sn; }      // 已經看過的劇情過場
   const gr = {}; for (const c in s.gear) if (CHARS[c] && obj(s.gear[c])) { gr[c] = {}; for (const g in s.gear[c]) { const [el, slot] = g.split('_'); if (EL[el] && SLOTS.some((x) => x.id === slot)) gr[c][g] = int(s.gear[c][g], 1, MAX_STAR); } } s.gear = gr;
   const eq = {}; for (const c in s.equip) if (CHARS[c] && obj(s.equip[c])) { eq[c] = {}; for (const slot in s.equip[c]) { const el = s.equip[c][slot]; if (SLOTS.some((x) => x.id === slot) && EL[el] && gr[c] && gr[c][gearId(el, slot)]) eq[c][slot] = el; } } s.equip = eq;
   const ev = {}; for (const c in s.evos) if (CHARS[c] && Array.isArray(s.evos[c])) ev[c] = s.evos[c].filter((w) => WEAPONS[w] && WEAPONS[w].evoOf); s.evos = ev;
@@ -333,6 +334,7 @@ export const save = {
   settle(res) {
     const d = this.data, st = STAGES[res.stage], diff = DIFFS[res.diff], won = res.state === 'won';
     const first = won && !((d.cleared[res.stage] || 0) > res.diff);
+    this.lastRes = { stage: res.stage, won, firstClear: won && !d.cleared[res.stage] };      // 回選單時用來接劇情（不存檔）
     const b = this.bonusFor(res.myChar);
     let coins = res.coins + (won ? st.coins * diff.reward * (first ? 2 : 1) : st.coins * 0.12 * Math.max(0, res.zones));
     coins = Math.round(coins * (1 + b.coin) * (st.coinMul || 1));      // 金系列：金幣 +50%

@@ -46,11 +46,13 @@ const app = {
   },
   stopGame() { music('menu'); this.input.enabled = false; this.hud.stop(); this.rt = null; this.renderer = null; this.frame = null; const g = this.canvas.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, this.canvas.width, this.canvas.height); },
   // 結算後回大廳
-  endGame() { this.stopGame(); this.session.backToLobby(); if (!this.screens.cur) this.screens.show('lobby'); },
+  endGame() { const v3 = this.isV3(); this.stopGame(); this.session.backToLobby(); if (v3) { this.screens.afterV3(); return; } if (!this.screens.cur) this.screens.show('lobby'); },
+  isV3() { const st = STAGES[this.session.lobby.sel && this.session.lobby.sel.stage]; return !!(st && st.v3 && this.session.mode !== 'client'); },
   // 中途離開
   quitGame() {
     const tr = this.hud && this.hud.trainEl; if (tr) { tr.remove(); this.hud.trainEl = null; this.hud.el.classList.remove('training'); }
-    this.stopGame();
+    const v3 = this.isV3(); this.stopGame();
+    if (v3) { save.lastRes = null; this.session.backToLobby(); this.screens.rsel = null; this.screens.show('region'); return; }
     if (tr) { this.session.lobby.sel = { stage: '1-1', diff: 0 }; this.session.backToLobby(); this.screens.back = this.screens.loBack = 'home'; this.screens.show('loadout'); return; }
     if (this.session.mode === 'client') { this.session.leave(); this.session.lobby.players = []; this.screens.show('home'); } else { this.session.backToLobby(); if (!this.screens.cur) this.screens.show('lobby'); }
   },

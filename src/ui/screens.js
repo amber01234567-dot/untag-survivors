@@ -6,7 +6,7 @@ import { STATS, STAT_CAP, MILESTONE, LEVEL_CAP, statPoints } from '../data/stats
 import { BRANCHES, BRANCH_MAX, SKILL_REQ, branchPoints, nodeOpen as brOpen } from '../data/branches.js';
 import { Plaza } from './plaza.js';
 import { TRAINING_ID, HORDE_ID } from '../data/chapters.js';
-import { REGIONS, GOAL_NAME } from '../data/regions.js';
+import { REGIONS, GOAL_NAME, WORLD, BASE_POS, INTERLUDES } from '../data/regions.js';
 import { previewStats } from '../sim/player.js';
 import { WEAPONS, EVO_NEED, SUB_WEAPONS } from '../data/weapons.js';
 import { PASSIVES } from '../data/upgrades.js';
@@ -65,6 +65,9 @@ function slotCfg(p) {
   if (b.cos && SKIN[b.cos]) out.push(`<span class="cfg" style="--c:#3df2d2" title="造型">${SKIN[b.cos].name}</span>`);
   return out.length ? `<div class="cfgs">${out.join('')}</div>` : '';
 }
+// 正式版世界地圖：打倒區域首領（該區最後一關）就算解放；下一區在劇情裡被提到後才顯示名字
+function regionsCleared() { const cl = save.data.cleared || {}; return REGIONS.filter((R) => { const M = R.maps[R.maps.length - 1], S = M.stages[M.stages.length - 1]; return cl[S.id]; }).map((R) => R.id); }
+function regionKnown(id) { return id === 1 || regionsCleared().includes(id) || regionsCleared().includes(id - 1); }
 // 選關畫面：世界地圖上九個系列的位置（百分比）；SER_ART = 已經有主視覺圖的系列
 const SER_POS = { 1: [14, 70], 2: [49, 72], 3: [85, 68], 4: [83, 40], 5: [53, 42], 6: [16, 40], 7: [21, 13], 8: [50, 15], 9: [85, 13] };
 const SER_ART = { 1: 1, 2: 1, 3: 1, 4: 1, 5: 1, 6: 1, 7: 1, 8: 1, 9: 1 };
@@ -98,7 +101,12 @@ export class Screens {
       switch (a) {
         case 'training': if (!IS_TEST) break; ses.startSolo(); ses.select(TRAINING_ID, 0); ses.launch(); break;
         case 'horde': if (!IS_TEST) break; ses.startSolo(); ses.select(HORDE_ID, 0); ses.launch(); break;
-        case 'region': if (!IS_TEST) break; this.back = 'home'; this.rsel = null; this.show('region'); break;
+        case 'world': if (!IS_TEST) break; this.il = null; this.show('world'); break;
+        case 'wreg': { const w = WORLD.find((x) => x.id === +v); if (!w) break; if (!w.ready) { this.app.toast(`${regionKnown(w.id) ? w.name : '這個區域'}還在系統的黑霧裡（製作中）`); break; } this.rsel = null; this.show('region'); break; }
+        case 'region': if (!IS_TEST) break; this.rsel = null; this.show('region'); break;
+        case 'ilnext': if (!this.il) break; if (++this.il.i >= INTERLUDES[this.il.key].lines.length) this.endIl(); else this.refresh(); break;
+        case 'ilskip': if (this.il) this.endIl(); break;
+        case 'ilplay': this.il = { key: v, i: 0, replay: true }; this.refresh(); break;
         case 'rsel': this.rsel = v; this.rclear = false; this.refresh(); break;
         case 'rclear': this.rclear = !this.rclear; this.refresh(); break;
         case 'rdiff': this.rdiff = +v; this.refresh(); break;
@@ -107,7 +115,7 @@ export class Screens {
         case 'solo': ses.startSolo(); this.tabFromSel(); this.show('lobby'); break;
         case 'host': app.toast('建立房間中…'); await ses.startHost(); this.tabFromSel(); this.show('lobby'); break;
         case 'join': { const code = (document.getElementById('code').value || '').trim(); if (code.length < 4) return app.toast('請輸入房號'); app.toast('連線中…'); await ses.join(code); this.tabFromSel(); this.show('lobby'); break; }
-        case 'loadout': this.back = this.loBack = this.cur === 'lobby' ? 'lobby' : 'home'; this.show('loadout'); break;
+        case 'loadout': this.back = this.loBack = this.cur === 'lobby' ? 'lobby' : this.cur === 'world' || this.cur === 'region' ? this.cur : 'home'; this.show('loadout'); break;
         case 'lpick': if (save.isUnlocked(v)) { save.data.char = v; this.sel = v; save.write(); if (ses.lobby.players.length) ses.updateMe(); this.refresh(); } break;
         case 'ltab': this.ltab = v; this.refresh(); break;
         case 'roster': case 'gear': this.back = this.loBack = this.cur === 'lobby' ? 'lobby' : 'home'; this.show('loadout'); break;      // 舊的角色頁 / 裝備頁都併進角色頁
@@ -117,7 +125,7 @@ export class Screens {
         case 'gchar': save.data.char = v; save.write(); if (ses.lobby.players.length) ses.updateMe(); this.refresh(); break;
         case 'eqf': case 'eqsel': case 'eqwear': case 'equnwear': case 'eqlock': case 'eqenh': case 'eqrr': case 'eqsalv': case 'eqbulk': case 'eqtest': { const r = gearAct(a, v, this, app); if (r === 'me' && ses.lobby.players.length) ses.updateMe(); this.refresh(); break; }
         case 'gacha': gachaAct(v, app); sfx('chest'); this.refresh(); break;
-        case 'back': if (this.cur === 'shop' && this.back === 'loadout') { this.back = this.loBack || 'home'; this.show('loadout'); break; } this.show(this.back === 'lobby' && ses.lobby.players.length ? 'lobby' : 'home'); break;
+        case 'back': if (this.cur === 'region') { this.show('world'); break; } if (this.cur === 'world') { this.show('home'); break; } if (this.cur === 'loadout' && (this.back === 'world' || this.back === 'region')) { this.show(this.back); break; } if (this.cur === 'shop' && this.back === 'loadout') { this.back = this.loBack || 'home'; this.show('loadout'); break; } this.show(this.back === 'lobby' && ses.lobby.players.length ? 'lobby' : 'home'); break;
         case 'leave': ses.leave(); ses.lobby.players = []; this.show('home'); break;
         case 'tab': this.tab = +v; this.show('lobby'); break;
         case 'series': { const c0 = CHAPTERS.find((c) => (c.series || 1) === +v); if (c0) { this.tab = c0.id; this.show('lobby'); } break; }
@@ -248,7 +256,7 @@ export class Screens {
         <input class="field" id="code" maxlength="5" placeholder="輸入房號" value="${esc(room)}" style="width:100%;text-transform:uppercase;letter-spacing:.2em">
         <button class="btn" data-a="join">加入房間</button>
         <button class="btn ghost" data-a="loadout">角色</button>
-        ${IS_TEST ? '<button class="btn ghost testbtn" data-a="training">訓練場（測試）</button><button class="btn ghost testbtn" data-a="region">區域一：下城區（測試）</button>' : ''}
+        ${IS_TEST ? '<button class="btn ghost testbtn" data-a="training">訓練場（測試）</button><button class="btn ghost testbtn" data-a="world">世界地圖（測試）</button>' : ''}
         <button class="btn ghost" data-a="shop">商城</button>
         <button class="btn ghost" data-a="help">遊戲說明</button>
         ${cloud.on ? '<button class="btn ghost" data-a="backup">帳號・存檔</button>' : ''}
@@ -503,6 +511,47 @@ export class Screens {
       <div class="shopgrid scroll">${cards}</div></div>`;
   }
   // ───────── 遊戲說明 ─────────
+  // ───────── 正式版：世界地圖（測試中）─────────
+  //   系統 TAG 眼中的地圖：沒打到的區域蓋著黑霧只露輪廓；打倒區域首領，那區的標籤塔倒下、據點的空白擴大一圈。
+  world() {
+    const done = regionsCleared(), last = done.length ? done[done.length - 1] : 0;
+    if (!this.il) {                                                    // 該播的劇情過場自動播
+      if (!save.data.seen.prologue) this.il = { key: 'prologue', i: 0 };
+      else if (last && INTERLUDES['end' + last] && !save.data.seen['end' + last]) this.il = { key: 'end' + last, i: 0 };
+    }
+    const n = done.length - (this.il && this.il.key === 'end' + last && !this.il.replay ? 1 : 0), bw = 5 + n * 5, grow = this.wGrow; this.wGrow = 0;
+    const regs = WORLD.map((w) => {
+      const clr = done.includes(w.id), known = regionKnown(w.id), next = !clr && known, st = clr ? 'clr' : w.ready ? 'open' : 'lock';
+      const fog = clr || w.ready ? '' : `<div class="wfog" style="left:${w.pos[0]}%;top:${w.pos[1]}%;width:${w.fog}%"></div>`;
+      const stamp = clr ? `<div class="wtorn" style="left:${w.pos[0]}%;top:${w.pos[1] - 7}%">標籤已撕下</div>` : '';
+      return fog + stamp + `<button class="wreg ${st}${next ? ' next' : ''}" style="left:${w.pos[0]}%;top:${w.pos[1]}%;--c:${w.col}" data-a="wreg" data-v="${w.id}">
+        <i>${w.id}</i><b>${known ? esc(w.name) : '？？？'}</b><small>Lv ${w.lv[0]}～${w.lv[1]}${clr ? '・已解放' : !w.ready ? (next ? '・下一站' : '') : ''}</small></button>`;
+    }).join('');
+    const base = `<div class="wbase${grow ? ' grow' : ''}" style="left:${BASE_POS[0]}%;top:${BASE_POS[1]}%;width:${bw}%;--from:${((bw - 5) / bw).toFixed(3)}"><span>UNTAG 據點</span></div>`;
+    const seenIl = Object.keys(INTERLUDES).filter((k) => save.data.seen[k]);
+    return `<div class="page world">
+      <div class="topbar"><button class="btn small ghost" data-a="back">← 返回</button><div class="title">世界地圖</div><div class="dim" style="font-size:12px">系統 TAG 的地圖。從下城區被丟出去，沿著它處理廢棄物的路線，一路打回正中央的核心。</div><div class="sp"></div>
+        ${seenIl.map((k) => `<button class="btn small ghost" data-a="ilplay" data-v="${k}">${esc(INTERLUDES[k].title)}</button>`).join('')}<button class="btn small ghost" data-a="loadout">角色</button></div>
+      <div class="wv3"><div class="wv3in" style="background-image:url(assets/ui/world_v3.webp)">${base}${regs}</div></div>${this.ilHtml()}</div>`;
+  }
+  ilHtml() {
+    if (!this.il) return '';
+    const I = INTERLUDES[this.il.key], ls = I.lines.slice(0, this.il.i + 1);
+    return `<div class="ilv" data-a="ilnext"><div class="ilbox"><div class="ilimg" style="background-image:url(assets/ui/${I.img}.webp)"><div class="iltitle">${esc(I.title)}</div></div>
+      <div class="illines">${ls.map(([who, t], k) => `<div class="ill${k === ls.length - 1 ? ' now' : ''}${who ? '' : ' nar'}">${who ? `<b>${esc(who)}</b>` : ''}<span>${esc(t)}</span></div>`).join('')}</div>
+      <div class="ilfoot"><span>點一下繼續 ▸</span><button class="btn small ghost" data-a="ilskip">略過</button></div></div></div>`;
+  }
+  endIl() {
+    const k = this.il.key, replay = this.il.replay; this.il = null;
+    if (!replay) { save.data.seen[k] = 1; save.write(); if (k.startsWith('end')) this.wGrow = 1; }
+    this.show(this.cur === 'world' ? 'world' : this.cur);
+  }
+  // 打完一場正式版關卡：回到區域頁；第一次通關而且有通關劇情，直接打開那一關的通關劇情
+  afterV3() {
+    const r = save.lastRes; save.lastRes = null;
+    if (r && r.won && r.firstClear && STAGES[r.stage] && STAGES[r.stage].clearStory) { this.rsel = r.stage; this.rclear = true; } else this.rsel = null;
+    this.show('region');
+  }
   // ───────── 正式版：區域選關（測試中）─────────
   region() {
     const R = REGIONS[0], cl = save.data.cleared || {}, sel = this.rsel && STAGES[this.rsel], d = this.rdiff || 0;
