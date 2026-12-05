@@ -1,14 +1,109 @@
-// LUHAI 伺服器（測試環境）。目前只有健康檢查，用來確認部署流程。
+// LUHAI 伺服器（測試環境）
+//   /health            健康檢查
+//   /auth/guest        建立訪客帳號 → { id, token }
+//   /auth/code         （需登入）產生引繼碼 → { code }；舊的引繼碼作廢
+//   /auth/redeem       用引繼碼在新裝置登入 → { id, token }；舊裝置的登入與該引繼碼作廢
+//   /me                （需登入）帳號資料
+//   /me/name           （需登入）改名
+//   /save GET / PUT    （需登入）雲端存檔；PUT 帶 rev，版本不符回 409
+//   /lobby?room=..     大廳 WebSocket（原型）
+// 帳號與存檔放在單一 Durable Object（SQLite）。幾百人以內夠用；之後要拆分只改這個檔。
 import { DurableObject } from 'cloudflare:workers';
+export { Lobby } from './lobby.js';
 
-const CORS = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'content-type, authorization', 'access-control-allow-methods': 'GET, POST, OPTIONS' };
-const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { 'content-type': 'application/json; charset=utf-8', ...CORS } });
+const CORS = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'content-type, authorization', 'access-control-allow-methods': 'GET, POST, PUT, OPTIONS', 'access-control-max-age': '86400' };
+export const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', ...CORS } });
+const hex = (buf) => [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
+const rand = (n) => hex(crypto.getRandomValues(new Uint8Array(n)));
+const sha = async (s) => hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)));
+// 引繼碼：去掉容易看錯的字（0/O、1/I/L），四碼一組
+const CODE_ABC = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+const newCode = () => { const b = crypto.getRandomValues(new Uint8Array(16)); let s = ''; for (let i = 0; i < 16; i++) s += CODE_ABC[b[i] % CODE_ABC.length]; return s.replace(/(.{4})(?=.)/g, '$1-'); };
+const normCode = (c) => String(c || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+const cleanName = (s) => String(s || '').replace(/[\u0000-\u001f\u007f<>]/g, '').trim().slice(0, 12);
+const MAX_SAVE = 64 * 1024;
 
 export class Hub extends DurableObject {
-  async fetch() {
-    const n = ((await this.ctx.storage.get('pings')) || 0) + 1;
-    await this.ctx.storage.put('pings', n);
-    return json({ ok: true, pings: n });
+  constructor(ctx, env) {
+    super(ctx, env);
+    const sql = ctx.storage.sql;
+    sql.exec(`CREATE TABLE IF NOT EXISTS accounts (id TEXT PRIMARY KEY, token_hash TEXT NOT NULL, code_hash TEXT, name TEXT NOT NULL DEFAULT '', guest INTEGER NOT NULL DEFAULT 1, created INTEGER NOT NULL, seen INTEGER NOT NULL)`);
+    sql.exec(`CREATE UNIQUE INDEX IF NOT EXISTS accounts_token ON accounts(token_hash)`);
+    sql.exec(`CREATE UNIQUE INDEX IF NOT EXISTS accounts_code ON accounts(code_hash)`);
+    sql.exec(`CREATE TABLE IF NOT EXISTS saves (id TEXT PRIMARY KEY, rev INTEGER NOT NULL, data TEXT NOT NULL, updated INTEGER NOT NULL)`);
+    sql.exec(`CREATE TABLE IF NOT EXISTS limits (k TEXT PRIMARY KEY, n INTEGER NOT NULL, reset INTEGER NOT NULL)`);
+  }
+  one(q, ...a) { const r = this.ctx.storage.sql.exec(q, ...a).toArray(); return r[0] || null; }
+  // 簡易頻率限制：同一個 key 在 windowSec 內最多 max 次
+  limited(k, max, windowSec) {
+    const now = Date.now(), r = this.one('SELECT n, reset FROM limits WHERE k = ?', k);
+    if (!r || r.reset < now) { this.ctx.storage.sql.exec('INSERT OR REPLACE INTO limits (k, n, reset) VALUES (?, 1, ?)', k, now + windowSec * 1000); return false; }
+    if (r.n >= max) return true;
+    this.ctx.storage.sql.exec('UPDATE limits SET n = n + 1 WHERE k = ?', k); return false;
+  }
+  async auth(req) {
+    const m = /^Bearer ([0-9a-f]{64})$/.exec(req.headers.get('authorization') || '');
+    if (!m) return null;
+    return this.one('SELECT id, name, guest, created, code_hash IS NOT NULL AS has_code FROM accounts WHERE token_hash = ?', await sha(m[1]));
+  }
+  async fetch(req) {
+    const url = new URL(req.url), p = url.pathname, sql = this.ctx.storage.sql, now = Date.now();
+    const ip = req.headers.get('cf-connecting-ip') || 'x';
+    let body = null;
+    if (req.method === 'POST' || req.method === 'PUT') { const t = await req.text(); if (t.length > MAX_SAVE + 2048) return json({ error: 'too_large' }, 413); try { body = t ? JSON.parse(t) : {}; } catch (e) { return json({ error: 'bad_json' }, 400); } }
+
+    if (p === '/auth/guest' && req.method === 'POST') {
+      if (this.limited('guest:' + ip, 60, 3600)) return json({ error: 'rate_limited' }, 429);
+      const id = 'p_' + rand(8), token = rand(32);
+      sql.exec('INSERT INTO accounts (id, token_hash, name, guest, created, seen) VALUES (?, ?, ?, 1, ?, ?)', id, await sha(token), cleanName(body.name), now, now);
+      return json({ id, token });
+    }
+    if (p === '/auth/redeem' && req.method === 'POST') {
+      if (this.limited('redeem:' + ip, 10, 600)) return json({ error: 'rate_limited' }, 429);
+      const code = normCode(body.code);
+      if (code.length !== 16) return json({ error: 'bad_code' }, 400);
+      const acc = this.one('SELECT id FROM accounts WHERE code_hash = ?', await sha(code));
+      if (!acc) return json({ error: 'bad_code' }, 404);
+      const token = rand(32);      // 換發登入憑證：舊裝置登出，引繼碼用過即作廢
+      sql.exec('UPDATE accounts SET token_hash = ?, code_hash = NULL, seen = ? WHERE id = ?', await sha(token), now, acc.id);
+      return json({ id: acc.id, token });
+    }
+
+    const me = await this.auth(req);
+    if (!me) return json({ error: 'unauthorized' }, 401);
+    if (p === '/me' && req.method === 'GET') {
+      sql.exec('UPDATE accounts SET seen = ? WHERE id = ?', now, me.id);
+      const s = this.one('SELECT rev, updated FROM saves WHERE id = ?', me.id);
+      return json({ id: me.id, name: me.name, guest: !!me.guest, hasCode: !!me.has_code, created: me.created, save: s ? { rev: s.rev, updated: s.updated } : null });
+    }
+    if (p === '/me/name' && req.method === 'POST') {
+      const name = cleanName(body.name);
+      if (!name) return json({ error: 'bad_name' }, 400);
+      sql.exec('UPDATE accounts SET name = ? WHERE id = ?', name, me.id);
+      return json({ ok: true, name });
+    }
+    if (p === '/auth/code' && req.method === 'POST') {
+      if (this.limited('code:' + me.id, 10, 3600)) return json({ error: 'rate_limited' }, 429);
+      const code = newCode();
+      sql.exec('UPDATE accounts SET code_hash = ? WHERE id = ?', await sha(normCode(code)), me.id);
+      return json({ code });
+    }
+    if (p === '/save' && req.method === 'GET') {
+      const s = this.one('SELECT rev, data, updated FROM saves WHERE id = ?', me.id);
+      return json(s ? { rev: s.rev, updated: s.updated, data: JSON.parse(s.data) } : { rev: 0, data: null });
+    }
+    if (p === '/save' && req.method === 'PUT') {
+      if (this.limited('save:' + me.id, 120, 3600)) return json({ error: 'rate_limited' }, 429);
+      if (!body || typeof body.data !== 'object' || body.data === null || Array.isArray(body.data)) return json({ error: 'bad_data' }, 400);
+      const data = JSON.stringify(body.data);
+      if (data.length > MAX_SAVE) return json({ error: 'too_large' }, 413);
+      const cur = this.one('SELECT rev FROM saves WHERE id = ?', me.id), rev = cur ? cur.rev : 0;
+      if ((body.rev | 0) !== rev) return json({ error: 'conflict', rev }, 409);      // 另一台裝置先存過了：前端要先讀回最新的
+      sql.exec('INSERT OR REPLACE INTO saves (id, rev, data, updated) VALUES (?, ?, ?, ?)', me.id, rev + 1, data, now);
+      return json({ ok: true, rev: rev + 1 });
+    }
+    if (p === '/whoami') return json({ id: me.id, name: me.name });
+    return json({ error: 'not_found' }, 404);
   }
 }
 
@@ -17,7 +112,17 @@ export default {
     if (req.method === 'OPTIONS') return new Response(null, { headers: CORS });
     const url = new URL(req.url);
     if (url.pathname === '/health') return json({ ok: true, service: 'luhai-dev', time: Date.now() });
-    if (url.pathname === '/ping') return env.HUB.get(env.HUB.idFromName('main')).fetch(req);
-    return json({ error: 'not_found' }, 404);
+    const hub = env.HUB.get(env.HUB.idFromName('main'));
+    if (url.pathname === '/lobby') {
+      if (req.headers.get('upgrade') !== 'websocket') return json({ error: 'expected_websocket' }, 426);
+      // 先向帳號服務確認身分，再把連線交給大廳房間
+      const tk = url.searchParams.get('t') || '';
+      const who = await hub.fetch(new Request('https://hub/whoami', { headers: { authorization: 'Bearer ' + tk } }));
+      if (who.status !== 200) return json({ error: 'unauthorized' }, 401);
+      const me = await who.json(), room = (url.searchParams.get('room') || 'main').replace(/[^a-z0-9_-]/gi, '').slice(0, 24) || 'main';
+      const fwd = new Request(req.url, req); fwd.headers.set('x-player-id', me.id); fwd.headers.set('x-player-name', encodeURIComponent(me.name || ''));
+      return env.LOBBY.get(env.LOBBY.idFromName(room)).fetch(fwd);
+    }
+    try { return await hub.fetch(req); } catch (e) { return json({ error: 'server_error' }, 500); }
   },
 };

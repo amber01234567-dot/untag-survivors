@@ -1,0 +1,49 @@
+// 大廳房間（原型）：一個房間一個 Durable Object，最多 30 人。
+// 省用量的做法：
+//   1. 用 WebSocket 休眠（沒人講話時物件不佔運算時間）
+//   2. 位置只在「改變方向 / 停下」時回報，其餘由各自畫面推算
+//   3. 聊天有頻率限制
+import { DurableObject } from 'cloudflare:workers';
+const MAX = 30;
+export class Lobby extends DurableObject {
+  constructor(ctx, env) {
+    super(ctx, env);
+    ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong'));      // 心跳由平台直接回，不喚醒物件、不計入運算
+  }
+  peers() { return this.ctx.getWebSockets(); }
+  info(ws) { return ws.deserializeAttachment() || {}; }
+  cast(msg, except) { const s = JSON.stringify(msg); for (const ws of this.peers()) if (ws !== except) { try { ws.send(s); } catch (e) { /* 已斷線 */ } } }
+  async fetch(req) {
+    const url = new URL(req.url);
+    if (url.pathname === '/lobby-stats') return new Response(JSON.stringify({ n: this.peers().length, stats: (await this.ctx.storage.get('stats')) || {} }), { headers: { 'content-type': 'application/json' } });
+    if (this.peers().length >= MAX) return new Response(JSON.stringify({ error: 'room_full' }), { status: 503, headers: { 'content-type': 'application/json' } });
+    const id = req.headers.get('x-player-id'), name = decodeURIComponent(req.headers.get('x-player-name') || '');
+    for (const old of this.peers()) if (this.info(old).id === id) { try { old.close(4001, 'replaced'); } catch (e) { /* 同帳號重複連線：踢掉舊的 */ } }
+    const pair = new WebSocketPair();
+    this.ctx.acceptWebSocket(pair[1]);
+    const me = { id, name, x: 400 + Math.floor(Math.random() * 200), y: 300 + Math.floor(Math.random() * 120), dx: 0, dy: 0, look: url.searchParams.get('look') || '', t: Date.now(), cn: 4, ct: Date.now() };
+    pair[1].serializeAttachment(me);
+    pair[1].send(JSON.stringify({ t: 'hello', you: id, now: Date.now(), peers: this.peers().filter((w) => w !== pair[1]).map((w) => { const p = this.info(w); return { id: p.id, name: p.name, x: p.x, y: p.y, dx: p.dx, dy: p.dy, look: p.look, t: p.t }; }) }));
+    this.cast({ t: 'join', p: { id, name, x: me.x, y: me.y, dx: 0, dy: 0, look: me.look, t: me.t } }, pair[1]);
+    return new Response(null, { status: 101, webSocket: pair[0] });
+  }
+  async webSocketMessage(ws, raw) {
+    if (typeof raw !== 'string' || raw.length > 400) return;
+    let m; try { m = JSON.parse(raw); } catch (e) { return; }
+    const me = this.info(ws), now = Date.now();
+    if (m.t === 'mv') {            // { t:'mv', x, y, dx, dy }：改變移動方向時送一次
+      me.x = Math.max(0, Math.min(4000, +m.x || 0)); me.y = Math.max(0, Math.min(4000, +m.y || 0));
+      me.dx = Math.max(-1, Math.min(1, +m.dx || 0)); me.dy = Math.max(-1, Math.min(1, +m.dy || 0)); me.t = now;
+      ws.serializeAttachment(me);
+      this.cast({ t: 'mv', id: me.id, x: me.x, y: me.y, dx: me.dx, dy: me.dy, at: now }, ws);
+    } else if (m.t === 'say') {    // 聊天：可連發 4 則，每 1.5 秒補 1 則
+      const cn = Math.min(4, me.cn + (now - me.ct) / 1500);
+      if (cn < 1) return;
+      me.cn = cn - 1; me.ct = now; ws.serializeAttachment(me);
+      const text = String(m.text || '').replace(/[\u0000-\u001f\u007f]/g, '').slice(0, 60);
+      if (text) this.cast({ t: 'say', id: me.id, text });
+    } else if (m.t === 'emo') { this.cast({ t: 'emo', id: me.id, e: String(m.e || '').slice(0, 12) }, ws); }
+  }
+  async webSocketClose(ws) { const me = this.info(ws); this.cast({ t: 'leave', id: me.id }, ws); }
+  async webSocketError(ws) { const me = this.info(ws); this.cast({ t: 'leave', id: me.id }, ws); }
+}

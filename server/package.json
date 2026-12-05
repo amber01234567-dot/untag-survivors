@@ -1,1 +1,1 @@
-{ "name": "luhai-server", "private": true, "type": "module", "scripts": { "dev": "wrangler dev", "deploy": "wrangler deploy" }, "devDependencies": { "wrangler": "^4" } }
+{"name":"luhai-server","private":true,"type":"module","scripts":{"dev":"wrangler dev","deploy":"wrangler deploy"},"devDependencies":{"https-proxy-agent":"^9.1.0","wrangler":"^4","ws":"^8.23.1"}}
