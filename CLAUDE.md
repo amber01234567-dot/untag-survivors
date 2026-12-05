@@ -10,3 +10,12 @@
 ## 文件
 - 正式版總綱：https://claude.ai/artifact/2cmAdvqVCz7ACQHYtyLyTu
 - 伺服器程式放在 `server/`。
+
+## 測試環境（v3）
+- 測試網址：https://luhai-dev.bagholder-park.workers.dev/ （網頁由測試伺服器讀取 GitHub `v3-dev` 分支提供，推上去約一分鐘後生效）
+- 部署伺服器：`cd server && CLOUDFLARE_API_TOKEN=proxy-injected CLOUDFLARE_ACCOUNT_ID=<帳戶 id> NODE_EXTRA_CA_CERTS=/root/.ccr/ca-bundle.crt npx wrangler deploy`
+- 測試：`node server/test/api.mjs`（帳號與存檔）、`node server/test/lobby.mjs 30 60`（大廳負載）；都要加 `NODE_EXTRA_CA_CERTS=/root/.ccr/ca-bundle.crt NODE_USE_ENV_PROXY=1`
+- 使用者帳戶裡的 `bagholder-park` 是別的專案，不可更動。
+- Cloudflare 靜態檔案上傳（Workers Assets / Pages）在這個環境會被代理蓋掉憑證而失敗，所以不使用。
+- 免費額度以「玩家傳入的 WebSocket 訊息 1 則 = 1 次請求」保守估算（每天 10 萬次）。大廳走動訊息目標：每人每分鐘 8 則以下。
+- v3 的本機存檔鍵是 `luhai_v3_save`、登入資訊是 `luhai_v3_auth`，不可讀寫現行版本的 `untag_survivors_save`。
