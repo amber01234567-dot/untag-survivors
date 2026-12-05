@@ -120,7 +120,7 @@ export const SK = {
     heart: { id: 'lj_adren', name: '腎上腺素', cd: 14, desc: '附近隊友（含自己）回復 15% 生命，6 秒內攻速 +35%、移速 +15%。' },
   },
   yangdidi: {
-    food: { id: 'yd_feast', name: '滿漢全席', cd: 12, desc: '一口氣在身邊烤出 6 串烤肉，並讓附近隊友立刻回復 10% 生命。' },
+    food: { id: 'yd_feast2', name: '滿漢全席', cd: 12, desc: '一口氣在身邊烤出 6 串烤肉，並讓附近隊友立刻回復 10% 生命。' },
     coal: { id: 'yd_ring', name: '炭火圈', cd: 10, desc: '在身邊佈下一圈 8 堆炭火，燒 3 秒後依序爆開。' },
     thrust: { id: 'yd_lunge', name: '疾風串刺', cd: 7, desc: '向前突進並刺穿路徑上的敵人，落地後向前方刺出 5 串烤肉。' },
   },

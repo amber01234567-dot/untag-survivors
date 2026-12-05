@@ -729,8 +729,9 @@ body.touch #chat .cbtn span { display: none; }
 .brskbar b { color: #2de2e6; }
 .brskill { border: 1px solid #2de2e666; background: rgba(45,226,230,.06); padding: 8px; display: flex; flex-direction: column; gap: 5px; font-size: 12px; line-height: 1.45; }
 .brskill > div { display: flex; align-items: center; gap: 6px; } .brskill i { font-style: normal; font-size: 11px; padding: 0 6px; line-height: 18px; background: #2de2e6; color: #0a0c12; border-radius: 3px; }
-.brskill b { font-size: 13px; color: var(--text); } .brskill u { text-decoration: none; margin-left: auto; opacity: .7; }
+.brskill b { font-size: 13px; color: var(--text); } .brskill u { text-decoration: none; margin-left: auto; opacity: .7; white-space: nowrap; } .brskill b { white-space: nowrap; }
 .brskill em { font-style: normal; align-self: flex-start; } .brskill.on { border-color: #2de2e6; background: rgba(45,226,230,.14); } .brskill.on em { color: #2de2e6; font-weight: 700; }
+.brskill .brsk-ic { width: 34px; height: 34px; flex: none; }
 .brskill.lock { opacity: .55; } .brskill .btn { align-self: flex-start; }
 
 /* v3：角色數值面板 */

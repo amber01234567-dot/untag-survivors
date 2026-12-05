@@ -78,7 +78,7 @@ export default (K) => {
       allies(W, p, 0, (q) => addBuff(q, 'bbq', { t: 10, dmg: 0.4 }));
       W.emit('sh', 10);
     },
-    yd_feast(W, p) {       // 烤肉：滿漢全席
+    yd_feast2(W, p) {       // 烤肉：滿漢全席
       const s = p.weapons[0].s;
       for (let i = 0; i < 6; i++) { const a = i * TAU / 6 + 0.25; const g = W.drop('k', p.x + Math.cos(a) * 70, p.y + Math.sin(a) * 70, s.foodHeal * p.st.heal); if (g) { g.src = p; g.buff = s.foodBuff; g.bdmg = s.foodDmg || 0; } }
       allies(W, p, 420, (q) => { W.heal(q, q.st.maxHp * 0.1, p); W.emit('r', q.x | 0, q.y | 0, 50, 2); });

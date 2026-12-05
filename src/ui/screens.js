@@ -396,7 +396,7 @@ export class Screens {
       const TYPE_COL = { 輸出: '#e2574c', 範圍: '#ff9a3c', 控場: '#5ab8ff', 坦: '#9aa7b8', 召喚: '#b56bff', 支援: '#5dff9d', 機動: '#2de2e6' };
       const KIND = { b: '基礎', x: '專屬', s: '流派' }, ssel = save.branchSkillSel(cid), hasSk = br && br.some((b) => b.skill);
       const skbox = (b, i) => { if (!b.skill) return ''; const spent = al[i].reduce((x, y) => x + y, 0), ok = spent >= SKILL_REQ, on = ok && ssel === i;
-        return `<div class="brskill ${on ? 'on' : ''} ${ok ? '' : 'lock'}"><div><i>技能</i><b>${b.skill.name}</b><u>冷卻 ${b.skill.cd} 秒</u></div><span>${b.skill.desc}</span>${on ? '<em>使用中</em>' : ok ? `<button class="btn small" data-a="brskill" data-v="${i}">換成這招</button>` : `<em class="dim">再投入 ${SKILL_REQ - spent} 點解鎖</em>`}</div>`; };
+        return `<div class="brskill ${on ? 'on' : ''} ${ok ? '' : 'lock'}"><div>${icon('skills/' + b.skill.id, '技', '#2de2e6', 'brsk-ic')}<b>${b.skill.name}</b><u>冷卻 ${b.skill.cd} 秒</u></div><span>${b.skill.desc}</span>${on ? '<em>使用中</em>' : ok ? `<button class="btn small" data-a="brskill" data-v="${i}">換成這招</button>` : `<em class="dim">再投入 ${SKILL_REQ - spent} 點解鎖</em>`}</div>`; };
       const node = (b, i, n, k) => {
         const lv = al[i][k], spent = al[i].reduce((x, y) => x + y, 0), open = brOpen(b, al[i], k), full = lv >= n.max, can = open && !full && left > 0;
         const txt = !lv ? n.desc(1) : full ? n.desc(lv) : `${n.desc(lv)}<em>下一級：${n.desc(lv + 1)}</em>`;
