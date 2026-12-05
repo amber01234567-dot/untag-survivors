@@ -17,7 +17,8 @@ export const cloud = {
     this.save = save;
     try {
       try { const a = JSON.parse(localStorage.getItem(AUTH_KEY) || 'null'); if (a && a.token) { this.id = a.id; this.token = a.token; } } catch (e) { /* 壞資料當作沒有 */ }
-      if (this.token) { const r = await this.api('/me'); if (r.s === 401) { this.token = ''; this.id = ''; save.wipe(); }      // 這台裝置已被登出（帳號引繼到別台了）：清掉本機進度，從新的訪客帳號開始，避免同一份進度被複製成兩個帳號 else if (r.s !== 200) throw new Error('me ' + r.s); }
+      // 登入憑證被拒絕＝這台裝置已被登出（帳號引繼到別台了）：清掉本機進度，從新的訪客帳號開始，避免同一份進度被複製成兩個帳號
+      if (this.token) { const r = await this.api('/me'); if (r.s === 401) { this.token = ''; this.id = ''; save.wipe(); } else if (r.s !== 200) throw new Error('me ' + r.s); }
       if (!this.token) { const r = await this.api('/auth/guest', { method: 'POST', body: { name: save.data.name }, auth: false }); if (r.s !== 200) throw new Error('guest ' + r.s); this.id = r.j.id; this.token = r.j.token; this.keep(); }
       await this.pull(true);
       this.ready = true; this.set('online');
