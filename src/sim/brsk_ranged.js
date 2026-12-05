@@ -131,25 +131,27 @@ export default (K) => {
     // 嗯雞抖
     ejd_sweep(W, p) {      // 貫穿：稜鏡掃射
       const s = p.weapons[0].s;
-      sweepBeam(W, p, p.aim, 1.05, 1.5, { w: 60 * p.st.area * Math.min(2, Math.max(1, s.width / 24)), dmg: wdmg(p) * 2.2, burst: s.burst, hitOpt: { quiet: false, dot: s.dot, dotEl: 1, dotDur: s.dotDur } });
+      sweepBeam(W, p, p.aim, 1.05, 1.5, { kind: 'ejd_prism', w: 60 * p.st.area * Math.min(2, Math.max(1, s.width / 24)), dmg: wdmg(p) * 2.2, burst: s.burst, hitOpt: { quiet: false, dot: s.dot, dotEl: 1, dotDur: s.dotDur } });
       W.emit('sh', 5);
     },
     ejd_full(W, p) {       // 蓄能：滿載砲
       addBuff(p, 'charging', { t: 0.6, speed: -0.6 });
       W.emit('r', p.x | 0, p.y | 0, 90, 0);
+      W.addZone({ kind: 'ejd_charge', owner: p, follow: p, x: p.x, y: p.y, r: 90, dur: 0.6, tick: 9, upd() {} });      // 蓄能：能量往中心收束
       channel(W, p, 0.6, 9, () => {}, (W2) => {
         if (p.down) return;
-        W2.shoot(p, { kind: 'laserbolt', a: p.aim, speed: 560, dmg: wdmg(p) * 4 * (1 + F(p, 'ejd_chargeDmg')), pierce: 99, life: 0.9, r: 30, fx: 10, kb: 260,
-          onEnd(W3, pr) { ejdBlast(W3, p, pr.x, pr.y, { dmg: wdmg(p) * 22, rMul: 1.4, sh: 14 }); } });
+        W2.shoot(p, { kind: 'ejd_bigshot', a: p.aim, speed: 560, dmg: wdmg(p) * 4 * (1 + F(p, 'ejd_chargeDmg')), pierce: 99, life: 0.9, r: 30, fx: 10, kb: 260,
+          onEnd(W3, pr) { ejdBlast(W3, p, pr.x, pr.y, { dmg: wdmg(p) * 22, rMul: 1.4, sh: 14 }); W3.addZone({ kind: 'ejd_nova', owner: p, x: pr.x, y: pr.y, r: 150 * p.st.area * (1 + F(p, 'ejd_chargeR')) * 1.4, dur: 0.7, tick: 9, upd() {} }); } });      // 飛到底的稜鏡大爆炸
         W2.emit('sh', 8);
       });
     },
     ejd_lock(W, p) {       // 過載：雷射鎖定
       const s = p.weapons[0].s;
-      W.addZone({ kind: 'beam', owner: p, a: p.aim, len: s.len * (p.st.area * 0.5 + 0.5), w: s.width * p.st.area, dur: 3, tick: 0.1, tk: 0, dmg: wdmg(p) * 1.1, burst: s.burst, hitOpt: { quiet: false, dot: s.dot, dotEl: 1, dotDur: s.dotDur },
+      W.addZone({ kind: 'ejd_lock', owner: p, a: p.aim, len: s.len * (p.st.area * 0.5 + 0.5), w: s.width * p.st.area, dur: 3, tick: 0.1, tk: 0, dmg: wdmg(p) * 1.1, burst: s.burst, hitOpt: { quiet: false, dot: s.dot, dotEl: 1, dotDur: s.dotDur },
         upd(W2, z, dt) {
           if (p.down) { z.dead = true; return; }
           const t = W2.nearestEnemy(p.x, p.y, z.len); if (t) z.a += angDiff(z.a, Math.atan2(t.y - (p.y - 16), t.x - p.x)) * Math.min(1, dt * 9);
+          z.aux = t ? Math.min(z.len, Math.hypot(t.x - p.x, t.y - (p.y - 16))) | 0 : 0;      // 純視覺：鎖定標記畫在目標距離上
           z.x = p.x + Math.cos(z.a) * 22; z.y = p.y - 16 + Math.sin(z.a) * 22; z.tk -= dt; if (z.tk <= 0) { z.tk += z.tick; W2.zoneTick(z); }
         } });
       W.emit('r', p.x | 0, p.y | 0, 70, 0);

@@ -299,23 +299,29 @@ export const SKILLS = {
   xia_whirl2(W, p) {      // 旋風：颶風斬（會把敵人捲進來）
     const wd = p.bf.xia_whirlDur || 3;
     addBuff(p, 'whirl', { t: wd, speed: 0.35 });
-    W.addZone({ kind: 'whirl', owner: p, follow: p, r: 160 * p.st.area * (1 + (p.bf.xia_whirlR || 0)), dur: wd, tick: 0.22, pull: 150, dmg: wdmg(p) * 0.55 * (1 + (p.bf.xia_whirlDmg || 0)), hitOpt: { kb: 0 } });
+    W.addZone({ kind: 'xia_hurricane', owner: p, follow: p, r: 160 * p.st.area * (1 + (p.bf.xia_whirlR || 0)), dur: wd, tick: 0.22, pull: 150, dmg: wdmg(p) * 0.55 * (1 + (p.bf.xia_whirlDmg || 0)), hitOpt: { kb: 0 } });
   },
   xia_cleave(W, p) {      // 重擊：斷頭斬
     addBuff(p, 'windup', { t: 0.55, speed: -0.6 });
     W.emit('r', p.x | 0, p.y | 0, 80, 1);
+    W.addZone({ kind: 'xia_windup', owner: p, follow: p, x: p.x, y: p.y, a: p.aim, r: 150 * p.st.area, dur: 0.55, tick: 9, upd(W2, z) { z.a = p.aim; } });      // 蓄力：前方的預備斬線
     channel(W, p, 0.55, 9, () => {}, (W2) => {
       if (p.down) return;
       const a = p.aim, cx = p.x + Math.cos(a) * 90, cy = p.y + Math.sin(a) * 90;
       W2.hash.query(cx, cy, 150 * p.st.area, (e) => W2.strike(p, e, wdmg(p) * 6 * (e.def.boss || e.elite ? 1.5 : 1), { kb: 320, stun: 1, sx: p.x, sy: p.y }));
-      swing(W2, p, a, 190 * p.st.area, 2.2, wdmg(p) * 0.5, { kb: 0, fx: 0 });
-      W2.emit('b', cx | 0, cy | 0, (150 * p.st.area) | 0, 9); W2.emit('sh', 14);
+      swing(W2, p, a, 190 * p.st.area, 2.2, wdmg(p) * 0.5, { kb: 0, fx: 0, noFx: true });
+      W2.addZone({ kind: 'xia_crater', owner: p, x: cx, y: cy, a, r: 150 * p.st.area, dur: 1.1, tick: 9, upd() {} });      // 斧落：地面劈裂
+      W2.addZone({ kind: 'xia_chop', owner: p, x: cx, y: cy, a, r: 150 * p.st.area, dur: 0.35, tick: 9, upd() {} });       // 斧落：巨大劈砍軌跡
+      W2.emit('a', 'boom'); W2.emit('sh', 14);
     });
   },
   xia_roar(W, p) {        // 蠻牛：戰吼
-    W.aoe(p.x, p.y, 210 * p.st.area, wdmg(p) * 1.5, p, { kb: 520, stun: 0.6, fx: 5 });
+    W.aoe(p.x, p.y, 210 * p.st.area, wdmg(p) * 1.5, p, { kb: 520, stun: 0.6, fx: 5, noFx: true });
     W.heal(p, p.st.maxHp * 0.15, p);
     addBuff(p, 'roar', { t: 4, dr: 0.4 });
+    W.addZone({ kind: 'xia_roarwave', owner: p, x: p.x, y: p.y, r: 210 * p.st.area, dur: 0.55, tick: 9, upd() {} });      // 吼聲衝擊波
+    W.addZone({ kind: 'xia_roaraura', owner: p, follow: p, x: p.x, y: p.y, r: 66, dur: 4, tick: 9, upd() {} });               // 4 秒減傷期間的蠻牛印
+    W.emit('a', 'boom');
     W.emit('r', p.x | 0, p.y | 0, 210, 1); W.emit('sh', 10);
   },
   xia_quake(W, p) {
@@ -335,27 +341,34 @@ export const SKILLS = {
   // 分支技能
   gq_burst(W, p) {        // 劇毒：毒爆
     const s = p.weapons[0].s, ts = W.enemiesIn(p.x, p.y, 320).filter((e) => e.dotT > 0).slice(0, 10);
-    for (const e of ts) W.aoe(e.x, e.y, 75 * p.st.area, wdmg(p) * 2.6, p, { fx: 3, dot: s.dot, dotEl: 2, dotDur: s.dotDur });
-    W.aoe(p.x, p.y, 200 * p.st.area, wdmg(p) * 1.2, p, { fx: 3, dot: s.dot, dotEl: 2, dotDur: s.dotDur });
+    for (const e of ts) { W.aoe(e.x, e.y, 75 * p.st.area, wdmg(p) * 2.6, p, { fx: 3, dot: s.dot, dotEl: 2, dotDur: s.dotDur, noFx: true }); W.addZone({ kind: 'gq_toxburst', owner: p, x: e.x, y: e.y, r: 75 * p.st.area, dur: 0.6, tick: 9, upd() {} }); }      // 每隻中毒的敵人炸出毒液
+    W.aoe(p.x, p.y, 200 * p.st.area, wdmg(p) * 1.2, p, { fx: 3, dot: s.dot, dotEl: 2, dotDur: s.dotDur, noFx: true });
+    W.addZone({ kind: 'gq_toxring', owner: p, x: p.x, y: p.y, r: 200 * p.st.area, dur: 0.8, tick: 9, upd() {} });      // 向外擴散的毒氣環
+    W.emit('a', ts.length ? 'boom' : 'ehit');
     W.emit('sh', ts.length ? 10 : 4);
   },
   gq_blink(W, p) {        // 暗殺：瞬身暗殺
     const near = (l) => l.slice().sort((a, b) => dist2(p.x, p.y, a.x, a.y) - dist2(p.x, p.y, b.x, b.y))[0];
     const t = near(W.enemiesIn(p.x, p.y, 520).filter((e) => e.def.boss || e.elite)) || W.nearestEnemy(p.x, p.y, 520);
     if (t) {
-      const a = Math.atan2(t.y - p.y, t.x - p.x), d = t.r + 26, x = t.x - Math.cos(a) * d, y = t.y - Math.sin(a) * d;
+      const a = Math.atan2(t.y - p.y, t.x - p.x), d = t.r + 26, x = t.x - Math.cos(a) * d, y = t.y - Math.sin(a) * d, ox = p.x, oy = p.y;
       W.emit('r', p.x | 0, p.y | 0, 60, 0);
       if (!solidAt(W.L, x, y) && !solidAt(W.L, x + 14, y) && !solidAt(W.L, x - 14, y)) { p.x = x; p.y = y; }
       p.aim = a; p.invuln = Math.max(p.invuln, 0.4);
       W.strike(p, t, wdmg(p) * 6 * (1 + (p.bf.gq_stab || 0)), { crit: true, kb: 120, sx: p.x, sy: p.y });
-      swing(W, p, a, 110 * p.st.area, 2.4, wdmg(p) * 1.5, { kb: 80, fx: 0, crit: true });
+      swing(W, p, a, 110 * p.st.area, 2.4, wdmg(p) * 1.5, { kb: 80, fx: 0, crit: true, noFx: true });
+      W.addZone({ kind: 'gq_puff', owner: p, x: ox, y: oy, r: 62, dur: 0.55, tick: 9, upd() {} });      // 原地留下一團煙
+      const bl = Math.hypot(p.x - ox, p.y - oy); if (bl > 20) W.addZone({ kind: 'gq_blinkline', owner: p, x: ox, y: oy - 14, a: Math.atan2(p.y - oy, p.x - ox), len: bl, w: 46, r: 30, dur: 0.4, tick: 9, upd() {} });      // 瞬移殘影
+      W.addZone({ kind: 'gq_stab', owner: p, x: t.x, y: t.y, a, r: t.r + 46, dur: 0.42, tick: 9, upd() {} });      // 必殺十字斬
+      W.emit('a', 'crit');
     }
     const st = (p.bf.gq_stealth || 3) - 1;
     p.stealth = st; addBuff(p, 'stealth', { t: st + 1.5, speed: 0.4, dmg: 1 + (p.bf.gq_stab || 0) });
     W.emit('r', p.x | 0, p.y | 0, 60, 0);
   },
   gq_call(W, p) {         // 鼠群：鼠群突襲
-    for (let i = 0; i < 5; i++) { const a = i * TAU / 5; minion(W, p, 'rat', p.x + Math.cos(a) * 46, p.y + Math.sin(a) * 46, { life: 8, speed: 320, dmg: wdmg(p) * 0.9, cd: 0.5, dot: 8 }); }
+    for (let i = 0; i < 5; i++) { const a = i * TAU / 5; minion(W, p, 'rat', p.x + Math.cos(a) * 46, p.y + Math.sin(a) * 46, { life: 8, speed: 320, dmg: wdmg(p) * 0.9, cd: 0.5, dot: 8 }); W.addZone({ kind: 'gq_puff', owner: p, x: p.x + Math.cos(a) * 46, y: p.y + Math.sin(a) * 46, r: 30, aux: 1, dur: 0.5, tick: 9, upd() {} }); }
+    W.addZone({ kind: 'gq_manhole', owner: p, x: p.x, y: p.y, r: 80, dur: 1.4, tick: 9, upd() {} });      // 腳下的人孔蓋掀開，老鼠從裡面竄出
     W.emit('r', p.x | 0, p.y | 0, 90, 0);
   },
   gq_empire(W, p) {
@@ -372,20 +385,29 @@ export const SKILLS = {
   },
   // 分支技能
   tg_dash2(W, p) {        // 閃身：連閃
+    W.addZone({ kind: 'tg_blur', owner: p, x: p.x, y: p.y - 12, a: moveDir(p), len: 200, w: 78, r: 40, aux: p.sk2 ? 1 : 0, dur: 0.45, tick: 9, upd() {} });      // 閃身殘影（第二段更大、紅白反轉）
     SKILLS.tg_dash(W, p);
     if (!p.sk2) { p.sk2 = 1; p.skillCd = 0.4; } else p.sk2 = 0;
   },
   tg_barrage(W, p) {      // 連打：百裂拳
     addBuff(p, 'barrage', { t: 1.5, speed: -0.35, dr: 0.3 });
+    W.addZone({ kind: 'tg_barrage', owner: p, follow: p, x: p.x, y: p.y, a: p.aim, r: 120 * p.st.area, dur: 1.5, tick: 9, upd(W2, z) { z.a = p.aim; if (p.down) z.dead = true; } });      // 前方的連打拳影
     let n = 0;
-    channel(W, p, 1.5, 0.125, (W2) => { n++; swing(W2, p, p.aim + (n % 2 ? 0.25 : -0.25), 120 * p.st.area, 1.5, wdmg(p) * 1.2, { kb: 40, fx: 5 }); if (n % 4 === 0) W2.emit('sh', 3); });
+    channel(W, p, 1.5, 0.125, (W2) => {
+      n++; const sa = p.aim + (n % 2 ? 0.25 : -0.25), sd = 120 * p.st.area * (0.55 + (n % 3) * 0.12);
+      swing(W2, p, sa, 120 * p.st.area, 1.5, wdmg(p) * 1.2, { kb: 40, fx: 5, noFx: true });
+      W2.addZone({ kind: 'tg_pow', owner: p, x: p.x + Math.cos(sa) * sd, y: p.y - 14 + Math.sin(sa) * sd, r: 30 + (n % 3) * 7, dur: 0.2, tick: 9, upd() {} }); W2.emit('a', 'punch');      // 每一拳的命中爆點
+      if (n % 4 === 0) W2.emit('sh', 3);
+    });
   },
   tg_slam(W, p) {         // 重拳：崩山
     addBuff(p, 'windup', { t: 0.4, speed: -0.6 });
+    W.addZone({ kind: 'tg_fistdrop', owner: p, follow: p, x: p.x, y: p.y, r: 220 * p.st.area, dur: 0.4, tick: 9, upd() {} });      // 蓄力：巨拳從天而降
     channel(W, p, 0.4, 9, () => {}, (W2) => {
       if (p.down) return;
       const s = p.weapons[0].s;
-      W2.aoe(p.x, p.y, 220 * p.st.area, wdmg(p) * 5, p, { kb: 420, stun: 1 + (s.comboStun || 0) * 0.5, fx: 5 });
+      W2.aoe(p.x, p.y, 220 * p.st.area, wdmg(p) * 5, p, { kb: 420, stun: 1 + (s.comboStun || 0) * 0.5, fx: 5, noFx: true });
+      W2.addZone({ kind: 'tg_quake', owner: p, x: p.x, y: p.y, r: 220 * p.st.area, dur: 0.9, tick: 9, upd() {} }); W2.emit('a', 'boom');      // 捶地：裂地衝擊波
       W2.emit('r', p.x | 0, p.y | 0, (220 * p.st.area) | 0, 1); W2.emit('sh', 14);
     });
   },
@@ -403,16 +425,20 @@ export const SKILLS = {
   // 分支技能
   sn_double(W, p) {       // 全壘打：左右開弓
     SKILLS.sn_homerun(W, p);
-    channel(W, p, 0.4, 9, () => {}, (W2) => { if (p.down) return; p.aim += p.bf.sn_spin ? 0 : Math.PI; SKILLS.sn_homerun(W2, p); });
+    W.addZone({ kind: 'sn_batarc', owner: p, follow: p, x: p.x, y: p.y, a: p.aim, r: 160 * p.st.area, aux: p.bf.sn_spin ? 2 : 0, dur: 0.38, tick: 9, upd() {} });      // 第一棒：雷電揮擊弧
+    channel(W, p, 0.4, 9, () => {}, (W2) => { if (p.down) return; p.aim += p.bf.sn_spin ? 0 : Math.PI; SKILLS.sn_homerun(W2, p); W2.addZone({ kind: 'sn_batarc', owner: p, follow: p, x: p.x, y: p.y, a: p.aim, r: 160 * p.st.area, aux: p.bf.sn_spin ? 3 : 1, dur: 0.38, tick: 9, upd() {} }); });      // 第二棒：反手（鏡像）
   },
   sn_magic(W, p) {        // 鐵球：魔球
     const s = p.weapons[0].s, bn = p.bf.sn_balls || 3;
-    W.shoot(p, { kind: 'thunderball', a: p.aim, speed: 720, dmg: wdmg(p) * 5 * (s.ballDmg || 1), pierce: 99, life: 1.5, r: 30, kb: 260, stun: 0.6 + (s.ballStun || 0) });
+    W.shoot(p, { kind: 'sn_magicball', a: p.aim, speed: 720, dmg: wdmg(p) * 5 * (s.ballDmg || 1), pierce: 99, life: 1.5, r: 30, kb: 260, stun: 0.6 + (s.ballStun || 0) });
     for (let i = 0; i < bn; i++) W.shoot(p, { kind: 'baseball', a: p.aim + (i - (bn - 1) / 2) * (bn > 3 ? 1.1 / (bn - 1) : 0.22), speed: 820, dmg: wdmg(p) * 1.6, bounce: 4 + (s.ballBounce || 0), life: 1.4, r: 10, kb: 200, stun: s.ballStun || 0 });
     W.emit('sh', 8);
   },
   sn_frenzy(W, p) {       // 暴走：狂暴
     addBuff(p, 'frenzy', { t: 5, haste: 0.5, speed: 0.2 });
+    W.addZone({ kind: 'sn_rage', owner: p, follow: p, x: p.x, y: p.y, r: 58, dur: 5, tick: 9, upd() {} });           // 5 秒狂暴：腳下的雷電王冠
+    W.addZone({ kind: 'sn_rageburst', owner: p, follow: p, x: p.x, y: p.y, r: 130, dur: 0.5, tick: 9, upd() {} });   // 爆發瞬間
+    W.emit('a', 'zap');
     W.emit('r', p.x | 0, p.y | 0, 120, 1);
   },
   sn_slam(W, p) {
@@ -481,12 +507,21 @@ export const SKILLS = {
   },
   // 分支技能
   fj_fan2(W, p) {         // 快槍：連環快拔
-    SKILLS.fj_fan(W, p);
-    channel(W, p, 0.3, 9, () => {}, (W2) => { if (!p.down) SKILLS.fj_fan(W2, p); });
+    const marks = (W2, aux) => {      // 純視覺：腳下的扇形槍火 + 每個目標身上的命中爆點（目標挑法與 fj_fan 相同）
+      W2.addZone({ kind: 'fj_fanfire', owner: p, follow: p, x: p.x, y: p.y, r: 84, aux, dur: 0.3, tick: 9, upd() {} });
+      W2.enemiesIn(p.x, p.y, 560).slice().sort((a, b) => dist2(p.x, p.y, a.x, a.y) - dist2(p.x, p.y, b.x, b.y)).slice(0, p.bf.fj_fan || 6)
+        .forEach((e) => W2.addZone({ kind: 'fj_hit', owner: p, x: e.x, y: e.y - e.r * 0.5, r: 30, aux, dur: 0.3, tick: 9, upd() {} }));
+    };
+    marks(W, 0); SKILLS.fj_fan(W, p);
+    channel(W, p, 0.3, 9, () => {}, (W2) => { if (!p.down) { marks(W2, 1); SKILLS.fj_fan(W2, p); } });
   },
   fj_pierce(W, p) {       // 狙擊：穿甲狙擊
     addBuff(p, 'aimshot', { t: 0.5, speed: -0.5 });
     W.emit('r', p.x | 0, p.y | 0, 70, 0);
+    W.addZone({ kind: 'fj_aim', owner: p, follow: p, oy: -14, x: p.x, y: p.y - 14, a: p.aim, len: 300, w: 20, r: 20, dur: 0.5, tick: 9, upd(W2, z) {      // 瞄準雷射 + 狙擊鏡（純視覺，跟著預計目標轉）
+      const e = W2.enemiesIn(p.x, p.y, 800).filter((q) => q.def.boss || q.elite).sort((a, b) => dist2(p.x, p.y, a.x, a.y) - dist2(p.x, p.y, b.x, b.y))[0] || W2.nearestEnemy(p.x, p.y, 800);
+      if (e) { z.a = Math.atan2(e.y - z.y, e.x - z.x); z.len = Math.max(40, Math.hypot(e.x - z.x, e.y - z.y)); } else { z.a = p.aim; z.len = 300; }
+    } });
     channel(W, p, 0.5, 9, () => {}, (W2) => {
       if (p.down) return;
       const near = (l) => l.slice().sort((a, b) => dist2(p.x, p.y, a.x, a.y) - dist2(p.x, p.y, b.x, b.y))[0];
@@ -494,14 +529,15 @@ export const SKILLS = {
       const x0 = p.x, y0 = p.y - 14, a = t ? Math.atan2(t.y - y0, t.x - x0) : p.aim, len = 900;
       W2.lineHits(x0, y0, a, len, 34, (e) => W2.strike(p, e, wdmg(p) * 6 * (e.def.boss || e.elite ? 1.6 : 1), { crit: true, kb: 220, sx: p.x, sy: p.y }));
       W2.emit('l', x0 | 0, y0 | 0, (x0 + Math.cos(a) * len) | 0, (y0 + Math.sin(a) * len) | 0, 4); W2.emit('sh', 9);
+      W2.addZone({ kind: 'fj_shot', owner: p, x: x0, y: y0, a, len, w: 34, r: 20, dur: 0.45, tick: 9, upd() {} });      // 穿甲彈道
     });
   },
   fj_bomb(W, p) {         // 爆裂彈：定時炸彈
     const ts = W.enemiesIn(p.x, p.y, 520).slice().sort((a, b) => dist2(p.x, p.y, a.x, a.y) - dist2(p.x, p.y, b.x, b.y)).slice(0, 5), s = p.weapons[0].s;
     ts.forEach((e, i) => {
       W.emit('l', p.x | 0, (p.y - 16) | 0, e.x | 0, e.y | 0, 0);
-      const z = W.addZone({ kind: 'reticle', owner: p, x: e.x, y: e.y, r: e.r + 14, dur: 0.7 + i * 0.14, tick: 9, upd(W2, zz) { if (!e.dead) { zz.x = e.x; zz.y = e.y; } },
-        onEnd(W2, zz) { W2.aoe(zz.x, zz.y, 100 * p.st.area, wdmg(p) * 3, p, { fx: 1, kb: 160, stun: s.hitStun || 0, dot: s.dot, dotEl: s.dotEl, dotDur: s.dotDur }); W2.emit('sh', 4); } });
+      const z = W.addZone({ kind: 'fj_bombmark', owner: p, x: e.x, y: e.y, r: e.r + 14, dur: 0.7 + i * 0.14, tick: 9, upd(W2, zz) { if (!e.dead) { zz.x = e.x; zz.y = e.y; } },
+        onEnd(W2, zz) { W2.aoe(zz.x, zz.y, 100 * p.st.area, wdmg(p) * 3, p, { fx: 1, kb: 160, stun: s.hitStun || 0, dot: s.dot, dotEl: s.dotEl, dotDur: s.dotDur, noFx: true }); W2.addZone({ kind: 'fj_blast', owner: p, x: zz.x, y: zz.y, r: 100 * p.st.area, dur: 0.5, tick: 9, upd() {} }); W2.emit('a', 'boom'); W2.emit('sh', 4); } });
     });
   },
   fj_eye(W, p) {
