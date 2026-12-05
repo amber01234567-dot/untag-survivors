@@ -13,6 +13,7 @@ import { Chat } from './ui/chat.js';
 import { Input } from './ui/input.js';
 import { CHARS } from './data/characters.js';
 import { STAGES } from './data/chapters.js';
+import { cloud } from './net/cloud.js';
 
 const qs = new URLSearchParams(location.search);
 save.load();
@@ -54,6 +55,12 @@ const app = {
 app.screens = new Screens(app);
 app.hud = new Hud(app);
 app.chat = new Chat(app);
+app.saveName = () => save.data.name;
+save.onWrite = () => cloud.touch();
+cloud.onReplace = () => { app.screens.sel = save.data.char; if (app.screens.cur && app.screens.cur !== 'plaza' && !app.rt) app.screens.refresh(); };
+cloud.onStatus = () => { if (app.screens.cur === 'backup') app.screens.refresh(); };
+cloud.init(save);                     // 沒設定伺服器時什麼都不做
+window.__cloud = cloud;
 window.__app = app;                       // 方便除錯 / 自動化測試
 
 app.session.on('lobby', () => { if (app.rt && app.session.rt) return; if (app.rt) app.stopGame(); if (app.screens.cur === 'lobby' || !app.screens.cur) { app.screens.tabFromSel(); app.screens.show('lobby'); } });

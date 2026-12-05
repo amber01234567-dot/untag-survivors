@@ -7,7 +7,8 @@ import { EL, EL_IDS, SLOTS, ARMOR_SLOTS, MAX_STAR, DROP, gearId } from '../data/
 
 import { CHARMS, CHARM, CHARM_MAX, CHARM_PRICE, CHARM_DROP } from '../data/charms.js';
 import { SKIN, skinOnSale } from '../data/skins.js';
-const KEY = 'untag_survivors_save';
+import { SAVE_KEY } from './config.js';
+const KEY = SAVE_KEY;      // v3：新的存檔名稱，不讀寫現行版本的存檔
 export const SAVE_VERSION = 2;
 const DEV = new URLSearchParams(location.search).get('dev') === '1' || (typeof window !== 'undefined' && !!window.__TEST);
 
@@ -72,7 +73,10 @@ export const save = {
     if (!this.isUnlocked(this.data.char)) this.data.char = 'tingge';
     return this.data;
   },
-  write() { if (DEV) return; try { localStorage.setItem(KEY, JSON.stringify(this.data)); } catch (e) { /* 無痕模式等情況：忽略 */ } },
+  write() { if (DEV) return; try { localStorage.setItem(KEY, JSON.stringify(this.data)); } catch (e) { /* 無痕模式等情況：忽略 */ } if (this.onWrite) this.onWrite(); },
+  wipe() { const keep = this.data.settings; this.data = fresh(); this.data.settings = keep; this.data.name = '玩家' + Math.floor(100 + Math.random() * 900); try { localStorage.setItem(KEY, JSON.stringify(this.data)); } catch (e) { /* 忽略 */ } },
+  // 用雲端的存檔取代目前的（登入、換裝置、另一台裝置比較新時）
+  replace(d) { try { this.data = sanitize(migrate(d)); if (!this.data.name) this.data.name = '玩家' + Math.floor(100 + Math.random() * 900); localStorage.setItem(KEY, JSON.stringify(this.data)); } catch (e) { /* 資料有問題就維持原狀 */ } },
   // ── 御守（夥伴）：全角色共用。重複取得升星 ──
   charmStar(id) { return this.data.charms[id] || 0; },
   charmCost(id) { const st = this.charmStar(id); return st >= CHARM_MAX ? 0 : CHARM_PRICE[st]; },

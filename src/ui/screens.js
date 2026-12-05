@@ -1,5 +1,7 @@
 // 選單畫面：主選單、大廳（隊伍 + 世界節點圖 + 關卡資訊）、角色圖鑑、天賦。
 import { CHARS, CHAR_LIST, ROLES, MASTERY } from '../data/characters.js';
+import { cloud } from '../net/cloud.js';
+import { Plaza } from './plaza.js';
 import { WEAPONS, EVO_NEED, SUB_WEAPONS } from '../data/weapons.js';
 import { PASSIVES } from '../data/upgrades.js';
 import { TALENTS, TALENT_PAGES } from '../data/upgrades.js';
@@ -68,12 +70,14 @@ export class Screens {
       this.act(t.dataset.a, t.dataset.v, t);
     });
     this.el.addEventListener('change', (e) => { if (e.target.id === 'bkfile' && e.target.files[0]) { const fr = new FileReader(); fr.onload = () => this.importSave(String(fr.result)); fr.onerror = () => this.app.toast('檔案讀不出來'); fr.readAsText(e.target.files[0]); } });
-    this.el.addEventListener('change', (e) => { if (e.target.id === 'name') { save.data.name = e.target.value.trim().slice(0, 12) || save.data.name; save.write(); } });
+    this.el.addEventListener('change', (e) => { if (e.target.id === 'name') { save.data.name = e.target.value.trim().slice(0, 12) || save.data.name; save.write(); cloud.rename(save.data.name); } });
   }
-  hide() { this.el.classList.remove('on'); this.el.innerHTML = ''; this.cur = null; }
+  hide() { if (this.plazaRun) { this.plazaRun.stop(); this.plazaRun = null; } this.el.classList.remove('on'); this.el.innerHTML = ''; this.cur = null; }
   show(name) {
+    if (this.plazaRun) { this.plazaRun.stop(); this.plazaRun = null; }
     this.cur = name; this.el.classList.add('on');
     this.el.innerHTML = this[name]();
+    if (name === 'plaza') { this.plazaRun = new Plaza(this.app); this.plazaRun.start(this.el, save.data.char + '|' + (save.skinFor ? (save.skinFor(save.data.char) || '') : '')); }
     mount(this.el);
     if (name === 'lobby') this.drawTopo();
     if (name === 'home') startLogoFire(this.el);
@@ -126,7 +130,16 @@ export class Screens {
         case 'help': this.back = this.cur; this.show('help'); break;
         case 'htab': this.htab = v; this.refresh(); break;
         case 'goshop': this.back = 'loadout'; this.shopTab = v; this.show('shop'); if (v === 'skin') this.loadSkinPics(); break;
-        case 'backup': this.back = 'home'; this.bkMsg = ''; this.show('backup'); break;
+        case 'backup': this.back = 'home'; this.bkMsg = ''; this.acMsg = ''; this.acCode = ''; this.show('backup'); break;
+        case 'plaza': this.back = 'home'; this.show('plaza'); break;
+        case 'accode': { if (!cloud.ready) { app.toast('尚未連上伺服器'); break; } const c = await cloud.makeCode(); this.acCode = c || ''; this.acMsg = c ? '' : '✗ 產生失敗，請稍後再試'; this.refresh(); break; }
+        case 'accopy': { try { await navigator.clipboard.writeText(this.acCode); app.toast('引繼碼已複製'); } catch (e) { app.toast('無法自動複製，請手動抄下來'); } break; }
+        case 'acredeem': {
+          const code = (this.el.querySelector('#acin').value || '').trim();
+          if (code.replace(/[^a-z0-9]/gi, '').length !== 16) { this.acMsg = '✗ 引繼碼是 16 個英數字'; this.refresh(); break; }
+          if (!confirm('使用引繼碼後，這個瀏覽器目前的進度會被引繼過來的帳號取代。確定要繼續嗎？')) break;
+          const err = await cloud.redeem(code); this.acMsg = err ? '✗ ' + err : '✓ 引繼完成，已切換到原本的帳號'; this.acCode = ''; this.sel = save.data.char; this.refresh(); break;
+        }
         case 'bkcopy': {
           const code = save.exportCode(), ta = this.el.querySelector('#bkout');
           let ok = false;
@@ -209,6 +222,7 @@ export class Screens {
       <div class="tagline">不被定義・不被束縛 ── 4 人連線合作倖存者</div>
       <div class="row"><input class="field" id="name" maxlength="12" value="${esc(save.data.name)}" placeholder="你的名字"></div>
       <div class="menu">
+        ${cloud.on ? '<button class="btn wide plazabtn" data-a="plaza">進入據點大廳</button>' : ''}
         <button class="btn primary wide" data-a="solo">單人出擊</button>
         <button class="btn wide" data-a="host">建立房間（最多 4 人）</button>
         <input class="field" id="code" maxlength="5" placeholder="輸入房號" value="${esc(room)}" style="width:100%;text-transform:uppercase;letter-spacing:.2em">
@@ -491,11 +505,26 @@ export class Screens {
       <div class="panel helpbody scroll">${P2[tab]}</div></div>`;
   }
   // ───────── 存檔備份（匯出 / 匯入）─────────
+  plaza() {
+    return `<div class="page plaza">
+      <canvas id="plazacv"></canvas>
+      <div class="plazatop"><button class="btn small ghost" data-a="back">← 離開大廳</button><span id="plazastat" class="dim">連線中…</span><span class="dim plazahint">WASD／方向鍵移動・Enter 聊天</span></div>
+      <div class="plazachat"><div id="plazalog"></div><input class="field" id="plazain" maxlength="60" placeholder="說點什麼…（Enter 送出）"></div>
+    </div>`;
+  }
   backup() {
     const i = save.summary(), code = save.exportCode();
     return `<div class="page">
       <div class="topbar"><button class="btn small ghost" data-a="back">← 返回</button><div class="title">存檔備份</div><div class="dim" style="font-size:12px">換瀏覽器、換裝置或清除瀏覽資料前，先匯出一份</div></div>
       <div class="bkgrid scroll">
+        ${cloud.on ? `<div class="panel bkbox acbox">
+          <h3>帳號與引繼</h3>
+          <div class="bkinfo">狀態：${{ online: '已連線，進度會自動存到雲端', connecting: '連線中…', error: '目前連不上伺服器，進度先存在這台裝置，連上後會自動同步', offline: '離線' }[cloud.status]}　${cloud.id ? '帳號 ' + esc(cloud.id) : ''}</div>
+          <div class="bkrow"><button class="btn primary" data-a="accode">產生引繼碼</button>${this.acCode ? `<b class="accode">${esc(this.acCode)}</b><button class="btn small" data-a="accopy">複製</button>` : ''}</div>
+          <div class="dim bknote">換裝置時：在舊裝置產生引繼碼，到新裝置輸入。引繼碼只能用一次，用過後舊裝置會自動登出。請勿把引繼碼給別人。</div>
+          <div class="bkrow"><input class="field" id="acin" maxlength="24" placeholder="輸入引繼碼（XXXX-XXXX-XXXX-XXXX）" style="flex:1;text-transform:uppercase"><button class="btn" data-a="acredeem">引繼到這台裝置</button></div>
+          ${this.acMsg ? `<div class="bkmsg ${this.acMsg[0] === '✓' ? 'ok' : 'bad'}">${esc(this.acMsg)}</div>` : ''}
+        </div>` : ''}
         <div class="panel bkbox">
           <h3>匯出目前的進度</h3>
           <div class="bkinfo">${esc(i.name)}　<span class="coin gold">${i.coins}</span>　最遠第 ${i.chapter || 1} 章・通關 ${i.cleared} 關　天賦 ${i.talents} 級　熟練度合計 ${i.ranks}　裝備 ${i.gear} 件　進化武器 ${i.evos} 把</div>

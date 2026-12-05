@@ -4,6 +4,7 @@ main = "src/index.js"
 compatibility_date = "2026-11-01"
 workers_dev = true
 
+
 # 免費方案只能用 SQLite 後端的 Durable Objects
 [[durable_objects.bindings]]
 name = "HUB"
