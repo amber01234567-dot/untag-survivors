@@ -1,4 +1,5 @@
 // 權威模擬世界（只在房主 / 單人端執行）。客戶端只收快照，不跑這個檔案。
+import { trainInit, trainTick } from './training.js';
 import { TILE, PROJ_KINDS, ZONE_KINDS, SUMMON_KINDS, VENT_PERIOD, VENT_WARN, VENT_R, GUST_SPEED, SPIKE_PERIOD, SPIKE_UP, SPIKE_SIZE } from './const.js';
 import { RNG, TAU, clamp, dist2, angDiff, lerpAngle } from '../core/util.js';
 import { buildLevel, moveBody, blocksShot, solidAt, FlowField } from './levelgen.js';
@@ -74,6 +75,7 @@ export class World {
     this.devPow = 1 + devB; this.devCd = 1 - devB;
     this.devices = this.L.devices.map((d) => ({ idx: d.idx, kind: d.kind, x: d.x, y: d.y, zone: d.zone, st: 0, t: 0, tk: 0 }));
     this.ctl = new StageCtl(this);
+    if (stage.training) trainInit(this);
     this.flow.compute(this.players);
   }
 
@@ -175,7 +177,7 @@ export class World {
     for (const d of this.decoys) { d.t -= dt; if (d.follow) { d.x = d.follow.x; d.y = d.follow.y; if (d.follow.dead) d.gone = true; } if (d.t <= 0) d.gone = true; }
     this.updatePickups(dt);
     if (this.devices.length) this.updateDevices(dt);
-    this.ctl.update(dt);
+    if (this.train) trainTick(this, dt); else this.ctl.update(dt);
     if (this.tickN % 20 === 0) {
       this.enemies = this.enemies.filter((e) => !e.dead);
       this.zones = this.zones.filter((z) => !z.dead);
@@ -345,7 +347,7 @@ export class World {
     if (!(o && o.noFx)) this.emit('b', x | 0, y | 0, r | 0, (o && o.fx) || 0);
   }
   damagePlayer(p, amount, src) {
-    if (p.down || p.gone || p.invuln > 0 || p.jump) return;
+    if (p.down || p.gone || p.invuln > 0 || p.jump || (this.train && this.train.god)) return;
     const dodge = (p.bonus.dodge || 0) + (p.bf && p.bf.dodge || 0);
     if (dodge && this.rng.next() < dodge) { this.emit('t', p.x | 0, (p.y - 60) | 0, '閃避', 1); return; }
     let foeRes = 0;

@@ -35,6 +35,7 @@ export const LAYOUTS = {
     zones: [{ id: 'S', c: [0, 0], kind: 'start' }, { id: 'A', c: [1, 0] }, { id: 'F', c: [2, 0], kind: 'final', size: [40, 30] }],
     links: [['S', 'A'], ['A', 'F']],
   },
+  training: { zones: [{ id: 'S', c: [0, 0], kind: 'start', size: [46, 32] }], links: [] },      // 訓練場（測試）
   arena: {
     zones: [{ id: 'S', c: [0, 0], kind: 'start' }, { id: 'F', c: [1, 0], kind: 'final', size: [40, 30] }],
     links: [['S', 'F']],
@@ -685,6 +686,10 @@ for (const ch of CHAPTERS) {
 }
 export const STAGES = {};
 for (const ch of CHAPTERS) for (const n of ch.nodes) { n.chapter = ch.id; n.theme = ch.theme; n.outdoor = !!ch.outdoor; n.devices = ch.devices || null; n.hazard = ch.hazard || null; n.shapes = n.shapes || ch.shapes || null; n.coinMul = ch.coinMul || 1; n.series = ch.series || 1; STAGES[n.id] = n; }
+
+// 訓練場（只在測試環境出現，不算進章節、不給獎勵）
+export const TRAINING_ID = 'T-1';
+STAGES[TRAINING_ID] = Object.assign({}, CHAPTERS[0].nodes[0], { id: TRAINING_ID, name: '訓練場', kind: 'training', training: true, layout: 'training', diff: 1, pos: [0, 0], next: [], coins: 0, pool: [['slime', 1]], objs: [], hazard: null, devices: null, shapes: null });
 
 export const NODE_KINDS = {
   normal: { name: '戰鬥', glyph: '戰' }, elite: { name: '菁英', glyph: '菁' },

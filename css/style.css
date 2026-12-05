@@ -745,3 +745,13 @@ body.touch #chat .cbtn span { display: none; }
 .pstnote { font-size: 10.5px; margin-top: 5px; line-height: 1.5; }
 @media (max-width: 980px) { .lo-grid > * { min-width: 0; } .lchars { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
 @media (max-width: 520px) { .lchars { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
+
+/* v3：訓練場面板（測試環境） */
+.trainbox { position: absolute; left: 12px; top: 112px; z-index: 6; width: 330px; max-width: calc(100vw - 24px); background: rgba(8,10,16,.88); border: 1px solid #ffd23c88; padding: 8px; display: flex; flex-direction: column; gap: 6px; pointer-events: auto; font-size: 12px; }
+.trhead { display: flex; align-items: center; gap: 10px; } .trhead b { color: #ffd23c; font-family: var(--serif); } .trhead i { font-style: normal; font-weight: 700; color: var(--text); font-size: 14px; } .trhead .btn { margin-left: auto; }
+.trrow { display: flex; flex-wrap: wrap; gap: 4px; }
+.trainbox .btn.sm { padding: 3px 8px; font-size: 11.5px; min-height: 0; } .trainbox .btn.sm.on { border-color: #ffd23c; color: #ffd23c; background: rgba(255,210,60,.12); }
+@media (max-width: 760px) { .trainbox { top: auto; bottom: 150px; width: 300px; } }
+.training .objs { display: none; }
+.trainbox.fold .trrow { display: none; } .trainbox .trhead .btn + .btn { margin-left: 0; }
+@media (max-height: 480px) { .trainbox { top: 92px; bottom: auto; } .trainbox:not(.fold) { max-height: calc(100vh - 200px); overflow-y: auto; } }

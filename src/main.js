@@ -48,7 +48,9 @@ const app = {
   endGame() { this.stopGame(); this.session.backToLobby(); if (!this.screens.cur) this.screens.show('lobby'); },
   // 中途離開
   quitGame() {
+    const tr = this.hud && this.hud.trainEl; if (tr) { tr.remove(); this.hud.trainEl = null; this.hud.el.classList.remove('training'); }
     this.stopGame();
+    if (tr) { this.session.lobby.sel = { stage: '1-1', diff: 0 }; this.session.backToLobby(); this.screens.back = this.screens.loBack = 'home'; this.screens.show('loadout'); return; }
     if (this.session.mode === 'client') { this.session.leave(); this.session.lobby.players = []; this.screens.show('home'); } else { this.session.backToLobby(); if (!this.screens.cur) this.screens.show('lobby'); }
   },
 };

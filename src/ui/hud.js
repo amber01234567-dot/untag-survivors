@@ -1,5 +1,6 @@
 // 遊戲內介面：血條、經驗、目標、隊友、技能鈕、升級三選一、暫停、結算。
-import { branchSkill } from '../data/branches.js';
+import { branchSkill, BRANCHES, SKILL_REQ } from '../data/branches.js';
+import { trainDps, trainReset, trainMaxWeapon } from '../sim/training.js';
 import { CHARM, charmDesc } from '../data/charms.js';
 import { recalc } from '../sim/player.js';
 import { CHARS, ROLES } from '../data/characters.js';
@@ -69,12 +70,43 @@ export class Hud {
     rt.onSync = (b) => { this.build = b; for (const x of b) if (x.k === 'w') this.setUlt(WEAPONS[x.id]); this.renderBuild(); this.choices = null; if (this.mode === 'lvup') this.closeModal(); };
     { const sw = save.evoSel(def.id); if (sw && WEAPONS[sw]) { this.build = [{ k: 'w', id: sw, lv: 1 }]; this.setUlt(WEAPONS[sw]); } }      // 開場就帶進化武器
     this.renderBuild(); this.objKey = '';
+    this.trainEl = null; if (st.training && rt.world) this.buildTrain(rt, me.charId);
   }
-  stop() { this.el.classList.add('hidden'); this.el.innerHTML = ''; document.getElementById('touch').classList.add('hidden'); this.closeModal(); this.rt = null; }
+  // ───────── 訓練場面板（測試環境） ─────────
+  buildTrain(rt, charId) {
+    const W = rt.world, p = W.player(rt.myId), def = CHARS[charId], T = W.train;
+    const al = save.branch(charId), bs = BRANCHES[charId] || [];
+    const sks = [[-1, def.skill]].concat(bs.map((b, i) => [i, b.skill, al[i].reduce((x, y) => x + y, 0) >= SKILL_REQ]).filter((x) => x[1] && x[2]));
+    this.el.classList.add('training');
+    const el = document.createElement('div'); el.className = 'trainbox' + (this.trFold ? ' fold' : ''); this.el.appendChild(el); this.trainEl = el;
+    const tg = (k, n) => `<button class="btn sm ${T[k] ? 'on' : ''}" data-t="${k}">${n}</button>`;
+    const draw = () => { el.innerHTML = `<div class="trhead"><b>訓練場</b><span>秒傷 <i class="trdps">0</i></span><span>總傷害 <i class="trtot">0</i></span><button class="btn sm" data-t="reset">歸零</button><button class="btn sm" data-t="fold">${this.trFold ? "展開" : "收起"}</button></div>
+      <div class="trrow">${tg('god', '無敵')}${tg('cdZero', '技能冷卻 0.5 秒')}${tg('ultFull', '寶具常滿')}</div>
+      <div class="trrow"><button class="btn sm ${T.mode === 'dummy' ? 'on' : ''}" data-t="m:dummy">木樁</button><button class="btn sm ${T.mode === 'mob' ? 'on' : ''}" data-t="m:mob">小怪</button>${[1, 6, 12, 24].map((n) => `<button class="btn sm ${T.count === n ? 'on' : ''}" data-t="n:${n}">${n} 隻</button>`).join('')}</div>
+      <div class="trrow">${sks.map(([i, s]) => `<button class="btn sm ${p.skill === s ? 'on' : ''}" data-t="s:${i}">${s.name}</button>`).join('')}</div>
+      <div class="trrow"><button class="btn sm" data-t="wmax">武器升滿</button><button class="btn sm" data-t="evo">直接進化</button><button class="btn sm" data-t="exit">回角色頁</button></div>`; };
+    draw();
+    el.addEventListener('pointerdown', (e) => e.stopPropagation());
+    el.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-t]'); if (!b) return; const v = b.dataset.t; b.blur();
+      if (v in T && typeof T[v] === 'boolean') T[v] = !T[v];
+      else if (v === 'fold') { this.trFold = !this.trFold; el.classList.toggle('fold', this.trFold); }
+      else if (v === 'reset') trainReset(W);
+      else if (v.startsWith('m:')) T.mode = v.slice(2);
+      else if (v.startsWith('n:')) T.count = +v.slice(2);
+      else if (v.startsWith('s:')) { const s = sks.find((x) => x[0] === +v.slice(2))[1]; p.skill = s; p.skillCd = 0; this.skill = s; const nm = this.el.querySelector('#btn-skill .nm'); if (nm) nm.textContent = s.name; const ic = this.el.querySelector('#btn-skill .ic'); if (ic) ic.src = ICON(s.id); }
+      else if (v === 'wmax') trainMaxWeapon(W, p);
+      else if (v === 'evo') this.app.grantEvoReady();
+      else if (v === 'exit') { this.app.quitGame(); return; }
+      draw();
+    });
+  }
+  stop() { this.el.classList.add('hidden'); this.el.classList.remove('training'); this.trainEl = null; this.el.innerHTML = ''; document.getElementById('touch').classList.add('hidden'); this.closeModal(); this.rt = null; }
 
   update(f, dt) {
     const h = f.hud, me = f.me, r = this.r;
     if (!h || !me) return;
+    if (this.trainEl && this.rt && this.rt.world && this.rt.world.train) { const W = this.rt.world, T = W.train; this.trainEl.querySelector('.trdps').textContent = fmt(Math.round(trainDps(W))); this.trainEl.querySelector('.trtot').textContent = fmt(Math.round(W.players[0].stats.dmg - T.dmg0)); }
     // 技能鈕每幀更新，其餘 8Hz
     r.skcd.style.height = me.cdP + '%'; r.sk.classList.toggle('ready', me.cdP <= 0 && !(me.fl & 1));
     r.ultf.style.height = me.ult + '%'; r.ult.classList.toggle('ready', me.ult >= 100); r.ult.classList.toggle('off', me.ult < 100);

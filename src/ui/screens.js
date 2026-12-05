@@ -5,6 +5,7 @@ import { IS_TEST } from '../core/config.js';
 import { STATS, STAT_CAP, MILESTONE, LEVEL_CAP, statPoints } from '../data/stats.js';
 import { BRANCHES, BRANCH_MAX, SKILL_REQ, branchPoints, nodeOpen as brOpen } from '../data/branches.js';
 import { Plaza } from './plaza.js';
+import { TRAINING_ID } from '../data/chapters.js';
 import { previewStats } from '../sim/player.js';
 import { WEAPONS, EVO_NEED, SUB_WEAPONS } from '../data/weapons.js';
 import { PASSIVES } from '../data/upgrades.js';
@@ -92,6 +93,7 @@ export class Screens {
     const app = this.app, ses = app.session;
     try {
       switch (a) {
+        case 'training': if (!IS_TEST) break; ses.startSolo(); ses.select(TRAINING_ID, 0); ses.launch(); break;
         case 'solo': ses.startSolo(); this.tabFromSel(); this.show('lobby'); break;
         case 'host': app.toast('建立房間中…'); await ses.startHost(); this.tabFromSel(); this.show('lobby'); break;
         case 'join': { const code = (document.getElementById('code').value || '').trim(); if (code.length < 4) return app.toast('請輸入房號'); app.toast('連線中…'); await ses.join(code); this.tabFromSel(); this.show('lobby'); break; }
@@ -238,6 +240,7 @@ export class Screens {
         <input class="field" id="code" maxlength="5" placeholder="輸入房號" value="${esc(room)}" style="width:100%;text-transform:uppercase;letter-spacing:.2em">
         <button class="btn" data-a="join">加入房間</button>
         <button class="btn ghost" data-a="loadout">角色</button>
+        ${IS_TEST ? '<button class="btn ghost testbtn" data-a="training">訓練場（測試）</button>' : ''}
         <button class="btn ghost" data-a="shop">商城</button>
         <button class="btn ghost" data-a="help">遊戲說明</button>
         ${cloud.on ? '<button class="btn ghost" data-a="backup">帳號・存檔</button>' : ''}
@@ -401,7 +404,7 @@ export class Screens {
           <i>${KIND[n.kind]}</i><div><b>${n.name}<u>${lv} / ${n.max}</u></b><span>${open ? txt : `這條分支再投入 ${n.req - (spent - lv)} 點後開放<em>${n.desc(1)}</em>`}</span><s>${Array.from({ length: n.max }, (_, x) => `<q class="${x < lv ? 'on' : ''}"></q>`).join('')}</s></div></button>`;
       };
       body = !br ? '<div class="dim" style="padding:20px">這隻角色的打法分支還在製作中。</div>' : `
-        <div class="brhead"><div>分支點數　<b class="gold">${left}</b> / ${total}　<span class="dim">${rank + 1 < LEVEL_CAP ? '每升一級得 1 點' : '已取得全部點數'}</span></div><span class="brbtns">${IS_TEST ? `<button class="btn small testbtn" data-a="testrank" data-v="${rank >= LEVEL_CAP - 1 ? 0 : 1}">測試：${rank >= LEVEL_CAP - 1 ? '等級歸零' : '全角色等級調滿'}</button>` : ''}<button class="btn small ghost" data-a="brreset" ${total - left ? '' : 'disabled'}>重置（免費）</button></span></div>
+        <div class="brhead"><div>分支點數　<b class="gold">${left}</b> / ${total}　<span class="dim">${rank + 1 < LEVEL_CAP ? '每升一級得 1 點' : '已取得全部點數'}</span></div><span class="brbtns">${IS_TEST ? `<button class="btn small testbtn" data-a="testrank" data-v="${rank >= LEVEL_CAP - 1 ? 0 : 1}">測試：${rank >= LEVEL_CAP - 1 ? '等級歸零' : '全角色等級調滿'}</button>` : ''}${IS_TEST ? '<button class="btn small testbtn" data-a="training">到訓練場試招</button>' : ''}<button class="btn small ghost" data-a="brreset" ${total - left ? '' : 'disabled'}>重置（免費）</button></span></div>
         ${hasSk ? `<div class="brskbar">空白鍵技能：<b>${ssel >= 0 ? br[ssel].skill.name : c.skill.name}</b>${ssel >= 0 ? `　<button class="btn small ghost" data-a="brskill" data-v="-1">改回原本的「${c.skill.name}」</button>` : '　<span class="dim">在一條分支投入 ' + SKILL_REQ + ' 點，就能換成那條分支的技能</span>'}</div>` : ''}
         <div class="brgrid">${br.map((b, i) => { const spent = al[i].reduce((x, y) => x + y, 0); return `<div class="brcol" style="--c:${TYPE_COL[b.type] || 'var(--gold)'}">
           <div class="brname"><b>${b.name}</b><span class="tag" style="--c:${TYPE_COL[b.type] || 'var(--gold)'}">${b.type}</span></div>
