@@ -335,6 +335,7 @@ export const BEH = {
 
   gun(W, p, w, dt) {
     const s = w.s, ex = w.def.extra;
+    if (s.orbitN) orbitBlades(W, p, w, dt, s);      // 分支（忘川・刀陣）：身邊環繞的飛刀
     if (ex && TICK[ex]) TICK[ex](W, p, w, dt, s);
     if (w.reload > 0) { w.reload -= dt * bHaste(p); if (w.reload <= 0) w.ammo = s.mag; return; }
     if (s.mag && w.ammo === undefined) w.ammo = s.mag;
@@ -378,7 +379,7 @@ export const BEH = {
     w.t = s.cd * p.st.cd + s.dur; p.atkN++; p.atkA = p.aim;
     for (let i = 0; i < s.count; i++) {
       const off = s.count > 1 ? (i - (s.count - 1) / 2) * 0.5 : 0;
-      W.addZone({ kind: 'beam', owner: p, follow: p, oy: -16, a: p.aim + off - (s.sweep || 0), off, len, w: s.width * p.st.area, dur: s.dur, tick: 0.1, dmg: s.dmg, burst: s.burst, hitOpt: { quiet: false },
+      W.addZone({ kind: 'beam', owner: p, follow: p, oy: -16, a: p.aim + off - (s.sweep || 0), off, len, w: s.width * p.st.area, dur: s.dur, tick: 0.1, dmg: s.dmg, burst: s.burst, hitOpt: s.dot ? { quiet: false, dot: s.dot, dotEl: s.dotEl || 1, dotDur: s.dotDur } : { quiet: false },      // 分支：灼燒光束
         aux: s.sweep ? 1 : 0, sweep: s.sweep, a0: p.aim, upd: s.sweep ? sweepUpd : beamUpd });
     }
   },
@@ -766,6 +767,20 @@ function sweepUpd(W, z, dt) {
   z.tk -= dt;
   if (z.tk <= 0) { z.tk += z.tick; W.zoneTick(z); }
 }
+// 分支（忘川・刀陣）：身邊環繞 s.orbitN 把飛刀，碰到的敵人受到傷害（每把各自計算命中間隔）
+function orbitBlades(W, p, w, dt, s) {
+  const n = s.orbitN | 0;
+  if (!w.ob) w.ob = [];
+  while (w.ob.length < n) w.ob.push(W.shoot(p, { kind: 'knife', orbit: true, life: 1e9, speed: 0, dmg: 0, r: 10 }));
+  w.obRot = (w.obRot || 0) + dt * 4.2;
+  const R = 78 * p.st.area, d = s.dmg * (0.8 + (s.orbitDmg || 0));
+  w.ob.forEach((o, i) => {
+    const a = w.obRot + i * TAU / n; o.x = p.x + Math.cos(a) * R; o.y = p.y - 12 + Math.sin(a) * R * 0.86; o.a = a + 1.57;
+    if (p.down) return;
+    W.hash.query(o.x, o.y, 20, (e) => { const ot = e.ot || (e.ot = {}), key = 'ob' + w.uid + '_' + i; if ((ot[key] || 0) > W.time) return; ot[key] = W.time + 0.4; W.strike(p, e, d, { kb: 50, slow: s.slow, slowDur: s.slowDur, sx: p.x, sy: p.y }); });
+  });
+}
+
 export function beamUpd(W, z, dt) {
   const p = z.owner;
   if (p.down) { z.dead = true; return; }
