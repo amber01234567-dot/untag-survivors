@@ -41,8 +41,8 @@ const SEC = (v) => Math.round(v * 10) / 10 + ' 秒';
 // 主屬性（40 級、普通、未強化時的數值）
 export const MAIN = {
   head: [['st', 'hp', 0.06], ['st', 'cd', 0.03]],
-  top: [['st', 'hp', 0.1], ['st', 'armor', 2]],
-  pants: [['st', 'armor', 2.5], ['st', 'speed', 0.025]],
+  top: [['st', 'hp', 0.1], ['st', 'armor', 1]],
+  pants: [['st', 'armor', 1.2], ['st', 'speed', 0.025]],
   shoes: [['st', 'speed', 0.06], ['f', 'dodge', 0.015]],
   acc: [['st', 'dmg', 0.08], ['el', 'elPow', 0]],      // 飾品：傷害，並把武器轉成飾品的屬性
 };
@@ -67,7 +67,7 @@ export const AFFIXES = [
   { id: 'far', cat: 1, to: ['f', 'farDmg'], lo: 0.06, hi: 0.12, fmt: (v) => `對遠處敵人傷害 +${P(v)}` },
   // 防禦
   { id: 'hp', cat: 2, to: ['st', 'hp'], lo: 0.04, hi: 0.09, fmt: (v) => `最大生命 +${P(v)}` },
-  { id: 'armor', cat: 2, to: ['st', 'armor'], lo: 1, hi: 3, int: true, fmt: (v) => `護甲 +${v}` },
+  { id: 'armor', cat: 2, to: ['st', 'armor'], lo: 0.5, hi: 1.5, fmt: (v) => `護甲 +${N(v)}` },
   { id: 'dodge', cat: 2, to: ['f', 'dodge'], lo: 0.01, hi: 0.03, fmt: (v) => `閃避 +${P(v)}` },
   { id: 'dr', cat: 2, to: ['f', 'dr'], lo: 0.02, hi: 0.04, fmt: (v) => `受到的傷害 -${P(v)}` },
   { id: 'regen', cat: 2, to: ['st', 'regenPct'], lo: 0.002, hi: 0.005, fmt: (v) => `每秒回復 ${P(v)} 最大生命` },
@@ -131,8 +131,8 @@ export const SETS = [
     s2: { el: { res: 0.15, adv: 0.06 } }, s4: { st: { dmg: 0.1 }, b: { coin: 0.1 } } },
   { id: 'wind', el: 'wind', name: '天狗行者', two: '風屬性抗性 +15%，對土屬性怪物傷害 +6%', four: '移動速度 +8%，閃避 +4%',
     s2: { el: { res: 0.15, adv: 0.06 } }, s4: { st: { speed: 0.08 }, f: { dodge: 0.04 } } },
-  { id: 'earth', el: 'earth', name: '大地忍者', two: '土屬性抗性 +15%，對雷屬性怪物傷害 +6%', four: '護甲 +4，受傷時 15% 機率震開周圍的敵人',
-    s2: { el: { res: 0.15, adv: 0.06 } }, s4: { st: { armor: 4 }, fx: [{ on: 'hurt', k: 'nova', chance: 0.15, cd: 1.5, r: 130, mul: 1, kb: 300 }] } },
+  { id: 'earth', el: 'earth', name: '大地忍者', two: '土屬性抗性 +15%，對雷屬性怪物傷害 +6%', four: '護甲 +2，受傷時 15% 機率震開周圍的敵人',
+    s2: { el: { res: 0.15, adv: 0.06 } }, s4: { st: { armor: 2 }, fx: [{ on: 'hurt', k: 'nova', chance: 0.15, cd: 1.5, r: 130, mul: 1, kb: 300 }] } },
   { id: 'thunder', el: 'thunder', name: '雷神太鼓', two: '雷屬性抗性 +15%，對冰屬性怪物傷害 +6%', four: '暴擊時放出連鎖閃電，跳 3 個敵人',
     s2: { el: { res: 0.15, adv: 0.06 } }, s4: { fx: [{ on: 'crit', k: 'chain', chance: 1, cd: 0.5, n: 3, mul: 0.4 }] } },
   { id: 'hunter', type: '輸出', name: '獵首者', two: '傷害 +6%', four: '暴擊傷害 +25%，對首領與精英傷害 +10%',
@@ -161,7 +161,7 @@ const LOOSE = {
 };
 // 首領專屬：[章, 部位, 名稱, 飾品屬性, 固定詞綴 {st,f,b,el}, 特效 fx, 說明]
 const UNIQ = [
-  [1, 'head', '垃圾王的鐵桶盔', '', { st: { armor: 2 } }, [{ on: 'hurt', k: 'nova', chance: 0.2, cd: 2, r: 130, mul: 1.5, kb: 260 }], '受傷時 20% 機率爆出垃圾，炸開周圍的敵人'],
+  [1, 'head', '垃圾王的鐵桶盔', '', { st: { armor: 1 } }, [{ on: 'hurt', k: 'nova', chance: 0.2, cd: 2, r: 130, mul: 1.5, kb: 260 }], '受傷時 20% 機率爆出垃圾，炸開周圍的敵人'],
   [2, 'top', '冠軍腰帶背心', '', {}, [{ on: 'kill', k: 'stack', cd: 0, max: 10, t: 8, dmg: 0.03 }], '擊殺時傷害 +3%，最多疊 10 層（8 秒）'],
   [3, 'acc', '零與一的晶片', 'thunder', { st: { cd: 0.04 } }, [{ on: 'crit', k: 'chain', chance: 0.25, cd: 0.4, n: 4, mul: 0.5 }], '暴擊時 25% 機率放出跳 4 次的連鎖閃電'],
   [4, 'shoes', '斷橋飛車靴', '', { f: { moveDmg: 0.12 } }, [], '移動中傷害 +12%'],
@@ -177,7 +177,7 @@ const UNIQ = [
   [14, 'head', '母菇帽', '', {}, [{ on: 'kill', k: 'cloud', chance: 0.12, cd: 0.8, r: 90, dur: 3, mul: 0.35 }], '擊殺時 12% 機率噴出一團毒孢子'],
   [15, 'acc', '瘟疫鐘', 'poison', { st: { dot: 0.25 } }, [], '持續傷害 +25%'],
   [16, 'shoes', '金牌樓靴', '', { b: { coin: 0.12, drop: 0.1 } }, [], '金幣 +12%，掉寶率 +10%'],
-  [17, 'top', '兵俑陶甲', '', { st: { armor: 5 } }, [{ on: 'hurt', k: 'invuln', chance: 0.1, cd: 8, t: 1 }], '護甲 +5；受傷時 10% 機率 1 秒無敵（8 秒一次）'],
+  [17, 'top', '兵俑陶甲', '', { st: { armor: 2 } }, [{ on: 'hurt', k: 'invuln', chance: 0.1, cd: 8, t: 1 }], '護甲 +2；受傷時 10% 機率 1 秒無敵（8 秒一次）'],
   [18, 'acc', '黃金王印', 'gold', { st: { dmg: 0.12 }, f: { bossDmg: 0.12 } }, [], '傷害 +12%，對首領與精英傷害 +12%'],
   [19, 'shoes', '大鵬羽靴', '', { st: { speed: 0.08 }, f: { dodge: 0.05 } }, [], '移動速度 +8%，閃避 +5%'],
   [20, 'head', '風車頭巾', '', {}, [{ on: 'tick', k: 'nova', cd: 6, r: 160, mul: 1.2, kb: 320, color: 3 }], '每 6 秒捲起一圈旋風，吹開周圍的敵人'],
@@ -256,7 +256,7 @@ export const gachaPrice = (ilv) => Math.round((150 + 15 * Math.pow(ilv, 1.6)) / 
 // ── 彙總：把穿著的裝備（陣列）整理成戰鬥用的加成 ──
 // 裝備這一層的上限（同一項從多件裝備疊加時，超過就截斷）
 export const CAP = {
-  st: { dmg: 0.5, hp: 0.6, crit: 0.15, critDmg: 0.6, haste: 0.35, cd: 0.25, speed: 0.2, area: 0.35, armor: 14, ult: 0.4, regenPct: 0.012, heal: 0.5, dot: 0.5 },
+  st: { dmg: 0.5, hp: 0.6, crit: 0.15, critDmg: 0.6, haste: 0.35, cd: 0.25, speed: 0.2, area: 0.35, armor: 5, ult: 0.4, regenPct: 0.012, heal: 0.5, dot: 0.5 },
   f: { dodge: 0.1, dr: 0.12, bossDmg: 0.4, lifesteal: 0.06, execute: 0.12, lowDr: 0.35, killHaste: 0.3, killHeal: 0.015, berserk: 0.35, stunDmg: 0.3, dotDmg: 0.4, fullDmg: 0.3, farDmg: 0.3, minionDmg: 0.5, minionLife: 0.6, moveDmg: 0.2 },
   b: { magnet: 0.6, xp: 0.2, coin: 0.4, drop: 0.5 },
 };
@@ -290,7 +290,7 @@ export function equipSummary(items) {
   if (s.acc) { s.accMul = Math.min(2.5, (0.7 + 0.3 * s.accMul) * (1 + s.elPow)); add(s.adv, s.acc, 0.05 + s.elAdv); }
   if (s.eres) for (const el of EL_IDS) add(s.resist, el, s.eres);
   for (const g of ['st', 'f', 'b']) for (const k in s[g]) if (CAP[g][k] !== undefined) s[g][k] = Math.min(CAP[g][k], s[g][k]);
-  if (s.st.armor) s.st.armor = Math.round(s.st.armor);
+  if (s.st.armor) s.st.armor = Math.round(s.st.armor * 10) / 10;
   for (const k in s.stat) s.stat[k] = Math.round(s.stat[k]);
   return s;
 }
