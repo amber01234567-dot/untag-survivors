@@ -248,7 +248,7 @@ export class Screens {
         <input class="field" id="code" maxlength="5" placeholder="輸入房號" value="${esc(room)}" style="width:100%;text-transform:uppercase;letter-spacing:.2em">
         <button class="btn" data-a="join">加入房間</button>
         <button class="btn ghost" data-a="loadout">角色</button>
-        ${IS_TEST ? '<button class="btn ghost testbtn" data-a="training">訓練場（測試）</button><button class="btn ghost testbtn" data-a="horde">割草原型（測試）</button><button class="btn ghost testbtn" data-a="region">區域一：下城區（測試）</button>' : ''}
+        ${IS_TEST ? '<button class="btn ghost testbtn" data-a="training">訓練場（測試）</button><button class="btn ghost testbtn" data-a="region">區域一：下城區（測試）</button>' : ''}
         <button class="btn ghost" data-a="shop">商城</button>
         <button class="btn ghost" data-a="help">遊戲說明</button>
         ${cloud.on ? '<button class="btn ghost" data-a="backup">帳號・存檔</button>' : ''}
@@ -512,7 +512,8 @@ export class Screens {
     let detail = '';
     if (sel) {
       const lines = (this.rclear && sel.clearStory ? sel.clearStory : sel.story) || [];
-      const GOAL_TIP = { explore: '大地圖上依序找到 4 張通行卡，再到出口守住鐵捲門 30 秒。', survive: `撐過 ${sel.dur / 60} 分鐘，怪潮一波比一波大。`, hold: '依序佔領 3 個據點：站在黃色圈內累積進度，離開會慢慢退回。', hunt: `精英部隊會分批出現，打倒 ${sel.huntN} 隻。`, boss: `割草推進 ${sel.dur / 60} 分鐘後，首領「${ENEMIES[sel.boss].name}」登場。` };
+      const mm = (d) => `${Math.floor(d / 60)} 分${d % 60 ? ' ' + (d % 60) + ' 秒' : '鐘'}`;
+      const GOAL_TIP = { explore: `依序找到 3 張通行卡，再到出口守住鐵捲門 ${sel.exitS} 秒。`, survive: `撐過 ${mm(sel.dur)}，怪潮一波比一波大。`, hold: '依序佔領 3 個據點：站在黃色圈內累積進度，離開會慢慢退回。', hunt: `精英部隊會分批出現，打倒 ${sel.huntN} 隻。`, boss: `割草推進 ${mm(sel.dur)}後，首領「${ENEMIES[sel.boss].name}」登場。` };
       detail = `<div class="rdlg"><div class="rdin">
         <div class="rdt"><b>${esc(sel.mapName)}・${esc(sel.name)}</b><span>${GOAL_NAME[sel.goal]}・Lv ${sel.lv}</span><button class="btn small ghost" data-a="rclose">✕</button></div>
         <div class="rtip">${GOAL_TIP[sel.goal]}</div>

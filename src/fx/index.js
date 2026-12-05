@@ -3,7 +3,8 @@ import A from './pack_a.js';
 import B from './pack_b.js';
 import C from './pack_c.js';
 import D from './pack_d.js';
-export const PACKS = [A, B, C, D];
+import E from './pack_e.js';      // 首領與精英的招式特效
+export const PACKS = [A, B, C, D, E];
 const merge = (key) => Object.assign({}, ...PACKS.map((P) => P[key] || {}));
 export const FX_PSPR = merge('pspr'), FX_PROJ = merge('projDraw'), FX_GROUND = merge('ground'), FX_BEAM = merge('beam'), FX_OVER = merge('over');
 export const FX_SPRITES = PACKS.flatMap((P) => P.sprites || []);

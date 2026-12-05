@@ -986,7 +986,7 @@ const AI = {
     }
     seek(W, e, dt, sp, p.x, p.y);
     ai.cd = (ai.cd === undefined ? 2.5 : ai.cd) - dt;
-    if (ai.cd <= 0 && Math.hypot(p.x - e.x, p.y - e.y) < 260) { ai.cd = 4; e.st = 1; ai.w = 0.85; warn(W, e.x, e.y, 130, 0.85, e.dmg * 1.4); }
+    if (ai.cd <= 0 && Math.hypot(p.x - e.x, p.y - e.y) < 260) { ai.cd = 4; e.st = 1; ai.w = 0.85; bwarn(W, e.x, e.y, 130, 0.85, e.dmg * 1.4, 2, 5); }
   },
   // 霓虹狙擊手：保持距離，每 3.5 秒架槍瞄準（細紅線預警 1 秒）後射出貫穿光束
   r1sniper(W, e, dt, sp) {
@@ -997,7 +997,7 @@ const AI = {
     else if (d < 380) moveBody(W.L, e, (e.x - p.x) / d * sp * dt, (e.y - p.y) / d * sp * dt, e.r * 0.6);
     e.face = p.x > e.x ? 1 : -1;
     ai.cd = (ai.cd === undefined ? 2 : ai.cd) - dt;
-    if (ai.cd <= 0 && d < 680) { ai.cd = 3.5; e.st = 1; ai.w = 1.15; W.addZone({ kind: 'e_beam', team: 1, x: e.x, y: e.y - e.r * 0.6, a: Math.atan2(p.y - e.y, p.x - e.x), len: 760, w: 18, delay: 1.0, dur: 1.2, tick: 9, dmg: e.dmg * 1.4, pHit: 'mark' }); }
+    if (ai.cd <= 0 && d < 680) { ai.cd = 3.5; e.st = 1; ai.w = 1.15; W.addZone({ kind: 'bx_snipe', team: 1, x: e.x, y: e.y - e.r * 0.6, a: Math.atan2(p.y - e.y, p.x - e.x), len: 760, w: 18, delay: 1.0, dur: 1.25, tick: 9, dmg: e.dmg * 1.4, pHit: 'mark' }); }
   },
   // ── 首領：清道夫（霓虹後巷）──
   //   連衝（沿路灑垃圾）、吸塵（把人吸過來再噴一圈垃圾）、叫垃圾袋與野貓、半血後加「垃圾雨」
@@ -1006,13 +1006,13 @@ const AI = {
     if (!e.tgt) return;
     const p = e.tgt;
     runQ(ai, dt);
-    if (p2 && !ai.p2) { ai.p2 = 1; ai.cd = 1.2; W.emit('bn', '清掃模式：全開', 'OVERDRIVE', 3); W.emit('sh', 12); ringShot(W, e, 'e_trash', 20, 200, e.dmg * 0.5, 0); }
-    if (e.st === 2) { ai.trail = (ai.trail || 0) - dt; if (ai.trail <= 0) { ai.trail = 0.09; const a = ai.a + Math.PI / 2; for (const s of [1, -1]) shootAt(W, e, 'e_trash', a + (s < 0 ? Math.PI : 0), 40, e.dmg * 0.45, { life: 2.6, r: 10 }); } }
+    if (p2 && !ai.p2) { ai.p2 = 1; ai.cd = 1.2; W.emit('bn', '清掃模式：全開', 'OVERDRIVE', 3); W.emit('sh', 12); ringShot(W, e, 'b_trash', 20, 200, e.dmg * 0.5, 0); fxZone(W, 'bx_shock', e.x, e.y, 320, 0.6, { aux: 1 }); }
+    if (e.st === 2) { ai.trail = (ai.trail || 0) - dt; if (ai.trail <= 0) { ai.trail = 0.09; const a = ai.a + Math.PI / 2; for (const s of [1, -1]) shootAt(W, e, 'b_trash', a + (s < 0 ? Math.PI : 0), 40, e.dmg * 0.45, { life: 2.6, r: 10 }); } }
     if (dashStep(W, e, dt, 1150, () => { W.emit('sh', 6); if (ai.chain > 0) { ai.chain--; startDash(W, e, 0.45); } })) return;
     if (ai.vac > 0) {                               // 吸塵：把附近的玩家往自己拉
       ai.vac -= dt;
       for (const q of W.alive()) { const dx = e.x - q.x, dy = e.y - q.y, d = Math.hypot(dx, dy) || 1; if (d < 560 && d > e.r + 30) moveBody(W.L, q, dx / d * 120 * dt, dy / d * 120 * dt, 11); }
-      if (ai.vac <= 0) { W.emit('sh', 9); ringShot(W, e, 'e_trash', 16, 210, e.dmg * 0.55, 0); ai.q.push({ t: 0.35, fn: () => ringShot(W, e, 'e_trash', 16, 170, e.dmg * 0.55, 0.2) }); }
+      if (ai.vac <= 0) { W.emit('sh', 9); fxZone(W, 'bx_shock', e.x, e.y, 260, 0.5, { aux: 1 }); ringShot(W, e, 'b_trash', 16, 210, e.dmg * 0.55, 0); ai.q.push({ t: 0.35, fn: () => ringShot(W, e, 'b_trash', 16, 170, e.dmg * 0.55, 0.2) }); }
       return;
     }
     seek(W, e, dt, sp * (p2 ? 1.25 : 1), p.x, p.y);
@@ -1021,8 +1021,8 @@ const AI = {
     ai.cd = p2 ? 2.9 : 3.8; ai.n = (ai.n || 0) + 1;
     const m = ai.n % (p2 ? 4 : 3);
     if (m === 1) { ai.chain = p2 ? 2 : 1; startDash(W, e, 0.7); }
-    else if (m === 2) { ai.vac = 2.2; W.emit('t', e.x | 0, (e.y - e.r * 3) | 0, '吸塵啟動！', 3); warn(W, e.x, e.y, 190, 2.2, e.dmg * 1.3); }
-    else if (m === 0 && p2) { for (let k = 0; k < 6; k++) ai.q.push({ t: k ? 0.35 : 0, fn: () => { for (const q of W.alive()) warn(W, q.x + W.rng.range(-60, 60), q.y + W.rng.range(-60, 60), 80, 0.9, e.dmg * 1.1); } }); W.emit('t', e.x | 0, (e.y - e.r * 3) | 0, '垃圾雨！', 3); }
+    else if (m === 2) { ai.vac = 2.2; W.emit('t', e.x | 0, (e.y - e.r * 3) | 0, '吸塵啟動！', 3); fxZone(W, 'bx_vortex', e.x, e.y, 560, 2.2, { follow: e }); bwarn(W, e.x, e.y, 190, 2.2, e.dmg * 1.3, 1, 9); }
+    else if (m === 0 && p2) { for (let k = 0; k < 6; k++) ai.q.push({ t: k ? 0.35 : 0, fn: () => { for (const q of W.alive()) bwarn(W, q.x + W.rng.range(-60, 60), q.y + W.rng.range(-60, 60), 80, 0.9, e.dmg * 1.1, 1, 4); } }); W.emit('t', e.x | 0, (e.y - e.r * 3) | 0, '垃圾雨！', 3); }
     else { for (let i = 0; i < (p2 ? 5 : 3); i++) summon(W, e, 'r1bag', i * 2.1 + ai.n, 110); for (let i = 0; i < (p2 ? 6 : 4); i++) summon(W, e, 'r1cat', i * 1.57, 80); }
   },
   // ── 首領：籠中王（地下格鬥城）──
@@ -1032,8 +1032,8 @@ const AI = {
     if (!e.tgt) return;
     const p = e.tgt;
     runQ(ai, dt);
-    if (p2 && !ai.p2) { ai.p2 = 1; ai.cd = 1.4; W.emit('bn', '王者覺醒', 'ROUND 2', 3); W.emit('sh', 14); warn(W, e.x, e.y, 260, 0.9, e.dmg * 1.5); }
-    if (dashStep(W, e, dt, 1350, () => { W.emit('sh', 8); warn(W, e.x, e.y, 150, 0.3, e.dmg); if (ai.chain > 0) { ai.chain--; startDash(W, e, 0.42); } })) return;
+    if (p2 && !ai.p2) { ai.p2 = 1; ai.cd = 1.4; W.emit('bn', '王者覺醒', 'ROUND 2', 3); W.emit('sh', 14); bwarn(W, e.x, e.y, 260, 0.9, e.dmg * 1.5, 2, 12); }
+    if (dashStep(W, e, dt, 1350, () => { W.emit('sh', 8); fxZone(W, 'bx_fist', e.x + Math.cos(ai.a) * e.r, e.y + Math.sin(ai.a) * e.r, 120, 0.45); bwarn(W, e.x, e.y, 150, 0.3, e.dmg, 2, 6); if (ai.chain > 0) { ai.chain--; startDash(W, e, 0.42); } })) return;
     if (e.st === 1) return;
     seek(W, e, dt, sp * (p2 ? 1.2 : 1), p.x, p.y);
     ai.cd = (ai.cd === undefined ? 2.2 : ai.cd) - dt;
@@ -1042,12 +1042,12 @@ const AI = {
     const m = ai.n % (p2 ? 4 : 3);
     if (m === 1) { ai.chain = p2 ? 3 : 1; startDash(W, e, 0.75); }
     else if (m === 2) {                                   // 砸地：中心大圈，接著兩圈往外擴散的衝擊波
-      warn(W, e.x, e.y, 240, 0.9, e.dmg * 1.5); W.emit('t', e.x | 0, (e.y - e.r * 3) | 0, '擂台震！', 3);
-      for (let k = 0; k < (p2 ? 3 : 2); k++) ai.q.push({ t: k ? 0.3 : 0.9, fn: () => { W.emit('sh', 7); ringShot(W, e, 'e_chain', 18, 230 - k * 30, e.dmg * 0.55, k * 0.17); } });
+      bwarn(W, e.x, e.y, 240, 0.9, e.dmg * 1.5, 2, 10); W.emit('t', e.x | 0, (e.y - e.r * 3) | 0, '擂台震！', 3);
+      for (let k = 0; k < (p2 ? 3 : 2); k++) ai.q.push({ t: k ? 0.3 : 0.9, fn: () => { W.emit('sh', 7); fxZone(W, 'bx_shock', e.x, e.y, 300 + k * 80, 0.55, { aux: 2 }); ringShot(W, e, 'e_chain', 18, 230 - k * 30, e.dmg * 0.55, k * 0.17); } });
     } else if (m === 0 && p2) { for (let i = 0; i < 2; i++) summon(W, e, 'r1bruiser', i * Math.PI, 160); for (let i = 0; i < 4; i++) summon(W, e, 'r1cone', i * 1.57 + 0.7, 120); W.emit('t', e.x | 0, (e.y - e.r * 3) | 0, '上場吧！', 3); }
     else {                                                // 落籠：每位玩家腳下一個籠子，被砸中會定住
       W.emit('t', e.x | 0, (e.y - e.r * 3) | 0, '關進籠子！', 3);
-      for (const q of W.alive()) { W.addZone({ kind: 'e_slam', team: 1, x: q.x, y: q.y, r: 120, delay: 1.1, dur: 1.3, tick: 9, dmg: e.dmg * 1.2, once: true, root: 1.2 }); if (p2) for (let i = 0; i < 3; i++) warn(W, q.x + Math.cos(i * 2.1) * 200, q.y + Math.sin(i * 2.1) * 200, 90, 1.3, e.dmg); }
+      for (const q of W.alive()) { const cx = q.x, cy = q.y; W.addZone({ kind: 'bx_cage', team: 1, x: cx, y: cy, r: 120, delay: 1.1, dur: 2.4, tick: 9, dmg: e.dmg * 1.2, once: true, root: 1.2, aux: 2, onStart: (W2) => { W2.emit('sh', 8); fxZone(W2, 'bx_shock', cx, cy, 170, 0.45, { aux: 2 }); fxZone(W2, 'bx_dust', cx, cy, 150, 0.7); } }); if (p2) for (let i = 0; i < 3; i++) bwarn(W, q.x + Math.cos(i * 2.1) * 200, q.y + Math.sin(i * 2.1) * 200, 90, 1.3, e.dmg, 2, 4); }
     }
   },
   // ── 首領：審查官（標籤塔，區域一最終首領，三階段）──
@@ -1059,7 +1059,7 @@ const AI = {
     runQ(ai, dt);
     if (ph !== (ai.ph || 1)) {
       ai.ph = ph; ai.cd = 1.6; W.emit('sh', 14); W.emit('bn', ph === 2 ? '判決變更' : '最終判決', 'PHASE ' + ph, 3);
-      warn(W, e.x, e.y, 300, 1.1, e.dmg * 1.5); ai.q.push({ t: 1.1, fn: () => ringShot(W, e, 'e_stamp', 24, 210, e.dmg * 0.5, 0, 'err') });
+      bwarn(W, e.x, e.y, 300, 1.1, e.dmg * 1.5, 3, 14); ai.q.push({ t: 1.1, fn: () => { fxZone(W, 'bx_shock', e.x, e.y, 520, 0.7, { aux: 3 }); ringShot(W, e, 'e_stamp', 24, 210, e.dmg * 0.5, 0, 'err'); } });
     }
     if (ai.spin > 0) {                                    // 標籤螺旋
       ai.spin -= dt; ai.sa = (ai.sa || 0) + dt * (ph === 3 ? 2.1 : 1.6) * (ai.dir || 1); ai.st = (ai.st || 0) - dt;
@@ -1076,12 +1076,12 @@ const AI = {
     if (m === 1) {                                        // 巨大印章：鎖定玩家位置蓋下去（二階段起連蓋）
       W.emit('t', e.x | 0, (e.y - e.r * 3) | 0, ph === 1 ? '駁回！' : '全部駁回！', 3);
       const R = ph === 3 ? 220 : ph === 2 ? 190 : 165, times = ph === 1 ? 1 : 3;
-      for (let k = 0; k < times; k++) ai.q.push({ t: k ? 0.75 : 0, fn: () => { for (const q of W.alive()) W.addZone({ kind: 'e_warn', team: 1, x: q.x, y: q.y, r: R, delay: 1.15, dur: 1.35, tick: 9, dmg: e.dmg * 1.4, once: true, pHit: 'err', onEnd: (W2, z) => { W2.emit('sh', 8); W2.emit('r', z.x | 0, z.y | 0, R | 0, 5); } }); } });
+      for (let k = 0; k < times; k++) ai.q.push({ t: k ? 0.75 : 0, fn: () => { for (const q of W.alive()) { const sx = q.x, sy = q.y; W.addZone({ kind: 'bx_stamp', team: 1, x: sx, y: sy, r: R, delay: 1.15, dur: 1.5, tick: 9, dmg: e.dmg * 1.4, once: true, pHit: 'err', aux: 3, onStart: (W2) => { W2.emit('sh', 9); fxZone(W2, 'bx_ink', sx, sy, R, 2.5); fxZone(W2, 'bx_shock', sx, sy, R * 1.5, 0.5, { aux: 3 }); fxZone(W2, 'bx_crack', sx, sy, R * 0.9, 2.2); } }); } } });
     } else if (m === 2) { ai.spin = ph === 3 ? 3.4 : 2.8; ai.dir = ai.n % 8 < 4 ? 1 : -1; }
     else if (m === 3) {                                   // 十字審判：四道（三階段八道）光束，二階段起轉 45 度再來一次
       const o = Math.atan2(p.y - e.y, p.x - e.x), arms = ph === 3 ? 8 : 4;
       W.emit('t', e.x | 0, (e.y - e.r * 3) | 0, '審判！', 3);
-      for (let k = 0; k < (ph === 1 ? 1 : 2); k++) ai.q.push({ t: k ? 0.9 : 0, fn: () => { for (let i = 0; i < arms; i++) W.addZone({ kind: 'e_beam', team: 1, x: e.x, y: e.y, a: o + k * Math.PI / arms + i * TAU / arms, len: 900, w: 58, delay: 0.95, dur: 1.25, tick: 9, dmg: e.dmg * 1.3 }); } });
+      for (let k = 0; k < (ph === 1 ? 1 : 2); k++) ai.q.push({ t: k ? 0.9 : 0, fn: () => { for (let i = 0; i < arms; i++) W.addZone({ kind: 'bx_laser', team: 1, x: e.x, y: e.y, a: o + k * Math.PI / arms + i * TAU / arms, len: 900, w: 58, delay: 0.95, dur: 1.35, tick: 9, dmg: e.dmg * 1.3, aux: 3, onStart: i ? null : (W2) => W2.emit('sh', 7) }); } });
     } else { for (let i = 0; i < 1 + ph; i++) summon(W, e, 'r1riot', i * TAU / (1 + ph), 170); for (let i = 0; i < 4 + ph * 2; i++) summon(W, e, 'r1drone', i * 0.9, 90); if (ph === 3) summon(W, e, 'r1sniper', ai.n, 260); }
   },
 };
@@ -1116,5 +1116,12 @@ function startDash(W, e, wind, len) {
   const p = e.tgt || W.nearestPlayer(e.x, e.y, true);
   if (!p) return;
   e.st = 1; e.ai.w = wind; e.ai.a = Math.atan2(p.y - e.y, p.x - e.x); e.ai.dl = len ? 0.42 * len / 560 : 0.42;
-  W.addZone({ kind: 'e_beam', team: 1, x: e.x, y: e.y, a: e.ai.a, len: len || 560, w: e.r * 2, delay: 99, dur: wind + 0.3, tick: 9, dmg: 0 });
+  W.addZone({ kind: e.def.fxc !== undefined ? 'bx_dash' : 'e_beam', team: 1, x: e.x, y: e.y, a: e.ai.a, len: len || 560, w: e.r * 2, delay: 99, dur: wind + 0.3, tick: 9, dmg: 0, aux: e.def.fxc | 0 });
+}
+// 純視覺的區域特效（不造成傷害）
+function fxZone(W, kind, x, y, r, dur, o) { return W.addZone(Object.assign({ kind, team: 0, x, y, r, dur, upd() {} }, o)); }
+// 首領版預警圈：發動時炸出衝擊波、裂痕、塵土並震動畫面
+function bwarn(W, x, y, r, delay, dmg, aux, sh) {
+  return W.addZone({ kind: 'bx_warn', team: 1, x, y, r, delay, dur: delay + 0.2, tick: 9, dmg, once: true, aux,
+    onStart: (W2) => { W2.emit('sh', sh || Math.min(10, 3 + r / 40)); fxZone(W2, 'bx_shock', x, y, r * 1.25, 0.5, { aux }); fxZone(W2, 'bx_crack', x, y, r * 0.95, 2.2); fxZone(W2, 'bx_dust', x, y, r * 0.9, 0.8); } });
 }

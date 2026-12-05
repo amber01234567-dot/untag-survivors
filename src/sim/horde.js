@@ -27,7 +27,7 @@ export function buildHorde(stage, seed) {
   const B = mk === 'arena' ? { x0: Math.round(W * 0.42), y0: Math.round(H * 0.38), x1: W - 6, y1: H - 6 } : mk === 'plaza' ? { x0: Math.round(W * 0.3), y0: 6, x1: Math.round(W * 0.72), y1: Math.round(H * 0.36) } : { x0: Math.round(W * 0.6), y0: Math.round(H * 0.55), x1: W - 6, y1: H - 6 };
   const inBuilding = (x0, y0, x1, y1) => x1 > B.x0 - 6 && y1 > B.y0 - 6 && x0 < B.x1 + 6 && y0 < B.y1 + 6;
   // ── 中央廣場與出生點 ──
-  const cx = mk === 'plaza' ? Math.round(W * 0.5) : mk === 'arena' ? Math.round(W * 0.22) : Math.round(W * 0.36), cy = mk === 'plaza' ? Math.round(H * 0.66) : mk === 'arena' ? Math.round(H * 0.3) : Math.round(H * 0.42), PR = mk === 'plaza' ? [32, 18] : [13, 10];
+  const cx = mk === 'plaza' ? Math.round(W * 0.5) : mk === 'arena' ? Math.round(W * 0.22) : Math.round(W * 0.36), cy = mk === 'plaza' ? Math.round(H * 0.66) : mk === 'arena' ? Math.round(H * 0.3) : Math.round(H * 0.42), PR = mk === 'plaza' ? [Math.round(W * 0.2), Math.round(H * 0.15)] : [Math.min(13, Math.round(W * 0.12)), Math.min(10, Math.round(H * 0.12))];
   const inPlaza = (x0, y0, x1, y1) => x1 > cx - PR[0] && x0 < cx + PR[0] && y1 > cy - PR[1] && y0 < cy + PR[1];
 
   // ── 街區：一格一格的建築物（牆），中間是 8～11 格寬的街道 ──
@@ -81,8 +81,8 @@ export function buildHorde(stage, seed) {
     for (let rx = x0 + 2 + roomW; rx < x1 - 6; rx += roomW) fill(rx, y0 + 2, rx + 2, hy, T_WALL);      // 房間隔牆
     for (let rx = x0 + 2; rx < x1 - 6; rx += roomW) { const d = rx + Math.floor(roomW / 2); fill(d - 3, hy, d + 3, hy + 2, T_FLOOR); }      // 每間房一扇 6 格寬的門
     for (let rx = x0 + 2 + roomW; rx < x1 - 6; rx += roomW) { const my = Math.round((y0 + hy) / 2); fill(rx, my - 3, rx + 2, my + 3, T_FLOOR); }      // 相鄰房間之間也開門
-    const gy = hy + 10;                                   // 走廊 8 格寬，下面是停車場
-    fill(x0 + 2, gy, x1 - 2, gy + 1, T_WALL);
+    const gy = hy + 10;                                   // 走廊 8 格寬，下面是停車場（建築太矮就只有走廊）
+    if (gy + 8 < y1 - 2) fill(x0 + 2, gy, x1 - 2, gy + 1, T_WALL);
     for (let gx = x0 + 6; gx < x1 - 6; gx += 14) fill(gx, gy, gx + 7, gy + 1, T_FLOOR);       // 停車場入口
     for (let py = gy + 5; py < y1 - 4; py += 7) for (let px = x0 + 6; px < x1 - 5; px += 9) { fill(px, py, px + 2, py + 2, T_OBST); props.push({ x: px, y: py, w: 2, h: 2, v: 500 }); }      // 柱子
     // 房間裡放貨架
@@ -117,7 +117,7 @@ export function buildHorde(stage, seed) {
   let far = bq[bq.length - 1], farD = -1;
   for (const i of bq) { const x = i % W, y = (i / W) | 0, ins = x > B.x0 + 2 && x < B.x1 - 2 && y > B.y0 + 2 && y < B.y1 - 2; const d = dist[i] + (ins ? 1000 : 0); if (d > farD && open3(i)) { farD = d; far = i; } }
   const maxD = dist[far];
-  const points = pickPts([0.3, 0.55, 0.8]), keys = pickPts([0.35, 0.95, 0.6, 0.85]);
+  const points = pickPts([0.3, 0.55, 0.8]), keys = pickPts([0.4, 0.95, 0.7]);
   function pickPts(fr) { const points = [];
   for (const f of fr) {
     let best = -1, bs = -1;
@@ -143,15 +143,15 @@ export class HordeCtl {
   constructor(W) {
     this.W = W; this.L = W.L; this.cleared = 0; this.bossE = null;
     this.dur = W.stage.dur || 480;
-    this.t = 0; this.acc = 0; this.nextWave = 50; this.waveN = 0; this.nextElite = 90; this.mini = false; this.recT = 0;
+    this.t = 0; this.acc = 0; this.nextWave = (W.stage.waveEvery || 60) - 10; this.waveN = 0; this.nextElite = Math.round((W.stage.eliteEvery || 120) * 0.75); this.mini = false; this.recT = 0;
     this.pool = W.stage.pool; this.swarm = W.stage.swarm || W.stage.pool; this.elitePool = W.stage.elites || W.stage.pool;
     // 目標：boss 首領（預設）／survive 生存／explore 找出口／hold 佔領三個據點／hunt 討伐精英
-    this.goal = W.stage.goal || 'boss'; this.pi = 0; this.prog = 0; this.hunted = 0; this.huntN = W.stage.huntN || 8; this.nextHunt = 35;
+    this.goal = W.stage.goal || 'boss'; this.pi = 0; this.prog = 0; this.hunted = 0; this.huntN = W.stage.huntN || 8; this.nextHunt = 45;
     this.HOLD = W.stage.holdS || 30; this.EXIT = W.stage.exitS || 30;
   }
   target() {
     const W = this.W, k = Math.min(1, this.t / (this.dur * 0.85));
-    return Math.min(MAX, Math.round((22 + 278 * Math.pow(k, 1.2)) * (1 + 0.5 * (W.n - 1)) * (W.diff.rate || 1)));
+    return Math.min(W.stage.maxE || MAX, Math.round((22 + 278 * Math.pow(k, 1.2)) * (1 + 0.5 * (W.n - 1)) * (W.diff.rate || 1)));
   }
   // 每秒最多補幾隻：開場 2 隻，最後 8.5 隻。決定一關的總擊殺數（目標 1500～4000）
   rate() { const W = this.W, k = Math.min(1, this.t / this.dur); return (2 + 6.5 * k) * (1 + 0.6 * (W.n - 1)) * (W.diff.rate || 1); }
@@ -171,11 +171,11 @@ export class HordeCtl {
       while (this.acc >= 1 && alive < want) { const n = Math.min(W.rng.int(3, 6), Math.ceil(this.acc)); this.acc -= n; alive += this.pack(W.rng.pick(ps), this.pick(this.pool), n); }
     } else this.acc = Math.min(this.acc, 0);
     // 大怪潮
-    if (this.t >= this.nextWave && !this.bossE) { this.nextWave += 60; this.wave(ps); }
+    if (this.t >= this.nextWave && !this.bossE) { this.nextWave += W.stage.waveEvery || 60; this.wave(ps); }
     // 精英 / 小頭目
     if (this.goalStep(dt, ps)) return;
     if (this.t >= this.nextElite && !this.bossE && this.goal !== 'hunt') {
-      this.nextElite += 120;
+      this.nextElite += W.stage.eliteEvery || 120;
       const p = W.rng.pick(ps), pt = this.ring(p, 560, 720);
       if (pt) { const e = spawnEnemy(W, this.pick(this.elitePool), pt.x, pt.y, W.stage.v3 ? { zone: 0, hpMul: 2.2 } : { zone: 0, elite: true, hpMul: 1.6 }); e.horde = 1;      /* 正式版的精英本身就是強怪，不再套金色精英 */ W.emit('bn', '精英出現', 'ELITE', 0); W.emit('a', 'gate'); }
     }

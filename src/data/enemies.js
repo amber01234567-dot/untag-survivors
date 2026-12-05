@@ -171,6 +171,6 @@ E('r1captain', { name: '執法隊長', hp: 420, speed: 70, dmg: 11, r: 19, xp: 1
 E('r1bruiser', { name: '擂台打手', hp: 560, speed: 62, dmg: 18, r: 21, xp: 20, ai: 'r1bruiser', kbRes: 0.9, armor: 0.4 });
 E('r1sniper', { name: '霓虹狙擊手', hp: 300, speed: 78, dmg: 15, r: 16, xp: 18, ai: 'r1sniper', kbRes: 0.6 });
 // 首領
-E('r1sweeper', { name: '清道夫', hp: 34000, speed: 62, dmg: 20, r: 46, xp: 300, ai: 'boss_r1sweeper', kbRes: 1, boss: true, aura: '#9dff3c' });
-E('r1cageking', { name: '籠中王', hp: 46000, speed: 74, dmg: 24, r: 44, xp: 400, ai: 'boss_r1cageking', kbRes: 1, boss: true, aura: '#ffc53d' });
-E('r1judge', { name: '審查官', hp: 58000, speed: 60, dmg: 26, r: 48, xp: 500, ai: 'boss_r1judge', kbRes: 1, boss: true, aura: '#ff2d86' });
+E('r1sweeper', { name: '清道夫', hp: 19000, speed: 62, dmg: 20, r: 46, xp: 300, ai: 'boss_r1sweeper', kbRes: 1, boss: true, aura: '#9dff3c', fxc: 1 });
+E('r1cageking', { name: '籠中王', hp: 26000, speed: 74, dmg: 24, r: 44, xp: 400, ai: 'boss_r1cageking', kbRes: 1, boss: true, aura: '#ffc53d', fxc: 2 });
+E('r1judge', { name: '審查官', hp: 34000, speed: 60, dmg: 26, r: 48, xp: 500, ai: 'boss_r1judge', kbRes: 1, boss: true, aura: '#ff2d86', fxc: 3 });

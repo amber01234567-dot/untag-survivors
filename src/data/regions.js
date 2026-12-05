@@ -19,7 +19,7 @@ export const REGIONS = [
         swarm: [['r1cat', 4], ['r1drone', 3], ['r1bag', 2]], elites: [['r1captain', 1]], mini: 'r1captain', boss: 'r1sweeper',
         stages: [
           { goal: 'explore', name: '翻覆的押送車', lv: 1, story: [['庭哥', '醒了？別看那張「錯誤」標籤了，撕掉就好。'], ['狗企', '巡邏機三分鐘內就到。後巷有三張通行卡，拿到才開得了鐵捲門。'], ['庭哥', '跟緊。路上的東西會自己動起來，打就對了。']] },
-          { goal: 'survive', name: '鐵捲門街', lv: 1, story: [['狗企', '鐵捲門卡住了，我來撬，給我八分鐘。'], ['庭哥', '八分鐘？……好，那就撐八分鐘。'], ['少年', '野貓又來了，牠們身上的標籤全是亂碼！']] },
+          { goal: 'survive', name: '鐵捲門街', lv: 1, story: [['狗企', '鐵捲門卡住了，我來撬，給我四分半。'], ['庭哥', '四分半？……好，那就撐四分半。'], ['少年', '野貓又來了，牠們身上的標籤全是亂碼！']] },
           { goal: 'hold', name: '24 小時便利商店', lv: 2, story: [['狗企', '便利商店的收銀機連著系統的線路。'], ['狗企', '佔住三台機器，我就能從系統地圖上把我們的位置抹掉。'], ['庭哥', '站在圈裡別出來，怪交給我們。']] },
           { goal: 'hunt', name: '地下停車場', lv: 2, story: [['少年', '執法隊在停車場集合，帶頭的是隊長。'], ['庭哥', '不打掉他們，據點遲早曝光。'], ['庭哥', '一個一個收拾。']] },
           { goal: 'boss', name: '清道夫出動', lv: 3, story: [['狗企', '地面在震……是清道夫。系統派它來回收「錯誤」。'], ['庭哥', '那台車會把整條街吸乾淨，連我們一起。'], ['清道夫', '偵測到未分類廢棄物。開始清掃。']], clear: [['庭哥', '清道夫倒了，車身上的標籤也撕掉了。'], ['狗企', '往地下走。格鬥城裡有通往據點的路。']] },
@@ -33,7 +33,7 @@ export const REGIONS = [
           { goal: 'explore', name: '屋頂與天台', lv: 4, story: [['少年', '從屋頂下去最快，入口的通行卡被打手們藏起來了。'], ['庭哥', '那就一張一張搶回來。']] },
           { goal: 'hunt', name: '選手休息區', lv: 4, story: [['少年', '這些打手以前都是普通人，被貼上「選手」就只會打架。'], ['庭哥', '打倒他們，標籤就會鬆掉。'], ['少年', '……我以前也差點被貼上。']] },
           { goal: 'hold', name: '地下賭場', lv: 5, story: [['狗企', '賭場的籌碼機是系統的金流節點。'], ['狗企', '佔住三台，我們就有錢蓋據點了。'], ['庭哥', '籌碼蟲被打會噴錢，順手撿。']] },
-          { goal: 'survive', name: '賭盤大廳', lv: 5, story: [['少年', '整個大廳都在下注，賭我們撐不過八分鐘。'], ['庭哥', '那就讓他們全賠光。']] },
+          { goal: 'survive', name: '賭盤大廳', lv: 5, story: [['少年', '整個大廳都在下注，賭我們撐不過四分半。'], ['庭哥', '那就讓他們全賠光。']] },
           { goal: 'boss', name: '籠中王', lv: 6, story: [['少年', '那是籠中王。被貼上「冠軍」，一輩子出不了籠子。'], ['庭哥', '那張標籤就是他的籠子。'], ['籠中王', '進了籠子的人，只有一個能走出去。']], clear: [['籠中王', '……標籤，掉了？'], ['籠中王', '原來籠門一直是開著的。'], ['狗企', '通往據點的入口打開了。下一站：標籤塔。']] },
         ],
       },
@@ -65,7 +65,9 @@ for (const R of REGIONS) {
       id, name: S.name, kind: boss ? 'boss' : S.goal === 'hunt' ? 'elite' : 'normal', v3: true, region: R.id, map: M.id, mapName: M.name,
       horde: true, layout: 'horde', theme: M.theme, mapKind: M.mapKind, mapSeed: M.mapSeed, outdoor: true,
       lv: S.lv, diff: Math.round((1 + (S.lv - 1) * 0.06) * (boss ? 1.05 : 1) * 100) / 100, goal: S.goal,
-      dur: S.goal === 'survive' ? 480 : S.goal === 'boss' ? 360 : 540, holdS: 55, exitS: 30, huntN: 14 + Math.floor(S.lv / 4) * 2, huntEvery: 30,
+      // 個人關卡：小地圖（約大地圖的 1/4.5）、一關 4～6 分鐘；大地圖與長時間留給之後的世界王
+      size: [76, 56], maxE: 200, waveEvery: 45, eliteEvery: 75,
+      dur: S.goal === 'survive' ? 270 : S.goal === 'boss' ? 200 : 300, holdS: 30, exitS: 20, huntN: 8 + Math.floor(S.lv / 4) * 2, huntEvery: 24,
       xpMul: 0.6, coins: 40 + S.lv * 12, pool: M.pool, swarm: M.swarm, elites: M.elites, mini: M.mini, boss: M.boss,
       story: S.story, clearStory: S.clear || null, next: [], pos: [0, 0], objs: [], hazard: null, devices: null, shapes: null, chapter: 1, series: 1, coinMul: 1,
     });
