@@ -59,7 +59,8 @@ const TICK = {
       .sort((a, b) => a.hp / a.st.maxHp - b.hp / b.st.maxHp).slice(0, s.healCount);
     if (!cands.length) { w.ht = 0.3; return; }
     w.ht = s.healCd * p.st.cd;
-    for (const q of cands) { W.heal(q, s.healAmt, p, s.overheal); if (q !== p) W.emit('l', p.x | 0, (p.y - 16) | 0, q.x | 0, (q.y - 16) | 0, 2); W.emit('r', q.x | 0, q.y | 0, 36, 2); }
+    for (const q of cands) { W.heal(q, s.healAmt, p, s.overheal); if (p.bf.lj_care || p.bf.lj_haste) addBuff(q, 'ljcare', { t: 3, dr: p.bf.lj_care || 0, haste: p.bf.lj_haste || 0 });      // 分支：術後護理、腎上腺素
+      if (q !== p) W.emit('l', p.x | 0, (p.y - 16) | 0, q.x | 0, (q.y - 16) | 0, 2); W.emit('r', q.x | 0, q.y | 0, 36, 2); }
   },
   // 羊弟弟：定期烤出烤肉串掉在地上，誰撿誰補
   food(W, p, w, dt, s) {
@@ -450,6 +451,10 @@ export const BEH = {
       if (solidAt(W.L, x, y)) { x = p.x; y = p.y; }
       w.mines.push(plantMine(W, p, x, y, s));
     }
+    if (p.bf.tt_fw) {                             // 分支：煙火投擲（可能分裂成小煙火）
+      const fw = (tx, ty, dmg, small) => lob(W, p, 'grenade', tx, ty, small ? 0.3 : 0.45, (W2) => { W2.aoe(tx, ty, (small ? 60 : 95) * p.st.area * (1 + (p.bf.tt_fwR || 0)), dmg, p, { fx: 12, kb: 160 }); if (!small && p.bf.tt_split && W2.rng.next() < p.bf.tt_split) for (let i = 0; i < 3; i++) { const a2 = W2.rng.range(0, TAU), d2 = W2.rng.range(50, 110); fw(tx + Math.cos(a2) * d2, ty + Math.sin(a2) * d2, dmg * 0.4, true); } });
+      fw(tgt.x, tgt.y, s.dmg * p.bf.tt_fw);
+    }
   },
 
   pulse(W, p, w, dt) {
@@ -468,7 +473,7 @@ export const BEH = {
     const s = w.s;
     if (!w.ds) w.ds = [];
     const boost = p.buffs.swarm;
-    const want = s.count + (boost ? 10 : 0);
+    const want = s.count + (boost ? p.bf.mm_swarmN || 10 : 0);      // 分支：蜂群協議
     while (w.ds.length < want) w.ds.push({ t: W.rng.range(0, 0.4), n: 0, ent: W.addSummon({ kind: 'drone', owner: p, x: p.x, y: p.y - 40 }) });
     while (w.ds.length > want) w.ds.pop().ent.dead = true;
     w.rot = (w.rot || 0) + dt * 0.9;
@@ -486,7 +491,7 @@ export const BEH = {
       const ang = Math.atan2(tgt.y - d.ent.y, tgt.x - d.ent.x);
       d.ent.face = Math.cos(ang) >= 0 ? 1 : -1; d.ent.st = (d.ent.st + 1) % 250;
       if (s.missileEvery && d.n % s.missileEvery === 0) W.shoot(p, { kind: 'missile', x: d.ent.x, y: d.ent.y, a: ang, speed: 430, homing: 5, dmg: s.dmg * s.missileDmg, aoe: s.missileR * p.st.area, life: 1.6, r: 9, fx: 1 });
-      else W.shoot(p, { kind: 'dronebolt', x: d.ent.x, y: d.ent.y, a: ang, speed: s.speed, dmg: s.dmg, life: 0.6, r: 6 });
+      else W.shoot(p, { kind: 'dronebolt', x: d.ent.x, y: d.ent.y, a: ang, speed: s.speed, dmg: s.dmg, life: 0.6, r: 6, mark: p.bf.mm_tag || 0 });      // 分支：數據共享
     });
   },
 
@@ -580,7 +585,7 @@ export const BEH = {
     const a = Math.atan2(p.in.my, p.in.mx); p.atkA = a;
     const x0 = p.x, y0 = p.y;
     dash(p, a, s.boostDist, 0.2, { dmg: s.dmg * s.boostMul, hitR: R + 14, hitOpt: { kb: s.kb * 1.8, stun: 0.3 },
-      onEnd(W2, q) { if (s.trail) W2.addZone({ kind: 'fire', owner: q, x: (x0 + q.x) / 2, y: (y0 + q.y) / 2, r: 62, dur: 2.5, tick: 0.4, dmg: s.dmg * 0.5, hitOpt: { quiet: true } }); } });
+      onEnd(W2, q) { if (s.trail) W2.addZone({ kind: 'fire', owner: q, x: (x0 + q.x) / 2, y: (y0 + q.y) / 2, r: 62, dur: 2.5, tick: 0.4, dmg: s.dmg * 0.5, hitOpt: { quiet: true } }); if (q.bf.qq_burn) W2.aoe(q.x, q.y, 90 * q.st.area, s.dmg * q.bf.qq_burn, q, { fx: 1, kb: 200, dot: 10, dotEl: 1, dotDur: 3 }); } });      // 分支：燃燒輪胎
     W.playersIn(p.x, p.y, s.r * p.st.area, (q) => addBuff(q, 'cheer', { t: s.buffDur, dmg: s.buffDmg, haste: s.buffHaste, speed: s.buffSpeed || 0 }));
     W.emit('r', p.x | 0, p.y | 0, (s.r * p.st.area) | 0, 4);
   },
