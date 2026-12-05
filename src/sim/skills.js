@@ -4,6 +4,9 @@ import { TAU, dist2 } from '../core/util.js';
 import { addBuff, dash, moveDir } from './player.js';
 import { swing, beamUpd, lob, plantMine, throwDecoy, fissure, spawnKebab } from './weapons.js';
 import { solidAt } from './levelgen.js';
+import brRanged from './brsk_ranged.js';
+import brSupport1 from './brsk_support1.js';
+import brSupport2 from './brsk_support2.js';
 
 const wdmg = (p) => p.weapons[0].s.dmg;
 const allies = (W, p, r, cb) => { for (const q of W.players) if (!q.gone && !q.down && (!r || dist2(p.x, p.y, q.x, q.y) <= r * r)) cb(q); };
@@ -721,3 +724,6 @@ export function minion(W, p, kind, x, y, o) {
   };
   return s;
 }
+
+// 其餘角色的分支技能（分組檔案）
+{ const K = { channel, wdmg, minion, swing, addBuff, dash, moveDir, lob, ring, TAU, dist2, solidAt, SKILLS }; Object.assign(SKILLS, brRanged(K), brSupport1(K), brSupport2(K)); }
