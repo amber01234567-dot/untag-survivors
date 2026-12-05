@@ -277,7 +277,7 @@ export const SKILLS = {
       const R = 170 * p.st.area; n++;
       W2.hash.query(p.x, p.y, R * 1.5, (e) => { if (e.def.boss || e.def.structure) return; const dx = p.x - e.x, dy = p.y - e.y, d = Math.hypot(dx, dy) || 1, f = Math.min(Math.max(0, d - 50), 55); e.x += dx / d * f; e.y += dy / d * f; });
       swing(W2, p, p.aim + n * 1.3, R, TAU, wdmg(p) * 0.7, { kb: 0, fx: 0 });
-    }, (W2) => { if (p.down) return; swing(W2, p, p.aim, 200 * p.st.area, TAU, wdmg(p) * 2.5, { kb: 420, stun: 0.5, fx: 0 }); W2.emit('sh', 8); });
+    }, (W2) => { if (p.down) return; swing(W2, p, p.aim, 200 * p.st.area, TAU, wdmg(p) * (2.5 + (p.bf.ll_spin || 0)), { kb: 420, stun: 0.5, fx: 0 }); W2.emit('sh', 8); });
   },
   ll_storm(W, p) {
     const d = wdmg(p) * 2.2 * (1 + (p.bf.ll_stormDmg || 0));
@@ -288,6 +288,29 @@ export const SKILLS = {
     const wd = p.bf.xia_whirlDur || 3;
     addBuff(p, 'whirl', { t: wd, speed: p.bf.xia_whirlDur ? 0.35 : 0.2 });
     W.addZone({ kind: 'whirl', owner: p, follow: p, r: 135 * p.st.area * (1 + (p.bf.xia_whirlR || 0)), dur: wd, tick: 0.22, dmg: wdmg(p) * 0.55 * (1 + (p.bf.xia_whirlDmg || 0)), hitOpt: { kb: 60 } });
+  },
+  // 分支技能
+  xia_whirl2(W, p) {      // 旋風：颶風斬（會把敵人捲進來）
+    const wd = p.bf.xia_whirlDur || 3;
+    addBuff(p, 'whirl', { t: wd, speed: 0.35 });
+    W.addZone({ kind: 'whirl', owner: p, follow: p, r: 160 * p.st.area * (1 + (p.bf.xia_whirlR || 0)), dur: wd, tick: 0.22, pull: 150, dmg: wdmg(p) * 0.55 * (1 + (p.bf.xia_whirlDmg || 0)), hitOpt: { kb: 0 } });
+  },
+  xia_cleave(W, p) {      // 重擊：斷頭斬
+    addBuff(p, 'windup', { t: 0.55, speed: -0.6 });
+    W.emit('r', p.x | 0, p.y | 0, 80, 1);
+    channel(W, p, 0.55, 9, () => {}, (W2) => {
+      if (p.down) return;
+      const a = p.aim, cx = p.x + Math.cos(a) * 90, cy = p.y + Math.sin(a) * 90;
+      W2.hash.query(cx, cy, 150 * p.st.area, (e) => W2.strike(p, e, wdmg(p) * 6 * (e.def.boss || e.elite ? 1.5 : 1), { kb: 320, stun: 1, sx: p.x, sy: p.y }));
+      swing(W2, p, a, 190 * p.st.area, 2.2, wdmg(p) * 0.5, { kb: 0, fx: 0 });
+      W2.emit('b', cx | 0, cy | 0, (150 * p.st.area) | 0, 9); W2.emit('sh', 14);
+    });
+  },
+  xia_roar(W, p) {        // 蠻牛：戰吼
+    W.aoe(p.x, p.y, 210 * p.st.area, wdmg(p) * 1.5, p, { kb: 520, stun: 0.6, fx: 5 });
+    W.heal(p, p.st.maxHp * 0.15, p);
+    addBuff(p, 'roar', { t: 4, dr: 0.4 });
+    W.emit('r', p.x | 0, p.y | 0, 210, 1); W.emit('sh', 10);
   },
   xia_quake(W, p) {
     const x = p.x + Math.cos(p.aim) * 90, y = p.y + Math.sin(p.aim) * 90;
@@ -303,6 +326,32 @@ export const SKILLS = {
     p.stealth = st; addBuff(p, 'stealth', { t: st + 1.5, speed: 0.4, dmg: 1 + (p.bf.gq_stab || 0) });
     W.emit('r', p.x | 0, p.y | 0, 60, 0);
   },
+  // 分支技能
+  gq_burst(W, p) {        // 劇毒：毒爆
+    const s = p.weapons[0].s, ts = W.enemiesIn(p.x, p.y, 320).filter((e) => e.dotT > 0).slice(0, 10);
+    for (const e of ts) W.aoe(e.x, e.y, 75 * p.st.area, wdmg(p) * 2.6, p, { fx: 3, dot: s.dot, dotEl: 2, dotDur: s.dotDur });
+    W.aoe(p.x, p.y, 200 * p.st.area, wdmg(p) * 1.2, p, { fx: 3, dot: s.dot, dotEl: 2, dotDur: s.dotDur });
+    W.emit('sh', ts.length ? 10 : 4);
+  },
+  gq_blink(W, p) {        // 暗殺：瞬身暗殺
+    const near = (l) => l.slice().sort((a, b) => dist2(p.x, p.y, a.x, a.y) - dist2(p.x, p.y, b.x, b.y))[0];
+    const t = near(W.enemiesIn(p.x, p.y, 520).filter((e) => e.def.boss || e.elite)) || W.nearestEnemy(p.x, p.y, 520);
+    if (t) {
+      const a = Math.atan2(t.y - p.y, t.x - p.x), d = t.r + 26, x = t.x - Math.cos(a) * d, y = t.y - Math.sin(a) * d;
+      W.emit('r', p.x | 0, p.y | 0, 60, 0);
+      if (!solidAt(W.L, x, y) && !solidAt(W.L, x + 14, y) && !solidAt(W.L, x - 14, y)) { p.x = x; p.y = y; }
+      p.aim = a; p.invuln = Math.max(p.invuln, 0.4);
+      W.strike(p, t, wdmg(p) * 6 * (1 + (p.bf.gq_stab || 0)), { crit: true, kb: 120, sx: p.x, sy: p.y });
+      swing(W, p, a, 110 * p.st.area, 2.4, wdmg(p) * 1.5, { kb: 80, fx: 0, crit: true });
+    }
+    const st = (p.bf.gq_stealth || 3) - 1;
+    p.stealth = st; addBuff(p, 'stealth', { t: st + 1.5, speed: 0.4, dmg: 1 + (p.bf.gq_stab || 0) });
+    W.emit('r', p.x | 0, p.y | 0, 60, 0);
+  },
+  gq_call(W, p) {         // 鼠群：鼠群突襲
+    for (let i = 0; i < 5; i++) { const a = i * TAU / 5; minion(W, p, 'rat', p.x + Math.cos(a) * 46, p.y + Math.sin(a) * 46, { life: 8, speed: 320, dmg: wdmg(p) * 0.9, cd: 0.5, dot: 8 }); }
+    W.emit('r', p.x | 0, p.y | 0, 90, 0);
+  },
   gq_empire(W, p) {
     W.addZone({ kind: 'garbage', owner: p, x: p.x, y: p.y, r: 250, dur: 10, tick: 0.5, dmg: wdmg(p) * 0.9, hitOpt: { slow: 0.5, slowDur: 0.8, dot: 10, dotEl: 2, dotDur: 3, quiet: true } });
     const rn = p.bf.gq_rats || 14;
@@ -315,6 +364,25 @@ export const SKILLS = {
     p.invuln = Math.max(p.invuln, 0.8 * (1 + (p.bf.tg_inv || 0)));
     addBuff(p, 'focus', Object.assign({ t: 2.5, haste: 0.35 }, p.bf.tg_counter ? { dr: p.bf.tg_counter } : null));
   },
+  // 分支技能
+  tg_dash2(W, p) {        // 閃身：連閃
+    SKILLS.tg_dash(W, p);
+    if (!p.sk2) { p.sk2 = 1; p.skillCd = 0.4; } else p.sk2 = 0;
+  },
+  tg_barrage(W, p) {      // 連打：百裂拳
+    addBuff(p, 'barrage', { t: 1.5, speed: -0.35, dr: 0.3 });
+    let n = 0;
+    channel(W, p, 1.5, 0.125, (W2) => { n++; swing(W2, p, p.aim + (n % 2 ? 0.25 : -0.25), 120 * p.st.area, 1.5, wdmg(p) * 1.2, { kb: 40, fx: 5 }); if (n % 4 === 0) W2.emit('sh', 3); });
+  },
+  tg_slam(W, p) {         // 重拳：崩山
+    addBuff(p, 'windup', { t: 0.4, speed: -0.6 });
+    channel(W, p, 0.4, 9, () => {}, (W2) => {
+      if (p.down) return;
+      const s = p.weapons[0].s;
+      W2.aoe(p.x, p.y, 220 * p.st.area, wdmg(p) * 5, p, { kb: 420, stun: 1 + (s.comboStun || 0) * 0.5, fx: 5 });
+      W2.emit('r', p.x | 0, p.y | 0, (220 * p.st.area) | 0, 1); W2.emit('sh', 14);
+    });
+  },
   tg_limit(W, p) {
     addBuff(p, 'limit', { t: 8, haste: 1.2, speed: 0.3, dmg: 0.5, ult: 1, onEnd(W2, q) { if (q.down) return; W2.aoe(q.x + Math.cos(q.aim) * 60, q.y + Math.sin(q.aim) * 60, 230 * (1 + (q.bf.tg_finish || 0)), wdmg(q) * 22 * (1 + (q.bf.tg_finish || 0)), q, { kb: 600, stun: 1.5, fx: 9 }); W2.emit('sh', 20); } });
     W.emit('r', p.x | 0, p.y | 0, 200, 1);
@@ -325,6 +393,21 @@ export const SKILLS = {
     const bn = p.bf.sn_balls || 3;
     for (let i = 0; i < bn; i++) W.shoot(p, { kind: 'baseball', a: p.aim + (i - (bn - 1) / 2) * (bn > 3 ? 1.1 / (bn - 1) : 0.22), speed: 820, dmg: wdmg(p) * 2.2, bounce: 4, life: 1.4, r: 10, kb: 200 });
     W.emit('sh', 8);
+  },
+  // 分支技能
+  sn_double(W, p) {       // 全壘打：左右開弓
+    SKILLS.sn_homerun(W, p);
+    channel(W, p, 0.4, 9, () => {}, (W2) => { if (p.down) return; p.aim += p.bf.sn_spin ? 0 : Math.PI; SKILLS.sn_homerun(W2, p); });
+  },
+  sn_magic(W, p) {        // 鐵球：魔球
+    const s = p.weapons[0].s, bn = p.bf.sn_balls || 3;
+    W.shoot(p, { kind: 'thunderball', a: p.aim, speed: 720, dmg: wdmg(p) * 5 * (s.ballDmg || 1), pierce: 99, life: 1.5, r: 30, kb: 260, stun: 0.6 + (s.ballStun || 0) });
+    for (let i = 0; i < bn; i++) W.shoot(p, { kind: 'baseball', a: p.aim + (i - (bn - 1) / 2) * (bn > 3 ? 1.1 / (bn - 1) : 0.22), speed: 820, dmg: wdmg(p) * 1.6, bounce: 4 + (s.ballBounce || 0), life: 1.4, r: 10, kb: 200, stun: s.ballStun || 0 });
+    W.emit('sh', 8);
+  },
+  sn_frenzy(W, p) {       // 暴走：狂暴
+    addBuff(p, 'frenzy', { t: 5, haste: 0.5, speed: 0.2 });
+    W.emit('r', p.x | 0, p.y | 0, 120, 1);
   },
   sn_slam(W, p) {
     channel(W, p, p.bf.sn_slam || 3, 0.075, (W2) => {
