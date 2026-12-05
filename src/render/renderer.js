@@ -72,6 +72,8 @@ export class Renderer {
     this.map.drawGround(g, cam, vw, vh, sc);
     this.map.drawDeco(g, cam, vw, vh, t);
     for (const z of f.zones) if (vis(z.x, z.y, z.r + (z.len || 0) + 60)) this.zoneGround(g, z, t);
+    this.hudL = f.hud && f.hud.L; const tg = this.hudL && this.hudL.tg;
+    if (tg && vis(tg[0], tg[1], 260)) this.goalMark(g, tg, t);
     for (const p of f.pickups.values()) if (vis(p.x, p.y, 30)) this.pickup(g, p, t);
 
     // 依 Y 排序
@@ -205,6 +207,7 @@ export class Renderer {
   enemy(g, e, t) {
     const def = ENEMY_LIST[e.d], el = e.fl & 1, spawning = e.fl & 64;
     const sp = enemySprite(e.d, Math.floor(t * (def.boss ? 4 : 7) + e.id) & 3, !!(e.fl & 2)), sc = el ? 1.45 : 1;
+    if (def.aura) this.bossAura(g, e, def, t, 0);
     g.fillStyle = 'rgba(0,0,0,.35)'; g.beginPath(); g.ellipse(e.x, e.y, def.r * sc * 1.05, def.r * sc * 0.4, 0, 0, TAU); g.fill();
     if (el) { g.strokeStyle = '#ffb52f'; g.lineWidth = 2.5; g.globalAlpha = 0.6 + Math.sin(t * 6) * 0.25; g.beginPath(); g.ellipse(e.x, e.y, def.r * 2.1, def.r * 0.85, 0, 0, TAU); g.stroke(); g.globalAlpha = 1; }
     if (e.fl & 128) { g.strokeStyle = '#ff5a6b'; g.lineWidth = 1.5; g.beginPath(); g.ellipse(e.x, e.y, def.r * 1.5, def.r * 0.6, 0, 0, TAU); g.stroke(); }
@@ -216,6 +219,36 @@ export class Renderer {
     g.globalAlpha = 1;
     if (e.fl & 4) { g.fillStyle = 'rgba(140,210,255,.35)'; g.beginPath(); g.ellipse(e.x, e.y - 2, def.r * sc, def.r * sc * 0.4, 0, 0, TAU); g.fill(); }
     if (e.sx) this.statusFx(g, e.x, e.y + fy, def.r * sc, (sp.oy || def.r * 2) * sc, e.sx, t, e.id);
+    if (def.aura) this.bossAura(g, e, def, t, 1);
+  }
+  // 首領氣場：腳下發光的法陣與旋轉刻度（底層）；往上飄的光粒、蓄力時的光暈、半血後身上竄的電光（上層）
+  bossAura(g, e, def, t, top) {
+    const c = def.aura, r = def.r, x = e.x, y = e.y, low = e.hp < 0.5, wind = e.st === 1, h = r * 3.3;
+    g.save(); g.globalCompositeOperation = 'lighter';
+    if (!top) {
+      const R = r * (2.3 + (wind ? 0.35 : 0) + Math.sin(t * 3) * 0.08);
+      const gr = g.createRadialGradient(x, y, r * 0.3, x, y, R); gr.addColorStop(0, c + '66'); gr.addColorStop(0.65, c + '22'); gr.addColorStop(1, c + '00');
+      g.fillStyle = gr; g.beginPath(); g.ellipse(x, y, R, R * 0.42, 0, 0, TAU); g.fill();
+      g.strokeStyle = c; g.lineWidth = 2.5; g.globalAlpha = 0.75; g.beginPath(); g.ellipse(x, y, R * 0.78, R * 0.33, 0, 0, TAU); g.stroke();
+      g.setLineDash([10, 14]); g.lineDashOffset = -t * 40; g.globalAlpha = 0.55; g.beginPath(); g.ellipse(x, y, R * 0.95, R * 0.4, 0, 0, TAU); g.stroke(); g.setLineDash([]);
+      for (let i = 0; i < 6; i++) { const a = t * 0.9 + i * TAU / 6, px = x + Math.cos(a) * R * 0.86, py = y + Math.sin(a) * R * 0.36; g.globalAlpha = 0.8; g.fillStyle = c; g.beginPath(); g.moveTo(px, py - 5); g.lineTo(px + 4, py); g.lineTo(px, py + 5); g.lineTo(px - 4, py); g.fill(); }
+    } else {
+      for (let i = 0; i < 10; i++) {                // 光粒
+        const ph = (t * 0.55 + i * 0.1 + (e.id % 7) * 0.03) % 1, px = x + Math.sin(i * 2.7 + e.id) * r * 1.3, py = y - ph * h * 1.15;
+        g.globalAlpha = Math.min(1, ph * 4, (1 - ph) * 2) * 0.85; g.fillStyle = i % 3 ? c : '#ffffff'; g.beginPath(); g.arc(px, py, 2 + (i % 3), 0, TAU); g.fill();
+      }
+      if (wind) { const k = 0.5 + 0.5 * Math.sin(t * 30); const gr = g.createRadialGradient(x, y - h * 0.5, 0, x, y - h * 0.5, h * 0.8); gr.addColorStop(0, c + '00'); gr.addColorStop(0.7, c + (k > 0.5 ? '40' : '22')); gr.addColorStop(1, c + '00'); g.globalAlpha = 1; g.fillStyle = gr; g.beginPath(); g.arc(x, y - h * 0.5, h * 0.8, 0, TAU); g.fill(); }
+      if (low) {                                    // 半血後：電光亂竄
+        let n = Math.floor(t * 12) * 7 + e.id * 13; const rnd = () => { n = (n * 9301 + 49297) % 233280; return n / 233280; };
+        g.lineCap = 'round'; g.lineJoin = 'round';
+        for (let i = 0; i < 3; i++) {
+          let ax = x + (rnd() - 0.5) * r * 2.4, ay = y - h * (0.1 + rnd() * 0.85); g.beginPath(); g.moveTo(ax, ay);
+          for (let k = 0; k < 4; k++) { ax += (rnd() - 0.5) * r * 1.2; ay += (rnd() - 0.5) * h * 0.3; g.lineTo(ax, ay); }
+          g.globalAlpha = 0.8; g.strokeStyle = c; g.lineWidth = 5; g.stroke(); g.strokeStyle = '#ffffff'; g.lineWidth = 1.8; g.stroke();
+        }
+      }
+    }
+    g.restore();
   }
   // ───────── 屬性狀態特效（怪物與玩家共用）─────────
   // sx：1 燃燒 2 中毒 4 凍結 8 觸電 16 腐蝕 32 流血 64 受寒（緩速）。(x, y) = 腳底，r = 半寬，h = 身高
@@ -887,6 +920,17 @@ export class Renderer {
       case 'missile': g.rotate(p.a); g.fillStyle = '#d9dde3'; g.strokeStyle = '#2a2d35'; g.lineWidth = 1; g.beginPath(); g.roundRect(-8, -2.6, 14, 5.2, 2); g.fill(); g.stroke(); g.fillStyle = '#ff4d5e'; g.beginPath(); g.moveTo(6, -2.6); g.lineTo(11, 0); g.lineTo(6, 2.6); g.fill(); g.globalCompositeOperation = 'lighter'; g.fillStyle = '#ffb347'; g.beginPath(); g.ellipse(-12, 0, 5 + Math.random() * 3, 2.5, 0, 0, TAU); g.fill(); break;
       case 'molotov': g.rotate(t * 12); g.fillStyle = '#6b3a1a'; g.strokeStyle = '#1a0f06'; g.lineWidth = 1; g.beginPath(); g.roundRect(-3.5, -6, 7, 12, 2); g.fill(); g.stroke(); g.fillStyle = '#ffb347'; g.beginPath(); g.arc(0, -9, 3, 0, TAU); g.fill(); break;
       case 'grenade': g.rotate(t * 10); g.fillStyle = '#243a30'; g.strokeStyle = '#07080c'; g.lineWidth = 1.2; g.beginPath(); g.ellipse(0, 0, 5.5, 6.5, 0, 0, TAU); g.fill(); g.stroke(); g.fillStyle = '#5cf0ee'; g.fillRect(-1.5, -9, 3, 3); break;
+      case 'e_tag': {                              // 違規標籤：白色紙條、條碼，邊轉邊飛
+        g.rotate(t * 9 + p.id); g.shadowColor = '#2de2e6'; g.shadowBlur = 8; g.fillStyle = '#f4f6fa'; g.strokeStyle = '#1a1b22'; g.lineWidth = 1.4;
+        g.beginPath(); g.roundRect(-9, -5.5, 18, 11, 2); g.fill(); g.stroke(); g.shadowBlur = 0; g.fillStyle = '#1a1b22';
+        for (let i = 0; i < 6; i++) g.fillRect(-6 + i * 2.2, -3, i % 2 ? 0.9 : 1.4, 6);
+        g.fillStyle = '#ff2d86'; g.beginPath(); g.arc(-9, 0, 2.2, 0, TAU); g.fill(); break;
+      }
+      case 'e_stamp': {                            // 駁回章：紅色 X 標籤
+        g.rotate(Math.sin(t * 6 + p.id) * 0.4); g.shadowColor = '#ff2d86'; g.shadowBlur = 12; g.fillStyle = '#fff0f4'; g.strokeStyle = '#ff2d86'; g.lineWidth = 2;
+        g.beginPath(); g.roundRect(-10, -8, 20, 16, 3); g.fill(); g.stroke(); g.shadowBlur = 0; g.strokeStyle = '#e0123f'; g.lineWidth = 3.2; g.lineCap = 'round';
+        g.beginPath(); g.moveTo(-5, -4); g.lineTo(5, 4); g.moveTo(5, -4); g.lineTo(-5, 4); g.stroke(); break;
+      }
       default: {            // 敵方彈幕
         const col = { e_can: '#ff5a5a', e_spore: '#9dff3c', e_orb: '#ff2d86', e_laser: '#ff3b3b', e_trash: '#b08a4a', e_chain: '#c9ced8' }[k] || '#ff5a5a';
         if (k === 'e_laser') { g.rotate(p.a); g.globalCompositeOperation = 'lighter'; g.strokeStyle = col; g.lineWidth = 4; g.lineCap = 'round'; g.beginPath(); g.moveTo(-14, 0); g.lineTo(0, 0); g.stroke(); break; }
@@ -1016,8 +1060,27 @@ export class Renderer {
   }
 
   // ───────── 指引箭頭 / 橫幅 ─────────
+  // 割草關的目標點：出口（青色光柱）、據點（黃色圈 + 佔領進度）
+  goalMark(g, tg, t) {
+    const [x, y, k, pr] = tg, col = k === 1 ? '#ffd23c' : k === 2 ? '#ff2d86' : '#2de2e6', R = k === 1 ? 170 : k === 0 ? 150 : 110;
+    g.save(); g.translate(x, y); g.scale(1, 0.55);
+    g.fillStyle = col + '22'; g.beginPath(); g.arc(0, 0, R, 0, TAU); g.fill();
+    g.strokeStyle = col; g.lineWidth = 4; g.setLineDash([18, 12]); g.lineDashOffset = -t * 30; g.beginPath(); g.arc(0, 0, R, 0, TAU); g.stroke(); g.setLineDash([]);
+    if (k === 1 || (k === 0 && pr > 0)) { g.lineWidth = 10; g.strokeStyle = '#fff'; g.beginPath(); g.arc(0, 0, R - 14, -Math.PI / 2, -Math.PI / 2 + TAU * pr / 100); g.stroke(); }
+    g.restore();
+    g.save(); g.globalCompositeOperation = 'lighter';
+    const gr = g.createLinearGradient(0, y - 260, 0, y); gr.addColorStop(0, col + '00'); gr.addColorStop(1, col + '66');
+    g.fillStyle = gr; const bw = 34 + Math.sin(t * 4) * 6; g.fillRect(x - bw / 2, y - 260, bw, 260); g.restore();
+    g.font = `900 18px ${FONT}`; g.textAlign = 'center'; g.lineWidth = 4; g.strokeStyle = 'rgba(5,6,10,.9)'; g.fillStyle = col;
+    const lb = k === 1 ? `據點 ${pr}%` : k === 2 ? '通行卡' : pr > 0 ? `出口 ${pr}%` : '出口'; g.strokeText(lb, x, y - 270); g.fillText(lb, x, y - 270);
+  }
   arrow(g, me, cam, t) {
     const L = this.L, zi = zoneAt(L, me.x, me.y);
+    if (L.horde) {                                // 割草關：指向目標點（出口 / 據點）
+      const tg = this.hudL && this.hudL.tg; if (!tg) return;
+      const d = Math.hypot(tg[0] - me.x, tg[1] - me.y); if (d < 420) return;
+      return this.arrowTo(g, Math.atan2(tg[1] - me.y, tg[0] - me.x), t, ['出口', '據點', '通行卡'][tg[2]]);
+    }
     if (zi >= 0 && L.zones[zi].state === 'active') return;
     let best = null, bd = Infinity;
     for (const pass of ['active', 'open']) {
@@ -1029,14 +1092,17 @@ export class Renderer {
     let tx = best.cx, ty = best.cy;
     const link = L.links.find((l) => l.open && ((l.a === best.idx && (zi === l.b || zi < 0)) || (l.b === best.idx && (zi === l.a || zi < 0))));
     if (link && zi >= 0) { tx = link.x; ty = link.y; }
-    const a = Math.atan2(ty - me.y, tx - me.x), w = this.cv.width, h = this.cv.height, dpr = w / (this.cv.clientWidth || w);
+    const label = best.state === 'active' ? '目標區域' : best.kind === 'treasure' ? '寶藏室' : best.kind === 'final' ? '最終區域' : '下一區';
+    this.arrowTo(g, Math.atan2(ty - me.y, tx - me.x), t, label);
+  }
+  arrowTo(g, a, t, label) {
+    const w = this.cv.width, h = this.cv.height, dpr = w / (this.cv.clientWidth || w);
     const R = Math.min(w, h) * 0.3, x = w / 2 + Math.cos(a) * R, y = h / 2 + Math.sin(a) * R * 0.8, pu = 1 + Math.sin(t * 6) * 0.12;
     g.save(); g.translate(x, y); g.rotate(a); g.scale(dpr * pu, dpr * pu);
     g.fillStyle = '#ffd23c'; g.strokeStyle = 'rgba(5,6,10,.85)'; g.lineWidth = 3; g.shadowColor = '#ffd23c'; g.shadowBlur = 12;
     g.beginPath(); g.moveTo(20, 0); g.lineTo(-6, -13); g.lineTo(0, 0); g.lineTo(-6, 13); g.closePath(); g.stroke(); g.fill();
     g.restore();
     g.font = `700 ${12 * dpr}px ${FONT}`; g.textAlign = 'center'; g.fillStyle = '#ffd23c'; g.strokeStyle = 'rgba(5,6,10,.85)'; g.lineWidth = 3;
-    const label = best.state === 'active' ? '目標區域' : best.kind === 'treasure' ? '寶藏室' : best.kind === 'final' ? '最終區域' : '下一區';
     g.strokeText(label, x, y + 30 * dpr); g.fillText(label, x, y + 30 * dpr);
   }
   banner(g) {

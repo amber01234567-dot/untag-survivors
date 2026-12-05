@@ -155,3 +155,22 @@ E('drumwarrior', { name: '雷鼓武者', hp: 500, speed: 64, dmg: 29, r: 21, xp:
 E('cloudsprite', { name: '雷雲精', hp: 150, speed: 70, dmg: 24, r: 15, xp: 7, ai: 'lobber', fly: true, shotCd: 3.0, shotRange: 470 });
 E('mechguard', { name: '雷電機兵', hp: 56000, speed: 56, dmg: 42, r: 56, xp: 2700, ai: 'boss_mechguard', kbRes: 1, boss: true });
 E('raijin', { name: '雷神', hp: 76000, speed: 72, dmg: 44, r: 52, xp: 4000, ai: 'boss_raijin', kbRes: 1, boss: true, fly: true });
+// ───── 正式版區域一：下城區（Lv1–10）─────
+// 小怪
+E('r1drone', { name: '掃描無人機', hp: 8, speed: 115, dmg: 4, r: 11, xp: 1, ai: 'swarm', fly: true, tagHit: 1 });      // 撞到玩家會留下「標記」：受到的傷害 +20%
+E('r1tagger', { name: '貼條機', hp: 22, speed: 55, dmg: 4, r: 13, xp: 2, ai: 'shooter', proj: 'e_tag', shotCd: 3.2, shotRange: 330, shotSpeed: 210, pHit: 'slow' });
+E('r1cone', { name: '路錐兵', hp: 34, speed: 48, dmg: 8, r: 14, xp: 2, ai: 'chase', kbRes: 0.5 });
+E('r1cat', { name: '亂碼野貓', hp: 6, speed: 150, dmg: 4, r: 10, xp: 1, ai: 'swarm' });
+E('r1sign', { name: '招牌鬼', hp: 18, speed: 70, dmg: 6, r: 13, xp: 2, ai: 'chase', fly: true });
+E('r1bag', { name: '垃圾袋怪', hp: 30, speed: 60, dmg: 7, r: 15, xp: 2, ai: 'chase', split: 'r1baglet', splitN: 2 });
+E('r1baglet', { name: '小垃圾袋', hp: 10, speed: 95, dmg: 4, r: 10, xp: 1, ai: 'chase' });
+E('r1chip', { name: '籌碼蟲', hp: 10, speed: 135, dmg: 5, r: 10, xp: 1, ai: 'swarm', coins: 2 });
+E('r1riot', { name: '防暴機器警察', hp: 60, speed: 52, dmg: 9, r: 16, xp: 4, ai: 'chase', kbRes: 0.7, front: 0.65 });     // 正面盾：從前方打只吃 35%
+// 精英（獨立的強怪，不是金色精英）
+E('r1captain', { name: '執法隊長', hp: 420, speed: 70, dmg: 11, r: 19, xp: 18, ai: 'r1captain', kbRes: 0.85 });
+E('r1bruiser', { name: '擂台打手', hp: 560, speed: 62, dmg: 18, r: 21, xp: 20, ai: 'r1bruiser', kbRes: 0.9, armor: 0.4 });
+E('r1sniper', { name: '霓虹狙擊手', hp: 300, speed: 78, dmg: 15, r: 16, xp: 18, ai: 'r1sniper', kbRes: 0.6 });
+// 首領
+E('r1sweeper', { name: '清道夫', hp: 34000, speed: 62, dmg: 20, r: 46, xp: 300, ai: 'boss_r1sweeper', kbRes: 1, boss: true, aura: '#9dff3c' });
+E('r1cageking', { name: '籠中王', hp: 46000, speed: 74, dmg: 24, r: 44, xp: 400, ai: 'boss_r1cageking', kbRes: 1, boss: true, aura: '#ffc53d' });
+E('r1judge', { name: '審查官', hp: 58000, speed: 60, dmg: 26, r: 48, xp: 500, ai: 'boss_r1judge', kbRes: 1, boss: true, aura: '#ff2d86' });

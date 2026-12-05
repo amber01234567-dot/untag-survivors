@@ -2,6 +2,7 @@
 import { CHARS, CHAR_LIST, MASTERY } from '../data/characters.js';
 import { TALENTS, TALENT_PAGES, emptyBonus } from '../data/upgrades.js';
 import { STAGES, DIFFS } from '../data/chapters.js';
+import '../data/regions.js';      // 正式版關卡要先登記進 STAGES，存檔讀進來時才不會被當成不存在的關卡濾掉
 import { WEAPONS, SUB_WEAPONS } from '../data/weapons.js';
 import { EL, EL_IDS, SLOTS, ARMOR_SLOTS, MAX_STAR, DROP, gearId, CHAPTER_EL as CHAPTER_ELS } from '../data/gear.js';
 

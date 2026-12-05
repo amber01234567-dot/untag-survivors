@@ -6,6 +6,7 @@ import { STATS, STAT_CAP, MILESTONE, LEVEL_CAP, statPoints } from '../data/stats
 import { BRANCHES, BRANCH_MAX, SKILL_REQ, branchPoints, nodeOpen as brOpen } from '../data/branches.js';
 import { Plaza } from './plaza.js';
 import { TRAINING_ID, HORDE_ID } from '../data/chapters.js';
+import { REGIONS, GOAL_NAME } from '../data/regions.js';
 import { previewStats } from '../sim/player.js';
 import { WEAPONS, EVO_NEED, SUB_WEAPONS } from '../data/weapons.js';
 import { PASSIVES } from '../data/upgrades.js';
@@ -97,6 +98,12 @@ export class Screens {
       switch (a) {
         case 'training': if (!IS_TEST) break; ses.startSolo(); ses.select(TRAINING_ID, 0); ses.launch(); break;
         case 'horde': if (!IS_TEST) break; ses.startSolo(); ses.select(HORDE_ID, 0); ses.launch(); break;
+        case 'region': if (!IS_TEST) break; this.back = 'home'; this.rsel = null; this.show('region'); break;
+        case 'rsel': this.rsel = v; this.rclear = false; this.refresh(); break;
+        case 'rclear': this.rclear = !this.rclear; this.refresh(); break;
+        case 'rdiff': this.rdiff = +v; this.refresh(); break;
+        case 'rclose': this.rsel = null; this.refresh(); break;
+        case 'rgo': if (!IS_TEST || !STAGES[v]) break; ses.startSolo(); ses.select(v, this.rdiff || 0); ses.launch(); break;
         case 'solo': ses.startSolo(); this.tabFromSel(); this.show('lobby'); break;
         case 'host': app.toast('建立房間中…'); await ses.startHost(); this.tabFromSel(); this.show('lobby'); break;
         case 'join': { const code = (document.getElementById('code').value || '').trim(); if (code.length < 4) return app.toast('請輸入房號'); app.toast('連線中…'); await ses.join(code); this.tabFromSel(); this.show('lobby'); break; }
@@ -241,7 +248,7 @@ export class Screens {
         <input class="field" id="code" maxlength="5" placeholder="輸入房號" value="${esc(room)}" style="width:100%;text-transform:uppercase;letter-spacing:.2em">
         <button class="btn" data-a="join">加入房間</button>
         <button class="btn ghost" data-a="loadout">角色</button>
-        ${IS_TEST ? '<button class="btn ghost testbtn" data-a="training">訓練場（測試）</button><button class="btn ghost testbtn" data-a="horde">割草原型（測試）</button>' : ''}
+        ${IS_TEST ? '<button class="btn ghost testbtn" data-a="training">訓練場（測試）</button><button class="btn ghost testbtn" data-a="horde">割草原型（測試）</button><button class="btn ghost testbtn" data-a="region">區域一：下城區（測試）</button>' : ''}
         <button class="btn ghost" data-a="shop">商城</button>
         <button class="btn ghost" data-a="help">遊戲說明</button>
         ${cloud.on ? '<button class="btn ghost" data-a="backup">帳號・存檔</button>' : ''}
@@ -496,6 +503,29 @@ export class Screens {
       <div class="shopgrid scroll">${cards}</div></div>`;
   }
   // ───────── 遊戲說明 ─────────
+  // ───────── 正式版：區域選關（測試中）─────────
+  region() {
+    const R = REGIONS[0], cl = save.data.cleared || {}, sel = this.rsel && STAGES[this.rsel], d = this.rdiff || 0;
+    const ICON = { explore: '探', survive: '守', hold: '佔', hunt: '討', boss: '王' };
+    const maps = R.maps.map((M) => `<div class="rmap"><div class="rmh"><b>${M.name}</b><span>${M.sub}</span><em>Lv ${M.lv[0]}～${M.lv[1]}</em></div>
+      <div class="rst">${M.stages.map((S, i) => { const st = STAGES[S.id], c = cl[S.id] || 0; return `<button class="rnode rn-${S.goal}${c ? ' rdone' : ''}${this.rsel === S.id ? ' rsel' : ''}" data-a="rsel" data-v="${S.id}"><i>${ICON[S.goal]}</i><b>${i + 1}. ${esc(S.name)}</b><small>${GOAL_NAME[S.goal]}・Lv ${st.lv}${c ? '・' + '★'.repeat(c) : ''}</small></button>`; }).join('')}</div></div>`).join('');
+    let detail = '';
+    if (sel) {
+      const lines = (this.rclear && sel.clearStory ? sel.clearStory : sel.story) || [];
+      const GOAL_TIP = { explore: '大地圖上依序找到 4 張通行卡，再到出口守住鐵捲門 30 秒。', survive: `撐過 ${sel.dur / 60} 分鐘，怪潮一波比一波大。`, hold: '依序佔領 3 個據點：站在黃色圈內累積進度，離開會慢慢退回。', hunt: `精英部隊會分批出現，打倒 ${sel.huntN} 隻。`, boss: `割草推進 ${sel.dur / 60} 分鐘後，首領「${ENEMIES[sel.boss].name}」登場。` };
+      detail = `<div class="rdlg"><div class="rdin">
+        <div class="rdt"><b>${esc(sel.mapName)}・${esc(sel.name)}</b><span>${GOAL_NAME[sel.goal]}・Lv ${sel.lv}</span><button class="btn small ghost" data-a="rclose">✕</button></div>
+        <div class="rtip">${GOAL_TIP[sel.goal]}</div>
+        <div class="rlines">${lines.map(([who, t]) => `<div class="rl"><b>${esc(who)}</b><span>${esc(t)}</span></div>`).join('')}</div>
+        ${sel.clearStory && cl[sel.id] ? `<button class="btn small ghost" data-a="rclear">${this.rclear ? '看開場劇情' : '看通關劇情'}</button>` : ''}
+        <div class="rdiff">${DIFFS.map((x, i) => `<button class="btn small ${i === d ? 'primary' : 'ghost'}" data-a="rdiff" data-v="${i}">${x.name}</button>`).join('')}</div>
+        <button class="btn primary wide" data-a="rgo" data-v="${sel.id}">出發（單人・角色：${esc(CHARS[save.data.char].name)}）</button>
+      </div></div>`;
+    }
+    return `<div class="page region">
+      <div class="topbar"><button class="btn small ghost" data-a="back">← 返回</button><div class="title">區域一　${R.name}</div><div class="dim" style="font-size:12px">${esc(R.intro)}</div><div class="sp"></div><button class="btn small ghost" data-a="loadout">角色</button></div>
+      <div class="scroll"><div class="rmaps">${maps}</div></div>${detail}</div>`;
+  }
   help() {
     const tab = this.htab || 'basic', pct = (x) => Math.round(x * 100) + '%';
     const ring = ['ice', 'fire', 'poison', 'gold', 'wind', 'earth', 'thunder', 'ice'].map((id) => `<b style="color:${EL[id].color}">${EL[id].name}</b>`).join(' → ');

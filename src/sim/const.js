@@ -13,7 +13,7 @@ export const PROJ_KINDS = [
   'e_can', 'e_spore', 'e_orb', 'e_laser', 'e_trash', 'e_chain', 'grenade', 'note', 'fireball', 'kart',
   'starwave', 'wheel', 'fist', 'thunderball', 'tracer', 'lance', 'glaive', 'nuke', 'meatslice', 'moneybag', 'kamikaze',
   'e_ice', 'e_fire', 'e_gold', 'e_wind', 'e_rock', 'e_spark', 'coindart', 'lampfire', 'firewave', 'iceshard',
-  'iaiwave',
+  'iaiwave', 'e_tag', 'e_stamp',
 ];
 export const ZONE_KINDS = [
   'mine', 'rune', 'runebig', 'blackhole', 'fire', 'frost', 'beam', 'pulse', 'heal', 'grill',

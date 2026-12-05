@@ -211,6 +211,23 @@ export function loadMapTextures(theme) {
   return LOADING[theme];
 }
 export const mapReady = (theme) => !!TEX[theme] || !MAP_THEMES.includes(theme);
+// 正式版割草地圖的室內貼圖（依地圖型態）：assets/map/in_<型態>/floor、wall、i14（1×4 貨架類）、i22（2×2 柱子 / 桌子）、out（室外地板，選用）
+const INTEX = {}, IN_LOADING = {};
+export function loadIndoor(kind) {
+  if (!kind) return Promise.resolve();
+  if (!IN_LOADING[kind]) IN_LOADING[kind] = (async () => {
+    const url = (n) => new URL(`../../assets/map/in_${kind}/${n}.webp`, import.meta.url).href, T = {};
+    await Promise.all([
+      loadImage(url('floor')).then((im) => { if (im) T.floor = mirrored(im, true, true); }),
+      loadImage(url('wall')).then((im) => { if (im) T.wall = mirrored(im, true, false); }),
+      loadImage(url('out')).then((im) => { if (im) T.out = mirrored(im, true, true); }),
+      loadImage(url('i14')).then((im) => { T.i14 = im; }), loadImage(url('i22')).then((im) => { T.i22 = im; }),
+    ]);
+    INTEX[kind] = T;
+  })();
+  return IN_LOADING[kind];
+}
+export const indoorReady = (kind) => !kind || !!INTEX[kind];
 const WALL_W = 384;      // 牆面貼圖（鏡射後）對應的世界寬度；牆面高 2 格
 function pattern(g, canvas, worldW) { const p = g.createPattern(canvas, 'repeat'); const k = worldW / canvas.width; p.setTransform(new DOMMatrix().scale(k, k)); return p; }
 
@@ -231,18 +248,24 @@ export class MapRenderer {
     g.scale(q, q); g.translate(-cx * px, -cy * px);
     g.fillStyle = th.void; g.fillRect(cx * px, cy * px, px, px);
     const isW = (x, y) => this.tile(x, y) === T_WALL;
-    const tex = TEX[L.theme] || {}, fpat = tex.floor && pattern(g, tex.floor, 512), rpat = tex.roof && pattern(g, tex.roof, 512);
+    let tex = TEX[L.theme] || {}, fpat = tex.floor && pattern(g, tex.floor, 512), rpat = tex.roof && pattern(g, tex.roof, 512);
+    // 割草地圖：室內建築範圍用室內貼圖；有 out 貼圖的地圖型態換掉室外地板
+    const B = L.horde && L.building, IN = L.horde && INTEX[L.mapKind] || {}, inB = (tx, ty) => B && tx >= B.x0 && tx < B.x1 && ty >= B.y0 && ty < B.y1;
+    const ipat = IN.floor && pattern(g, IN.floor, 384), opat = IN.out && pattern(g, IN.out, 640);
+    if (opat) fpat = opat;
     if (rpat) { g.fillStyle = rpat; g.fillRect(cx * px, cy * px, px, px); g.fillStyle = `rgba(0,0,0,${th.roofDim === undefined ? 0.35 : th.roofDim})`; g.fillRect(cx * px, cy * px, px, px); }
     for (let ty = cy * CH - 1; ty <= (cy + 1) * CH; ty++) for (let tx = cx * CH - 1; tx <= (cx + 1) * CH; tx++) {
       const x = tx * TILE, y = ty * TILE, t = this.tile(tx, ty);
       if (t !== T_WALL) {
-        if (fpat) { g.fillStyle = fpat; g.fillRect(x, y, TILE + 0.5, TILE + 0.5); } else th.floor(g, x, y, tx, ty);
+        const fp = ipat && inB(tx, ty) ? ipat : fpat;
+        if (fp) { g.fillStyle = fp; g.fillRect(x, y, TILE + 0.5, TILE + 0.5); } else th.floor(g, x, y, tx, ty);
         if (isW(tx, ty - 1)) { const gr = g.createLinearGradient(0, y, 0, y + 20); gr.addColorStop(0, 'rgba(0,0,0,.5)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(x, y, TILE, 20); }
         if (isW(tx - 1, ty)) { const gr = g.createLinearGradient(x, 0, x + 12, 0); gr.addColorStop(0, 'rgba(0,0,0,.35)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(x, y, 12, TILE); }
         if (isW(tx + 1, ty)) { const gr = g.createLinearGradient(x + TILE - 12, 0, x + TILE, 0); gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(0,0,0,.35)'); g.fillStyle = gr; g.fillRect(x + TILE - 12, y, 12, TILE); }
       } else if (!isW(tx, ty + 1)) {
-        if (tex.wall) {                                  // 牆面畫成 2 格高（往上蓋住屋頂那一格）
-          const tall = isW(tx, ty - 1), wc = tex.wall, sx = (((x % WALL_W) + WALL_W) % WALL_W) / WALL_W * wc.width, sw = TILE / WALL_W * wc.width;
+        const wtex = IN.wall && inB(tx, ty + 1) ? IN.wall : tex.wall;
+        if (wtex) {                                  // 牆面畫成 2 格高（往上蓋住屋頂那一格）
+          const tall = isW(tx, ty - 1), wc = wtex, sx = (((x % WALL_W) + WALL_W) % WALL_W) / WALL_W * wc.width, sw = TILE / WALL_W * wc.width;
           if (tall) g.drawImage(wc, sx, 0, sw, wc.height, x, y - TILE, TILE + 0.5, TILE * 2);
           else g.drawImage(wc, sx, wc.height / 2, sw, wc.height / 2, x, y, TILE + 0.5, TILE);
         } else th.wall(g, x, y, tx, ty);
@@ -267,6 +290,8 @@ export class MapRenderer {
     for (const p of L.props) {
       const x = p.x * TILE, y = p.y * TILE;
       if (!(x + p.w * TILE > x0 && x < x1 && y + p.h * TILE > y0 && y < y1)) continue;
+      const inIm = inB(p.x, p.y) && (p.w === 1 && p.h === 4 ? IN.i14 : p.w === 2 && p.h === 2 ? IN.i22 : null);
+      if (inIm) { const W = p.w * TILE, H = p.h * TILE, ar = inIm.width / inIm.height; let dh = Math.max(H * 1.15, W * 1.14 / ar), dw = dh * ar; if (dw > W * 1.7) { dw = W * 1.7; dh = dw / ar; } g.fillStyle = 'rgba(0,0,0,.35)'; g.beginPath(); g.ellipse(x + W / 2, y + H - 1, W * 0.6, Math.min(9, H * 0.2), 0, 0, TAU); g.fill(); g.drawImage(inIm, x + W / 2 - dw / 2, y + H + 2 - dh, dw, dh); continue; }
       const list = tex.props && tex.props[p.w + 'x' + p.h];
       if (!list || !list.length) { th.prop(g, x, y, p.w, p.h, p.v); continue; }
       const im = list[p.v % list.length], W = p.w * TILE, H = p.h * TILE, dw = W * 1.14, dh = dw * im.height / im.width;

@@ -23,6 +23,7 @@ export function botStep(W, st, tick, set) {
       if (chest && (!act || inAct)) goal = chest; else if (act && !inAct) goal = { x: act.cx, y: act.cy }; else if (!act && open) goal = { x: open.cx, y: open.cy };
       if (act && inAct && act.obj.t === 'nests') { const n = act.obj.nests.find((e) => !e.dead); if (n) goal = n; }
       if (act && inAct && (act.obj.t === 'elite' || act.obj.t === 'boss') && p.def.role === 'melee') goal = act.obj.ent;
+      if (L.horde && W.ctl.state) { const tg = W.ctl.state().tg; if (tg && Math.hypot(tg[0] - p.x, tg[1] - p.y) > 60) goal = { x: tg[0], y: tg[1] }; }      // 割草關：前往出口 / 據點
       if (goal) {
         const key = (goal.x | 0) + ',' + (goal.y | 0);
         if (key !== st.navKey || tick % 30 === 0) { st.nav = bfs(L, goal.x, goal.y); st.navKey = key; }

@@ -298,6 +298,8 @@ export class World {
     if (e.mark > 0) amount *= 1.3;
     if (e.cmark > 0) amount *= 1 + e.cmarkV;      // 鎖定守的標記
     if (e.corr > 0) amount *= 1 + e.corrV;
+    if (e.def.armor) amount *= 1 - e.def.armor * (e.ai.guardBreak > 0 ? 0 : 1);      // 護甲（破防時失效）
+    if (e.def.front && p && (p.x - e.x) * e.face > 0) { amount *= 1 - e.def.front; if (!(o && o.quiet) && this.rng.next() < 0.15) this.emit('t', e.x | 0, (e.y - e.r * 2.6) | 0, '格擋', 1); }      // 正面盾
     e.hp -= amount; e.flash = 0.1;
     if (e.def.boss && e.hp > 0) {            // 首領每掉 25% 血噴出補給，讓長時間的首領戰撐得下去
       const q = Math.floor((1 - e.hp / e.maxHp) * 4);
@@ -357,6 +359,7 @@ export class World {
     if (dodge && this.rng.next() < dodge) { this.emit('t', p.x | 0, (p.y - 60) | 0, '閃避', 1); return; }
     let foeRes = 0;
     if (this.foe) { foeRes = Math.min(0.75, (p.gs && p.gs.resist[this.el]) || 0); amount *= (1 + (this.foe.dmg || 0)) * (1 - foeRes); }      // 屬性怪：金屬性較痛；同屬性防具減傷
+    for (const k in p.buffs) if (p.buffs[k].vuln) amount *= 1 + p.buffs[k].vuln;      // 被標記：受到的傷害增加
     amount = Math.max(1, amount - p.st.armor);
     // 減傷：自己的減傷增益、鍋妹的守護光環（取最高的一個，不疊加）
     { let dr = 0; for (const k in p.buffs) if (p.buffs[k].dr > dr) dr = p.buffs[k].dr;
@@ -383,6 +386,13 @@ export class World {
       else if (p.revives > 0) { p.revives--; this.revive(p, 0.5, true); this.emit('t', p.x | 0, (p.y - 60) | 0, '不死鳥！', 3); }
       else { p.down = true; p.reviveP = 0; p.stats.downs++; this.emit('t', p.x | 0, (p.y - 60) | 0, '倒地', 3); this.emit('a', 'down'); }
     }
+  }
+  // 區域怪物的負面效果：mark 標記（受傷 +20%）、slow 罰單（緩速）、err 錯誤章（攻擊 −30%）
+  playerDebuff(p, kind) {
+    if (p.down || p.gone) return;
+    if (kind === 'mark') { if (!p.buffs.r1mark) this.emit('t', p.x | 0, (p.y - 60) | 0, '被標記！', 3); addBuff(p, 'r1mark', { t: 3, vuln: 0.2 }); }
+    else if (kind === 'slow') addBuff(p, 'r1slow', { t: 1.6, speed: -0.3 });
+    else if (kind === 'err') { this.emit('t', p.x | 0, (p.y - 60) | 0, '錯誤！攻擊下降', 3); addBuff(p, 'r1err', { t: 5, dmg: -0.3 }); }
   }
   // 被屬性怪打到的負面效果（同屬性防具會縮短 / 減弱）
   foeDebuff(p, amount, k) {
@@ -495,7 +505,7 @@ export class World {
         for (const p of this.players) {
           if (p.down || p.gone) continue;
           const rr = pr.r + 12;
-          if (dist2(pr.x, pr.y, p.x, p.y - 12) <= rr * rr) { this.damagePlayer(p, pr.dmg); pr.dead = true; this.emit('h', pr.x | 0, pr.y | 0, pr.k); break; }
+          if (dist2(pr.x, pr.y, p.x, p.y - 12) <= rr * rr) { this.damagePlayer(p, pr.dmg); if (pr.pHit) this.playerDebuff(p, pr.pHit); pr.dead = true; this.emit('h', pr.x | 0, pr.y | 0, pr.k); break; }
         }
       }
     }
@@ -561,8 +571,8 @@ export class World {
     if (z.team === 1) {                       // 敵方：預警結束後傷害玩家
       if (z.once && z.fired) return;
       z.fired = true;
-      if (z.len) { const ca = Math.cos(z.a), sa = Math.sin(z.a); for (const p of this.players) { const dx = p.x - z.x, dy = p.y - z.y, t = dx * ca + dy * sa; if (t >= 0 && t <= z.len && Math.abs(-dx * sa + dy * ca) <= z.w / 2 + 10) this.damagePlayer(p, z.dmg); } }
-      else { this.playersIn(z.x, z.y, z.r, (p) => { this.damagePlayer(p, z.dmg); if (z.root && !(p.rootCd > 0) && !p.down) { p.rootT = z.root; p.rootCd = z.root + 2.5; this.emit('t', p.x | 0, (p.y - 60) | 0, '被黏住！', 3); } if (z.slowP) addBuff(p, 'caltrop', { t: 0.8, speed: -z.slowP }); }); if (z.once) this.emit('b', z.x | 0, z.y | 0, z.r | 0, 3); }
+      if (z.len) { const ca = Math.cos(z.a), sa = Math.sin(z.a); for (const p of this.players) { const dx = p.x - z.x, dy = p.y - z.y, t = dx * ca + dy * sa; if (t >= 0 && t <= z.len && Math.abs(-dx * sa + dy * ca) <= z.w / 2 + 10) { this.damagePlayer(p, z.dmg); if (z.pHit) this.playerDebuff(p, z.pHit); } } }
+      else { this.playersIn(z.x, z.y, z.r, (p) => { this.damagePlayer(p, z.dmg); if (z.pHit) this.playerDebuff(p, z.pHit); if (z.root && !(p.rootCd > 0) && !p.down) { p.rootT = z.root; p.rootCd = z.root + 2.5; this.emit('t', p.x | 0, (p.y - 60) | 0, '被黏住！', 3); } if (z.slowP) addBuff(p, 'caltrop', { t: 0.8, speed: -z.slowP }); }); if (z.once) this.emit('b', z.x | 0, z.y | 0, z.r | 0, 3); }
       return;
     }
     const p = z.owner;

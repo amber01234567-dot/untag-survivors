@@ -105,7 +105,7 @@ export function bHaste(p) { let m = p.st.haste || 1; for (const k in p.buffs) m 
 function bSpeed(p) { let m = 1; for (const k in p.buffs) m *= 1 + (p.buffs[k].speed || 0); return m; }
 export function buffBits(p) {
   let f = 0;
-  for (const k in p.buffs) { const b = p.buffs[k]; if (b.dmg) f |= BUFF_BITS.dmg; if (b.haste) f |= BUFF_BITS.haste; if (b.speed) f |= BUFF_BITS.speed; if (b.regen) f |= BUFF_BITS.heal; if (b.ult) f |= BUFF_BITS.ult; }
+  for (const k in p.buffs) { const b = p.buffs[k]; if (b.dmg > 0) f |= BUFF_BITS.dmg; if (b.haste) f |= BUFF_BITS.haste; if (b.speed > 0) f |= BUFF_BITS.speed; if (b.regen) f |= BUFF_BITS.heal; if (b.ult) f |= BUFF_BITS.ult; }
   if (p.shield > 0) f |= BUFF_BITS.shield;
   if (p.invuln > 0.05) f |= BUFF_BITS.invuln;
   if (p.stealth > 0) f |= BUFF_BITS.stealth;

@@ -126,7 +126,7 @@ export class Hud {
       this.objKey = key;
       let html = '';
       if (h.L.b) html += `<div class="boss"><div class="bn">${ENEMY_LIST[h.L.b[0]].name}</div><div class="bar"><i style="width:${h.L.b[1] / h.L.b[2] * 100}%"></i></div></div>`;
-      for (const o of h.L.o) { if (o[1] === 'boss') continue; const tm = o[1] === 'survive' || o[1] === 'goblins' || o[1] === 'horde'; html += `<div class="objv"><div class="r"><span>${OBJ_TEXT[o[1]]}</span><span>${tm ? Math.max(0, o[3] - o[2]) + ' 秒' : o[2] + ' / ' + o[3]}</span></div><div class="bar"><i style="width:${Math.min(100, o[2] / o[3] * 100)}%"></i></div></div>`; }
+      for (const o of h.L.o) { if (o[1] === 'boss') continue; const tm = o[1] === 'survive' || o[1] === 'goblins' || o[1] === 'horde'; if (o[1] === 'exit') { html += `<div class="objv"><div class="r"><span>${OBJ_TEXT.exit}</span><span>${o[2]} m</span></div></div>`; continue; } html += `<div class="objv"><div class="r"><span>${OBJ_TEXT[o[1]]}</span><span>${tm ? Math.max(0, o[3] - o[2]) + ' 秒' : o[2] + ' / ' + o[3]}</span></div><div class="bar"><i style="width:${Math.min(100, o[2] / o[3] * 100)}%"></i></div></div>`; }
       if (!h.L.o.length && !h.L.b && h.st === 0) html = '<div class="objv" style="text-align:center;font-weight:700;border-left-color:var(--teal)">跟著箭頭前往下一個區域</div>';
       r.objs.innerHTML = html;
     }

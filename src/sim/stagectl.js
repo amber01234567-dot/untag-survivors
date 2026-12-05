@@ -6,7 +6,7 @@ import { spawnEnemy } from './enemy.js';
 import { ENEMIES } from '../data/enemies.js';
 
 const RATE = { kill: 1.0, survive: 1.3, nests: 0.45, elite: 0.6, boss: 0.28, goblins: 1.0, treasure: 0 };
-export const OBJ_TEXT = { kill: '殲滅敵人', survive: '撐過時間', nests: '摧毀巢穴', elite: '擊敗菁英', boss: '擊敗首領', goblins: '攔截運鈔鼠', treasure: '寶藏', horde: '首領出現倒數' };
+export const OBJ_TEXT = { kill: '殲滅敵人', survive: '撐過時間', nests: '摧毀巢穴', elite: '擊敗菁英', boss: '擊敗首領', goblins: '攔截運鈔鼠', treasure: '寶藏', horde: '首領出現倒數', exit: '前往出口', keys: '收集通行卡', door: '鐵捲門開啟中（站在門前）', hold: '佔領據點', holdp: '佔領進度（站在圈內）', hunt: '討伐精英' };
 
 const RANGED_AI = { shooter: 1, burst: 1, lobber: 1 };
 export class StageCtl {

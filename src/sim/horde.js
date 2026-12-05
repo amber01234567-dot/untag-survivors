@@ -12,7 +12,7 @@ import { ENEMIES } from '../data/enemies.js';
 export const HORDE_W = 160, HORDE_H = 120;
 
 export function buildHorde(stage, seed) {
-  const rng = new RNG(seed);
+  const rng = new RNG(stage.mapSeed || seed);      // 同一張地圖的 5 關用同一顆種子：地形相同
   const W = stage.size ? stage.size[0] : HORDE_W, H = stage.size ? stage.size[1] : HORDE_H;
   const tiles = new Uint8Array(W * H), zoneOf = new Int8Array(W * H).fill(-1);
   const idx = (x, y) => y * W + x;
@@ -22,10 +22,12 @@ export function buildHorde(stage, seed) {
   const props = [];
 
   // ── 室內建築（右下角）：先保留範圍，街區不蓋在這裡 ──
-  const B = { x0: Math.round(W * 0.6), y0: Math.round(H * 0.55), x1: W - 6, y1: H - 6 };
+  // 地圖型態：alley 後巷（預設）／arena 格鬥城（室內建築大很多）／plaza 塔前廣場（中央大廣場，塔在上方）
+  const mk = stage.mapKind || 'alley';
+  const B = mk === 'arena' ? { x0: Math.round(W * 0.42), y0: Math.round(H * 0.38), x1: W - 6, y1: H - 6 } : mk === 'plaza' ? { x0: Math.round(W * 0.3), y0: 6, x1: Math.round(W * 0.72), y1: Math.round(H * 0.36) } : { x0: Math.round(W * 0.6), y0: Math.round(H * 0.55), x1: W - 6, y1: H - 6 };
   const inBuilding = (x0, y0, x1, y1) => x1 > B.x0 - 6 && y1 > B.y0 - 6 && x0 < B.x1 + 6 && y0 < B.y1 + 6;
   // ── 中央廣場與出生點 ──
-  const cx = Math.round(W * 0.36), cy = Math.round(H * 0.42), PR = [13, 10];
+  const cx = mk === 'plaza' ? Math.round(W * 0.5) : mk === 'arena' ? Math.round(W * 0.22) : Math.round(W * 0.36), cy = mk === 'plaza' ? Math.round(H * 0.66) : mk === 'arena' ? Math.round(H * 0.3) : Math.round(H * 0.42), PR = mk === 'plaza' ? [32, 18] : [13, 10];
   const inPlaza = (x0, y0, x1, y1) => x1 > cx - PR[0] && x0 < cx + PR[0] && y1 > cy - PR[1] && y0 < cy + PR[1];
 
   // ── 街區：一格一格的建築物（牆），中間是 8～11 格寬的街道 ──
@@ -71,6 +73,7 @@ export function buildHorde(stage, seed) {
     const bw = x1 - x0, bh = y1 - y0;
     for (const f of [0.25, 0.7]) { const dx = Math.round(x0 + bw * f); fill(dx - 3, y0, dx + 4, y0 + 2, T_FLOOR); }
     for (const f of [0.3, 0.75]) { const dy = Math.round(y0 + bh * f); fill(x0, dy - 3, x0 + 2, dy + 4, T_FLOOR); }
+    if (mk === 'plaza') for (const f of [0.3, 0.7]) { const dx = Math.round(x0 + bw * f); fill(dx - 4, y1 - 2, dx + 4, y1, T_FLOOR); }      // 塔的正門朝向廣場
     // 內部：上半是房間（店面 / 倉庫），中間一條 8 格寬的主走廊，下半是柱子停車場
     const hy = Math.round(y0 + bh * 0.45);                // 主走廊上緣
     fill(x0 + 2, hy, x1 - 2, hy + 2, T_WALL);             // 房間區與走廊之間的牆
@@ -108,7 +111,24 @@ export function buildHorde(stage, seed) {
       else if (r < 0.13) deco.push({ t: 'sign', x: (x + 0.5) * TILE, y: (y + 0.5) * TILE, v: rng.int(0, 999) });
     } else if (t === T_FLOOR && rng.next() < 0.008) deco.push({ t: 'decal', x: (x + 0.5) * TILE, y: (y + 0.5) * TILE, v: rng.int(0, 999) });
   }
-  return { W, H, pxW: W * TILE, pxH: H * TILE, tiles, zoneOf, zones: [zone], links: [], props: keep, deco, lights, devices: [], vents: [], spikes: [], rods: [], outdoor: true, horde: true, theme: stage.theme, seed,
+  // ── 目標點：出口（離出生點最遠、優先在室內）、三個據點（由近到遠，方向錯開）──
+  const dist = new Int32Array(W * H).fill(-1), bq = [idx(cx, cy)]; dist[bq[0]] = 0;
+  for (let k = 0; k < bq.length; k++) { const i = bq[k]; for (const j of [i - 1, i + 1, i - W, i + W]) if (j >= 0 && j < dist.length && dist[j] < 0 && tiles[j] === T_FLOOR) { dist[j] = dist[i] + 1; bq.push(j); } }
+  let far = bq[bq.length - 1], farD = -1;
+  for (const i of bq) { const x = i % W, y = (i / W) | 0, ins = x > B.x0 + 2 && x < B.x1 - 2 && y > B.y0 + 2 && y < B.y1 - 2; const d = dist[i] + (ins ? 1000 : 0); if (d > farD && open3(i)) { farD = d; far = i; } }
+  const maxD = dist[far];
+  const points = pickPts([0.3, 0.55, 0.8]), keys = pickPts([0.35, 0.95, 0.6, 0.85]);
+  function pickPts(fr) { const points = [];
+  for (const f of fr) {
+    let best = -1, bs = -1;
+    for (let k = 0; k < 400; k++) { const i = bq[rng.int(0, bq.length - 1)]; if (Math.abs(dist[i] - maxD * f) > maxD * 0.08 || !open3(i)) continue; let sc = 0; for (const q of points) sc += Math.hypot(q.x / TILE - i % W, q.y / TILE - ((i / W) | 0)); sc += rng.next(); if (sc > bs) { bs = sc; best = i; } }
+    if (best < 0) best = bq[Math.floor(bq.length * f)];
+    points.push({ x: (best % W + 0.5) * TILE, y: (((best / W) | 0) + 0.5) * TILE });
+  }
+  return points; }
+  function open3(i) { const x = i % W, y = (i / W) | 0; for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) if (!inb(x + dx, y + dy) || tiles[idx(x + dx, y + dy)] !== T_FLOOR) return false; return true; }
+  const exit = { x: (far % W + 0.5) * TILE, y: (((far / W) | 0) + 0.5) * TILE };
+  return { W, H, pxW: W * TILE, pxH: H * TILE, tiles, zoneOf, zones: [zone], exit, points, keys, mapKind: mk, links: [], props: keep, deco, lights, devices: [], vents: [], spikes: [], rods: [], outdoor: true, horde: true, theme: stage.theme, seed,
     building: B, spawn: { x: zone.cx, y: zone.cy } };
 }
 
@@ -125,6 +145,9 @@ export class HordeCtl {
     this.dur = W.stage.dur || 480;
     this.t = 0; this.acc = 0; this.nextWave = 50; this.waveN = 0; this.nextElite = 90; this.mini = false; this.recT = 0;
     this.pool = W.stage.pool; this.swarm = W.stage.swarm || W.stage.pool; this.elitePool = W.stage.elites || W.stage.pool;
+    // 目標：boss 首領（預設）／survive 生存／explore 找出口／hold 佔領三個據點／hunt 討伐精英
+    this.goal = W.stage.goal || 'boss'; this.pi = 0; this.prog = 0; this.hunted = 0; this.huntN = W.stage.huntN || 8; this.nextHunt = 35;
+    this.HOLD = W.stage.holdS || 30; this.EXIT = W.stage.exitS || 30;
   }
   target() {
     const W = this.W, k = Math.min(1, this.t / (this.dur * 0.85));
@@ -150,18 +173,19 @@ export class HordeCtl {
     // 大怪潮
     if (this.t >= this.nextWave && !this.bossE) { this.nextWave += 60; this.wave(ps); }
     // 精英 / 小頭目
-    if (this.t >= this.nextElite && !this.bossE) {
+    if (this.goalStep(dt, ps)) return;
+    if (this.t >= this.nextElite && !this.bossE && this.goal !== 'hunt') {
       this.nextElite += 120;
       const p = W.rng.pick(ps), pt = this.ring(p, 560, 720);
-      if (pt) { const e = spawnEnemy(W, this.pick(this.elitePool), pt.x, pt.y, { zone: 0, elite: true, hpMul: 1.6 }); e.horde = 1; W.emit('bn', '精英出現', 'ELITE', 0); W.emit('a', 'gate'); }
+      if (pt) { const e = spawnEnemy(W, this.pick(this.elitePool), pt.x, pt.y, W.stage.v3 ? { zone: 0, hpMul: 2.2 } : { zone: 0, elite: true, hpMul: 1.6 }); e.horde = 1;      /* 正式版的精英本身就是強怪，不再套金色精英 */ W.emit('bn', '精英出現', 'ELITE', 0); W.emit('a', 'gate'); }
     }
-    if (!this.mini && this.t >= this.dur / 2) {
+    if (!this.mini && this.t >= this.dur / 2 && (this.goal === 'boss' || this.goal === 'survive')) {
       this.mini = true;
       const p = W.rng.pick(ps), pt = this.ring(p, 520, 680);
-      if (pt) { const e = spawnEnemy(W, W.stage.mini || 'sandbag', pt.x, pt.y, { zone: 0, elite: true, hpMul: 6 }); e.horde = 1; e.isObj = true; W.emit('bn', '小頭目來襲', 'MINI BOSS', 3); W.emit('a', 'boss'); W.emit('sh', 8); }
+      if (pt) { const e = spawnEnemy(W, W.stage.mini || 'sandbag', pt.x, pt.y, { zone: 0, elite: true, hpMul: W.stage.v3 ? 1 : 6 }); e.horde = 1; e.isObj = true; W.emit('bn', '小頭目來襲', 'MINI BOSS', 3); W.emit('a', 'boss'); W.emit('sh', 8); }
     }
     // 首領
-    if (!this.bossE && this.t >= this.dur) {
+    if (!this.bossE && this.t >= this.dur && this.goal === 'boss') {
       const p = W.rng.pick(ps), pt = this.ring(p, 380, 480) || { x: p.x, y: p.y - 300 };
       const e = spawnEnemy(W, W.stage.boss, pt.x, pt.y, { zone: 0 }); e.isObj = true; e.spawnT = 1.6; this.bossE = e;
       W.emit('bn', ENEMIES[W.stage.boss].name, 'BOSS', 3); W.emit('a', 'boss'); W.emit('sh', 14);
@@ -234,9 +258,54 @@ export class HordeCtl {
   }
   // 怪物池：[id, 權重, 幾秒後才出現]
   pick(pool) { const t = this.t; return this.W.rng.weighted(pool.filter((x) => !x[2] || t >= x[2]).map((x) => [x[0], x[1]])); }
-  onKill() {}
+  // 各目標的進度；回傳 true 代表已經過關
+  goalStep(dt, ps) {
+    const W = this.W, L = this.L, g = this.goal;
+    if (g === 'survive' && this.t >= this.dur) { W.win(); return true; }
+    if (g === 'explore') {                                // 先撿三張通行卡（依序），出口的鐵捲門才會打開
+      if (this.pi < L.keys.length) { const pt = L.keys[this.pi]; for (const p of ps) if (dist2(p.x, p.y, pt.x, pt.y) < 110 * 110) { this.pi++; W.emit('r', pt.x | 0, pt.y | 0, 160, 2); W.emit('a', 'gate'); W.emit('bn', this.pi < L.keys.length ? `通行卡 ${this.pi} / ${L.keys.length}` : '前往出口', this.pi < L.keys.length ? 'KEYCARD' : 'GO TO EXIT', 1); this.wave(ps); break; } }
+      else {                                              // 出口：站在門前等鐵捲門升起（離開會慢慢降回去）
+        let n = 0; for (const p of ps) if (dist2(p.x, p.y, L.exit.x, L.exit.y) < 150 * 150) n++;
+        const was = this.prog; this.prog = n ? this.prog + dt : Math.max(0, this.prog - dt * 0.35);
+        if (was === 0 && this.prog > 0) { W.emit('bn', '鐵捲門開啟中', 'HOLD THE DOOR', 2); this.wave(ps); }
+        if (this.prog >= this.EXIT) { W.emit('bn', '逃出去了！', 'ESCAPED', 1); W.win(); return true; }
+      }
+    }
+    if (g === 'hold') {
+      const pt = L.points[this.pi]; let n = 0;
+      for (const p of ps) if (dist2(p.x, p.y, pt.x, pt.y) < 170 * 170) n++;
+      this.prog = n ? this.prog + dt * (1 + 0.25 * (n - 1)) : Math.max(0, this.prog - dt * 0.35);
+      if (this.prog >= this.HOLD) {
+        this.prog = 0; this.pi++; W.emit('sh', 6); W.emit('r', pt.x | 0, pt.y | 0, 200, 2); W.heal && ps.forEach((p) => W.heal(p, p.st.maxHp * 0.25));
+        if (this.pi >= L.points.length) { W.emit('bn', '全部據點佔領', 'SECURED', 1); W.win(); return true; }
+        W.emit('bn', `據點 ${this.pi} / ${L.points.length} 佔領`, 'NEXT POINT', 1); W.emit('a', 'gate');
+        this.wave(ps);
+      }
+    }
+    if (g === 'hunt') {
+      if (this.hunted >= this.huntN) { W.win(); return true; }
+      if (this.t >= this.nextHunt) {
+        this.nextHunt += W.stage.huntEvery || 36;
+        const left = this.huntN - this.hunted, live = W.enemies.filter((e) => !e.dead && e.hunt).length, k = Math.min(left - live, (W.n > 1 ? 2 : 1) + Math.floor(this.t / 150));      // 一開始一次一隻，越後面一次越多
+        if (k > 0) { const p = W.rng.pick(ps); for (let i = 0; i < k; i++) { const pt = this.ring(p, 520, 700); if (pt) { const e = spawnEnemy(W, this.pick(this.elitePool), pt.x, pt.y, { zone: 0, hpMul: 1.7 }); e.hunt = 1; e.isObj = true; } } W.emit('bn', '精英部隊出現', 'ELITE SQUAD', 0); W.emit('a', 'gate'); }
+      }
+    }
+    return false;
+  }
+  onKill(e) { if (e.hunt) this.hunted++; }
   state() {
     const b = this.bossE && !this.bossE.dead ? [this.bossE.def.idx, Math.ceil(this.bossE.hp), Math.ceil(this.bossE.maxHp)] : null;
-    return { z: [2], g: [], o: this.bossE ? [] : [[0, 'horde', Math.floor(this.t), this.dur]], b };
+    const L = this.L, g = this.goal;
+    let o = [], tg = 0;
+    if (this.bossE) o = [];
+    else if (g === 'boss') o = [[0, 'horde', Math.floor(this.t), this.dur]];
+    else if (g === 'survive') o = [[0, 'survive', Math.floor(this.t), this.dur]];
+    else if (g === 'explore') {
+      if (this.pi < L.keys.length) { const pt = L.keys[this.pi]; o = [[0, 'keys', this.pi, L.keys.length]]; tg = [pt.x | 0, pt.y | 0, 2, 0]; }
+      else { const p = this.W.alive()[0] || this.W.players[0]; o = this.prog > 0 ? [[0, 'door', Math.floor(this.prog), this.EXIT]] : [[0, 'exit', Math.round(Math.hypot(p.x - L.exit.x, p.y - L.exit.y) / TILE), 0]]; tg = [L.exit.x | 0, L.exit.y | 0, 0, Math.round(this.prog / this.EXIT * 100)]; }
+    }
+    else if (g === 'hold') { const pt = L.points[Math.min(this.pi, L.points.length - 1)]; o = [[0, 'hold', this.pi, L.points.length], [0, 'holdp', Math.floor(this.prog), this.HOLD]]; tg = [pt.x | 0, pt.y | 0, 1, Math.round(this.prog / this.HOLD * 100)]; }
+    else if (g === 'hunt') o = [[0, 'hunt', this.hunted, this.huntN]];
+    return { z: [2], g: [], o, b, tg };
   }
 }

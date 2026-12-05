@@ -799,3 +799,21 @@ body.touch #chat .cbtn span { display: none; }
 .glast { width: min(620px, 100%); grid-template-columns: repeat(auto-fill, 56px); justify-content: center; }
 @media (max-width: 760px) { .eqtop, .eqmain { grid-template-columns: 1fr; } .eqdet { position: static; } }
 .eqtop .gfx { align-content: start; }
+
+/* ───── 正式版：區域選關（測試中）───── */
+.region .rmaps { display: grid; gap: 14px; padding: 6px 2px 90px; }
+.region .rmap { background: rgba(20, 12, 30, .72); border: 1px solid rgba(255, 45, 134, .35); border-radius: 12px; padding: 12px; }
+.region .rmh { display: flex; align-items: baseline; gap: 10px; margin-bottom: 10px; }
+.region .rmh b { font-size: 18px; color: #ff6fae; } .region .rmh span { font-size: 11px; letter-spacing: .2em; color: #2de2e6; } .region .rmh em { margin-left: auto; font-style: normal; font-size: 12px; opacity: .8; }
+.region .rst { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
+.region .rnode { position: static; transform: none; width: auto; height: auto; display: grid; grid-template-columns: 34px 1fr; grid-template-rows: auto auto; column-gap: 8px; text-align: left; padding: 8px; border-radius: 10px; border: 1px solid rgba(255, 255, 255, .14); background: rgba(8, 6, 14, .7); color: #fff; cursor: pointer; }
+.region .rnode i { grid-row: 1 / 3; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; font-style: normal; font-weight: 900; background: #2de2e6; color: #071018; }
+.region .rnode.rn-boss i { background: #ff2d86; color: #fff; } .region .rnode.rn-hunt i { background: #ffb52f; } .region .rnode.rn-hold i { background: #ffd23c; }
+.region .rnode b { font-size: 14px; } .region .rnode small { font-size: 11px; opacity: .75; }
+.region .rnode.rdone { border-color: rgba(93, 255, 157, .6); } .region .rnode.rsel { outline: 2px solid #ff2d86; }
+.region .rdlg { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(3, 2, 8, .6); padding: 16px; z-index: 5; }
+.region .rdin { width: min(560px, 100%); max-height: 100%; overflow: auto; background: #120b1c; border: 1px solid #ff2d86; border-radius: 14px; padding: 16px; display: grid; gap: 10px; box-shadow: 0 0 40px rgba(255, 45, 134, .3); }
+.region .rdt { display: flex; align-items: center; gap: 10px; } .region .rdt b { font-size: 18px; } .region .rdt span { font-size: 12px; color: #2de2e6; } .region .rdt button { margin-left: auto; }
+.region .rtip { font-size: 13px; padding: 8px 10px; border-left: 3px solid #ffd23c; background: rgba(255, 210, 60, .08); }
+.region .rlines { display: grid; gap: 6px; } .region .rl { display: grid; grid-template-columns: 64px 1fr; gap: 8px; font-size: 14px; line-height: 1.5; } .region .rl b { color: #ff6fae; text-align: right; }
+.region .rdiff { display: flex; gap: 6px; }
