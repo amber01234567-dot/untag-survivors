@@ -7,6 +7,7 @@ import { solidAt } from './levelgen.js';
 import brRanged from './brsk_ranged.js';
 import brSupport1 from './brsk_support1.js';
 import brSupport2 from './brsk_support2.js';
+import brKeeper from './brsk_keeper.js';
 
 const wdmg = (p) => p.weapons[0].s.dmg;
 const allies = (W, p, r, cb) => { for (const q of W.players) if (!q.gone && !q.down && (!r || dist2(p.x, p.y, q.x, q.y) <= r * r)) cb(q); };
@@ -14,6 +15,28 @@ const ring = (W, p, n, kind, o, off = 0) => { for (let i = 0; i < n; i++) W.shoo
 const clusterOrAhead = (W, p, r, d = 160) => { const c = W.cluster(p.x, p.y, r); return c ? { x: c.x, y: c.y } : { x: p.x + Math.cos(p.aim) * d, y: p.y + Math.sin(p.aim) * d }; };
 // 在一段時間內重複執行（掛在玩家身上的隱形區域）
 const channel = (W, p, dur, every, fn, onEnd) => W.addZone({ kind: 'shadow', owner: p, follow: p, r: 0, dur, tick: every, tk: every, upd(W2, z, dt) { if (p.down) { z.dead = true; return; } z.tk -= dt; if (z.tk <= 0) { z.tk += every; fn(W2, z); } }, onEnd });
+
+// 封存者：大範圍冰封（永凍封存、冰河紀元共用）。c = 中心；dur 秒後碎裂，碎裂傷害 = 武器傷害 × mul
+function ksBigFreeze(W, p, c, R, dur, mul, onEnd) {
+  const ts = W.enemiesIn(c.x, c.y, R).filter((e) => !e.def.structure).slice(0, 90);
+  W.addZone({ kind: 'ks_eternal', owner: p, x: c.x, y: c.y, r: R, dur, tick: 9, upd() {} });
+  for (const e of ts) { W.ksFreeze(e, p, dur); e.mark = Math.max(e.mark, dur + 0.2); }
+  W.emit('sh', 10);
+  channel(W, p, dur, 9, () => {}, (W2) => {
+    const d = wdmg(p) * mul * (1 + (p.bf.ks_ultShatter || 0));
+    let n = 0;
+    for (const e of ts) {
+      if (e.dead) continue;
+      e.ksLock = 0; e.frzT = 0; if (!e.def.boss) e.stunT = 0;
+      W2.strike(p, e, d * (e.def.boss ? 0.6 : 1), { kb: 160, sx: c.x, sy: c.y });
+      if (e.def.boss && p.bf.ks_ultShatter) { e.sealBig = W2.time + 6; e.sealT = Math.max(e.sealT || 0, W2.time + 6); e.sealN = Math.max(e.sealN || 0, 1); }
+      if (n++ < 14) W2.addZone({ kind: 'ks_shatter', owner: p, x: e.x, y: e.y - 10, r: 80, dur: 0.6, tick: 9, upd() {} });
+    }
+    if (p.bf.ks_spring) for (const q of W2.players) if (!q.gone && !q.down) { W2.heal(q, q.st.maxHp * p.bf.ks_spring, p); addBuff(q, 'spring', { t: 5, speed: 0.2 }); }      // 分支：春融
+    W2.emit('sh', 14); W2.emit('a', 'boom');
+    if (onEnd) onEnd(W2);
+  });
+}
 
 export const SKILLS = {
   // ═════ 覺醒寶具（武器進化後取代原寶具） ═════
@@ -659,6 +682,22 @@ export const SKILLS = {
     allies(W, p, 0, (q) => { addBuff(q, 'judgment', { t: 10, dmg: 0.5, ult: 1 }); W.emit('r', q.x | 0, q.y | 0, 110, 1); });
     W.emit('sh', 14);
   },
+  // ── 封存者 ──
+  // 冰封牢籠：敵人最密集處升起一圈冰柱，困住的敵人凍結 2 秒
+  ks_cage(W, p) {
+    const c = clusterOrAhead(W, p, 340, 170), R = 175 * (p.st.area * 0.5 + 0.5) * (1 + (p.bf.ks_cageR || 0)), d = wdmg(p);
+    W.addZone({ kind: 'ks_cage', owner: p, x: c.x, y: c.y, r: R, dur: 2.3, tick: 9, upd() {} });
+    W.hash.query(c.x, c.y, R, (e) => { W.strike(p, e, d * 3, { kb: -60, sx: c.x, sy: c.y }); W.ksFreeze(e, p, 2); });
+    W.emit('sh', 6); W.emit('a', 'boom');
+  },
+  // 永凍封存：大範圍凍結 3 秒、承受傷害 +30%，結束時一起碎裂
+  ks_eternal(W, p) { ksBigFreeze(W, p, p, 720, 3, 10); },
+  // 冰河紀元（覺醒寶具）：冰河砸在敵群中央，全場凍結 4 秒後連同冰河一起碎裂，留下冰原
+  ks_absolute(W, p) {
+    const c = W.cluster(p.x, p.y, 260, 180) || { x: p.x + Math.cos(p.aim) * 140, y: p.y + Math.sin(p.aim) * 140 }, d = wdmg(p);
+    W.addZone({ kind: 'ks_glacier', owner: p, x: c.x, y: c.y, r: 260, delay: 0.6, dur: 4.8, tick: 9, dmg: d * 12, hitOpt: { kb: 300, sx: c.x, sy: c.y },
+      onStart: (W2) => { W2.emit('sh', 16); W2.emit('a', 'boom'); ksBigFreeze(W2, p, c, 820, 4, 12, (W3) => W3.addZone({ kind: 'ks_icefield', owner: p, x: c.x, y: c.y, r: 300, dur: 6, tick: 0.5, dmg: d * 0.3, hitOpt: { slow: 0.5, slowDur: 0.7, quiet: true } })); } });
+  },
   // ── 鍋妹 ──
   gm_hold(W, p) {
     addBuff(p, 'hold', { t: 3, dr: 0.7 });
@@ -765,4 +804,4 @@ export function minion(W, p, kind, x, y, o) {
 }
 
 // 其餘角色的分支技能（分組檔案）
-{ const K = { channel, wdmg, minion, swing, addBuff, dash, moveDir, lob, ring, TAU, dist2, solidAt, SKILLS }; Object.assign(SKILLS, brRanged(K), brSupport1(K), brSupport2(K)); }
+{ const K = { channel, wdmg, minion, swing, addBuff, dash, moveDir, lob, ring, TAU, dist2, solidAt, SKILLS }; Object.assign(SKILLS, brRanged(K), brSupport1(K), brSupport2(K), brKeeper(K)); }

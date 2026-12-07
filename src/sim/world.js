@@ -53,7 +53,7 @@ export class World {
     this.players = []; this.enemies = []; this.projs = []; this.zones = []; this.summons = [];
     this.pickups = new Map();
     this.decoys = []; this.walls = [];
-    this.ev = []; this._dmgEv = 0;
+    this.ev = []; this._dmgEv = 0; this._shN = 0;
     this.eid = 0; this.prid = 0; this.zid = 0; this.gid = 0; this.sid = 0;
     this.n = players.length;
     this.level = 1; this.xp = 0; this.xpNeed = this.needFor(1);
@@ -167,7 +167,7 @@ export class World {
         if (this.L.zones.some((z) => z.state === 'active')) for (const p of this.players) if (!p.down && !p.gone) for (let i = 0; i < 2; i++) warn(this, p.x + this.rng.range(-150, 150), p.y + this.rng.range(-150, 150), 78, 1.3 + i * 0.25, 13 * this.dmgMul);
       }
     }
-    this._dmgEv = Math.max(0, this._dmgEv - 0.5);
+    this._dmgEv = Math.max(0, this._dmgEv - 0.5); this._shN = Math.max(0, this._shN - 0.25);
     if (this.tickN % 12 === 0) this.flow.compute(this.players);
     this.hash.clear();
     for (const e of this.enemies) if (!e.dead) { if (!(e.x === e.x) || !(e.y === e.y)) { e.dead = true; continue; } this.hash.insert(e); }      // 保險：座標壞掉的怪直接移除，不讓整場當掉
@@ -258,7 +258,7 @@ export class World {
       if (p.bf.farDmg && dist2(p.x, p.y, e.x, e.y) > 300 * 300) d *= 1 + p.bf.farDmg;
       if (p.bf.moveDmg && p.moving) d *= 1 + p.bf.moveDmg;      // 裝備：移動中傷害
     }
-    if (p && (o && o.crit || this.rng.next() < p.st.crit + (o && o.critAdd || 0))) { d *= p.st.critDmg; crit = true; }
+    if (p && (o && o.crit || this.rng.next() < p.st.crit + (o && o.critAdd || 0) + (p.bf && p.bf.ks_cold && (e.stunT > 0 || e.slowT > 0) ? p.bf.ks_cold : 0))) { d *= p.st.critDmg; crit = true; }
     if (this.el) { if (p && p.gs) d *= advMul(p.gs, this.el); if (p) for (const w of p.weapons) if (w.def.sub && w.def.el && BEATS[w.def.el] === this.el) d *= 1.01;      // 屬性副武器：對被克制的怪 +1%
       if (this.foe.tough) d *= 1 - this.foe.tough; }      // 屬性克制 / 土屬性怪較耐打
     this.damageEnemy(e, d, p, crit, o);
@@ -293,11 +293,60 @@ export class World {
       }
     }
   }
+  // ───────── 封存者：凍結值、碎冰、冰封 ─────────
+  // f = { need, frz, dmg, shatter, shatterR, chill, slow }（由冰晶拳套帶進來）
+  frostHit(e, p, f) {
+    if (e.frzT > 0 && e.stunT > 0 && !(e.ksLock > this.time) && !e.def.boss) {      // 打到凍住的敵人：碎冰（技能、寶具的冰封期間打不碎）
+      e.frzT = 0; e.stunT = 0; e.frost = 0;
+      const R = f.shatterR * (p.st.area * 0.5 + 0.5), d = f.dmg * f.shatter * (1 + ((p.bf && p.bf.ks_shatter) || 0));
+      if (this._shN < 10) { this._shN++; this.addZone({ kind: 'ks_shatter', owner: p, x: e.x, y: e.y - 10, r: R, dur: 0.5, tick: 9, upd() {} }); }
+      this.hash.query(e.x, e.y, R, (q) => { if (q.dead) return; this.strike(p, q, d, { kb: 110, sx: e.x, sy: e.y, quiet: q !== e }); if (f.chill && q !== e) this.addFrost(q, p, f, 1, true); });
+      if (p.bf && p.bf.ks_thawHeal && !(p.thawCd > this.time)) { p.thawCd = this.time + 0.4; for (const q of this.players) if (!q.gone && !q.down && dist2(q.x, q.y, e.x, e.y) <= 260 * 260) this.heal(q, q.st.maxHp * p.bf.ks_thawHeal, p); }
+      return;
+    }
+    this.addFrost(e, p, f, 1);
+  }
+  addFrost(e, p, f, n, noChain) {
+    if (f.slow) { e.slowF = Math.max(e.slowT > 0 ? e.slowF : 0, f.slow); e.slowT = Math.max(e.slowT, 1.2); }
+    if (e.def.structure || e.dead) return;
+    if (e.def.boss || e.elite) this.sealStack(e, p);
+    e.frost = (e.frost || 0) + n;
+    if (e.def.boss) {      // 首領凍不住：累積滿了改成在他身上炸一次碎冰，並短暫緩速
+      if (e.frost < f.need) return;
+      e.frost = 0; e.slowF = Math.max(e.slowT > 0 ? e.slowF : 0, 0.35); e.slowT = Math.max(e.slowT, 1);
+      const R = f.shatterR * (p.st.area * 0.5 + 0.5), d = f.dmg * f.shatter * (1 + ((p.bf && p.bf.ks_shatter) || 0));
+      if (this._shN < 10) { this._shN++; this.addZone({ kind: 'ks_shatter', owner: p, x: e.x, y: e.y - 10, r: R + e.r * 0.5, dur: 0.5, tick: 9, upd() {} }); }
+      this.hash.query(e.x, e.y, R + e.r, (q) => { if (!q.dead) this.strike(p, q, d * (q === e ? 2.6 : 1), { kb: q === e ? 0 : 110, sx: e.x, sy: e.y, quiet: q !== e }); });
+      return;
+    }
+    if (e.frost < f.need * (e.elite ? 2 : 1)) return;
+    e.frost = 0;
+    e.stunT = Math.max(e.stunT, f.frz * (e.elite ? 0.5 : 1)); e.frzT = e.stunT;
+    this.onFreeze(e, p);
+    if (!noChain && p.bf && p.bf.ks_glacial) this.hash.query(e.x, e.y, 70, (q) => { if (q !== e) this.addFrost(q, p, f, 1, true); });      // 分支：冰河時期——凍住時周圍也累積凍結
+  }
+  sealStack(e, p) {      // 分支（封印）：打首領與精英疊封印，每層讓他受到的傷害 +3%
+    const mx = p.bf && p.bf.ks_seal; if (!mx) return;
+    e.sealN = e.sealT > this.time ? Math.min(mx, (e.sealN || 0) + 1) : 1; e.sealT = this.time + 4;
+  }
+  onFreeze(e, p) {
+    if (p.bf && p.bf.ks_frzShield && !p.down) p.shield = Math.min(p.st.maxHp * 0.3, (p.shield || 0) + p.st.maxHp * p.bf.ks_frzShield);      // 分支：冰甲
+  }
+  // 技能、寶具的冰封：一定時間內打不碎；首領改成大幅緩速＋封印
+  ksFreeze(e, p, t) {
+    if (e.dead || e.def.structure) return;
+    if (e.def.boss) { e.slowF = Math.max(e.slowT > 0 ? e.slowF : 0, 0.6); e.slowT = Math.max(e.slowT, t); this.sealStack(e, p); return; }
+    const k = e.elite ? 0.5 : 1;
+    e.stunT = Math.max(e.stunT, t * k); e.frzT = e.stunT; e.ksLock = this.time + t * k; e.frost = 0;
+    if (e.elite) this.sealStack(e, p);
+    this.onFreeze(e, p);
+  }
   damageEnemy(e, amount, p, crit, o) {
     if (e.dead) return;
     if (e.mark > 0) amount *= 1.3;
     if (e.cmark > 0) amount *= 1 + e.cmarkV;      // 鎖定守的標記
     if (e.corr > 0) amount *= 1 + e.corrV;
+    if (e.sealN && e.sealT > this.time) amount *= 1 + e.sealN * 0.03 + (e.sealBig > this.time ? 0.25 : 0);      // 封存者：封印（每層 +3%；封印之拳 +25%）
     if (e.def.armor) amount *= 1 - e.def.armor * (e.ai.guardBreak > 0 ? 0 : 1);      // 護甲（破防時失效）
     if (e.def.shell && p && Math.abs(p.x - e.x) > Math.abs(p.y - e.y)) { amount *= 1 - e.def.shell; if (!(o && o.quiet) && this.rng.next() < 0.12) this.emit('t', e.x | 0, (e.y - e.r * 2.6) | 0, '甲殼', 1); }      // 貨櫃殼：從左右打吃不痛，從上下（側面）打才痛
     if (e.iceSh > 0) amount *= 0.4;                // 凍結祭司的冰盾
@@ -326,6 +375,7 @@ export class World {
       if (o.shk) e.shkT = Math.max(e.shkT, 0.5);
       if (o.stun && e.def.boss) { e.slowF = 0.5; e.slowT = Math.max(e.slowT, o.stun); }
       if (o.mark) e.mark = Math.max(e.mark, o.mark);
+      if (o.frost && p) this.frostHit(e, p, o.frost);
     }
     if (e.hp <= 0) this.killEnemy(e, p);
   }

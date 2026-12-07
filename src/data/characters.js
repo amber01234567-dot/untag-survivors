@@ -53,6 +53,15 @@ C({
   ult: { id: 'sn_slam', name: '不良之魂・狼牙制裁', charge: 180, desc: '大量尖刺鐵球從天而降，轟炸畫面上的敵人。' },
 });
 
+C({
+  id: 'fengcun', name: '封存者', en: 'FENG CUN', role: 'melee', cls: 'Keeper', species: '擬人化雪豹',
+  hp: 135, speed: 156, armor: 2, weapon: 'icefist', unlock: 0, story: 'R2-15', sheet: true,
+  quote: '這一次，我封存的是敵人，不是同伴。',
+  desc: '前代反抗軍的隊長，撕下「封存者」標籤後加入據點。冰晶拳套每一拳都累積凍結，把敵人凍住；打碎凍住的敵人會炸出碎冰。打倒區域二的首領後加入。',
+  skill: { id: 'ks_cage', name: '冰封牢籠', cd: 10, desc: '在敵人最密集的地方升起一圈冰柱，困住的敵人凍結 2 秒並受到傷害。' },
+  ult: { id: 'ks_eternal', name: '永凍封存', charge: 210, desc: '大範圍內的敵人全部凍結 3 秒、承受的傷害增加 30%；結束時一起碎裂，造成巨量傷害。' },
+});
+
 // ───────── 遠攻 ─────────
 C({
   id: 'enjidou', name: '嗯雞抖', en: 'EN JI DOU', role: 'ranged', cls: 'Berserker', species: '擬人化雞',

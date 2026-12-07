@@ -341,6 +341,20 @@ W('sub_nova', {
   ],
 });
 
+// 封存者：冰晶拳套。打中會累積「凍結值」，滿了就把敵人凍住；打碎凍住的敵人會炸出碎冰
+W('icefist', {
+  name: '冰晶拳套', glyph: '冰', beh: 'melee', fx: 'punch',
+  base: { dmg: 19, cd: 0.36, range: 76, arc: 1.9, kb: 45, frost: 4, frz: 1.4, shatter: 1.2, shatterR: 70, frostSlow: 0.2 },
+  lv: [
+    ['傷害 +25%', { m: { dmg: 1.25 } }],
+    ['凍結所需的拳數 4 → 3', { s: { frost: 3 } }],
+    ['碎冰範圍 +35%、碎冰傷害 +25%', { m: { shatterR: 1.35, shatter: 1.25 } }],
+    ['攻速 +15%', { m: { cd: 0.85 } }],
+    ['凍結時間 +0.6 秒', { a: { frz: 0.6 } }],
+    ['傷害 +30%，碎冰會讓周圍的敵人也累積凍結', { m: { dmg: 1.3 }, s: { shatterChill: 1 } }],
+  ],
+});
+
 // ───────── 守護型角色 ─────────
 W('woklid', {
   name: '大鍋蓋', glyph: '蓋', beh: 'shield', fx: 'heavy',
@@ -521,6 +535,12 @@ EVO('beads', 'dharmawheel', 'armor', {
   mod: { m: { dmg: 4.2, radius: 1.25 }, s: { count: 1, hitCd: 0.24, wheelR: 58, throwCd: 4.5, throwDist: 430, throwDmg: 1.6 } },
 });
 
+EVO('icefist', 'zerofist', 'vigor', {
+  name: '絕對零度', glyph: '零', fx: 'punch',
+  evoDesc: '拳套結成兩顆巨大的冰河拳：每一拳都朝前方轟出一排冰刺，沿線的敵人累積凍結；碎冰爆炸更大',
+  ult: { id: 'ks_absolute', name: '冰河紀元', desc: '一座冰河從天而降砸在敵群中央，全場敵人凍結 4 秒，之後連同冰河一起碎裂，留下一片冰原。' },
+  mod: { m: { dmg: 1.35, shatterR: 1.3, shatter: 1.3 }, s: { icePath: 1, iceLen: 300, frost: 3 } },
+});
 EVO('woklid', 'firewok', 'armor', {
   name: '鑊氣大鐵鍋', glyph: '鑊', fx: 'heavy',
   evoDesc: '鍋蓋換成一口燒得通紅的大鐵鍋：每次盾擊都甩出一道火焰並點燃敵人，挑釁範圍更大、反震更痛',

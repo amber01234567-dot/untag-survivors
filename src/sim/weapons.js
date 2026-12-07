@@ -289,6 +289,7 @@ export const BEH = {
     w.t = s.cd * p.st.cd; w.n++;
     const a = Math.atan2(tgt.y - p.y, tgt.x - p.x), fx = FX[w.def.fx] || 0;
     const o = { kb: s.kb, dot: s.dot, dotEl: s.dotEl || 3, dotDur: s.dotDur, fx, critAdd: p.buffs.stealth ? 1 : p.buffs.rush ? p.buffs.rush.crit || 0 : 0, stun: s.hitStun || 0, corr: s.corr || 0, corrV: s.corrV || 0 };
+    if (s.frost) o.frost = { need: Math.max(2, Math.round(s.frost)), frz: s.frz, dmg: s.dmg, shatter: s.shatter, shatterR: s.shatterR, chill: s.shatterChill, slow: s.frostSlow };      // 封存者：冰晶拳套
     if (p.bf.ramp) { p.rampN = Math.min(10, (p.buffs.ramp ? p.rampN || 0 : 0) + 1); addBuff(p, 'ramp', { t: 2, haste: p.bf.ramp * p.rampN / 10 }); }      // 分支：連續出拳越打越快
     if (s.ratEvery && w.n % s.ratEvery === 0 && W.summons.filter((m) => !m.dead && m.owner === p && m.branchRat).length < (s.ratMax || 4)) { const m = minion(W, p, 'rat', p.x + Math.cos(a) * 30, p.y + Math.sin(a) * 30, { life: 9, speed: 300, dmg: s.dmg * 0.5, cd: 0.5, dot: s.dot }); m.branchRat = true; }      // 分支：邊砍邊召喚老鼠
     p.atkN++; p.atkA = a;
@@ -307,6 +308,14 @@ export const BEH = {
       return;
     }
     swing(W, p, a, range, s.arc, s.dmg, o);
+    if (s.icePath) {                              // 進化：絕對零度 —— 每一拳朝前方轟出一排冰刺，沿線累積凍結
+      const L = s.iceLen * (p.st.area * 0.5 + 0.5), x0 = p.x + Math.cos(a) * 40, y0 = p.y + Math.sin(a) * 40, f = Object.assign({}, o.frost);
+      for (let d = 0, i = 0; d <= L; d += 56, i++) {
+        const sx = x0 + Math.cos(a) * d, sy = y0 + Math.sin(a) * d;
+        if (solidAt(W.L, sx, sy)) break;
+        W.addZone({ kind: 'ks_spike', owner: p, x: sx, y: sy, r: 34, delay: i * 0.035, dur: 0.55 + i * 0.035, tick: 9, dmg: s.dmg * 0.45, hitOpt: { frost: f, quiet: true, kb: 30 }, aux: i % 4, once: 1 });
+      }
+    }
     if (s.titan) { const cx = p.x + Math.cos(a) * range * 0.55, cy = p.y + Math.sin(a) * range * 0.55; W.aoe(cx, cy, 150 * p.st.area, s.dmg * 0.55, p, { kb: 160, fx: 9 }); W.emit('r', cx | 0, cy | 0, (190 * p.st.area) | 0, 3); W.emit('sh', 4); }      // 進化：泰坦機甲的衝擊波
     if (s.chop) {                                 // 進化：斬骨巨刀 —— 留下帶毒刀痕，命中回血
       const cx = p.x + Math.cos(a) * range * 0.6, cy = p.y + Math.sin(a) * range * 0.6;

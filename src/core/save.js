@@ -185,7 +185,8 @@ export const save = {
   summary() { return summary(this.data); },
   reset() { this.data = fresh(); this.data.name = '玩家' + Math.floor(100 + Math.random() * 900); this.write(); },
 
-  isUnlocked(id) { const c = CHARS[id]; return !!c && (DEV || !c.unlock || this.data.unlocked.includes(id)); },
+  // story = 劇情加入的角色：打倒指定關卡（例：封存者 = R2-15）後加入據點；測試站直接開放方便試玩
+  isUnlocked(id) { const c = CHARS[id]; if (!c) return false; if (DEV) return true; if (c.story) return IS_TEST || !!this.data.cleared[c.story]; return !c.unlock || this.data.unlocked.includes(id); },
   unlock(id) {
     const c = CHARS[id];
     if (this.isUnlocked(id) || this.data.coins < c.unlock) return false;

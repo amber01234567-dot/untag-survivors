@@ -6573,5 +6573,267 @@ export const SPRITE_SHEETS = {
    254
   ],
   "one": 1
+ },
+ "fengcun": {
+  "px": 250,
+  "walk": [
+   234,
+   255
+  ],
+  "attack": [
+   300,
+   234
+  ]
+ },
+ "fengcun_evo": {
+  "px": 250,
+  "walk": [
+   267,
+   255
+  ],
+  "attack": [
+   332,
+   225
+  ]
+ },
+ "fengcun_cowboy": {
+  "px": 250,
+  "walk": [
+   190,
+   255
+  ],
+  "attack": [
+   257,
+   254
+  ],
+  "one": 1
+ },
+ "fengcun_earth": {
+  "px": 250,
+  "walk": [
+   224,
+   255
+  ],
+  "attack": [
+   307,
+   257
+  ],
+  "one": 1
+ },
+ "fengcun_fire": {
+  "px": 250,
+  "walk": [
+   220,
+   255
+  ],
+  "attack": [
+   357,
+   256
+  ],
+  "one": 1
+ },
+ "fengcun_gold": {
+  "px": 250,
+  "walk": [
+   234,
+   254
+  ],
+  "attack": [
+   315,
+   254
+  ],
+  "one": 1
+ },
+ "fengcun_heavy": {
+  "px": 250,
+  "walk": [
+   212,
+   254
+  ],
+  "attack": [
+   306,
+   256
+  ],
+  "one": 1
+ },
+ "fengcun_ice": {
+  "px": 250,
+  "walk": [
+   252,
+   256
+  ],
+  "attack": [
+   326,
+   254
+  ],
+  "one": 1
+ },
+ "fengcun_longcoat": {
+  "px": 250,
+  "walk": [
+   222,
+   254
+  ],
+  "attack": [
+   300,
+   254
+  ],
+  "one": 1
+ },
+ "fengcun_market": {
+  "px": 250,
+  "walk": [
+   208,
+   254
+  ],
+  "attack": [
+   311,
+   254
+  ],
+  "one": 1
+ },
+ "fengcun_pilot": {
+  "px": 250,
+  "walk": [
+   203,
+   257
+  ],
+  "attack": [
+   308,
+   244
+  ],
+  "one": 1
+ },
+ "fengcun_pjdino": {
+  "px": 250,
+  "walk": [
+   212,
+   255
+  ],
+  "attack": [
+   293,
+   254
+  ],
+  "one": 1
+ },
+ "fengcun_pjlazy": {
+  "px": 250,
+  "walk": [
+   206,
+   254
+  ],
+  "attack": [
+   286,
+   252
+  ],
+  "one": 1
+ },
+ "fengcun_pjstar": {
+  "px": 250,
+  "walk": [
+   212,
+   255
+  ],
+  "attack": [
+   305,
+   255
+  ],
+  "one": 1
+ },
+ "fengcun_poison": {
+  "px": 250,
+  "walk": [
+   223,
+   254
+  ],
+  "attack": [
+   312,
+   254
+  ],
+  "one": 1
+ },
+ "fengcun_school": {
+  "px": 250,
+  "walk": [
+   223,
+   256
+  ],
+  "attack": [
+   295,
+   254
+  ],
+  "one": 1
+ },
+ "fengcun_thunder": {
+  "px": 250,
+  "walk": [
+   221,
+   255
+  ],
+  "attack": [
+   305,
+   254
+  ],
+  "one": 1
+ },
+ "fengcun_untaga": {
+  "px": 250,
+  "walk": [
+   220,
+   255
+  ],
+  "attack": [
+   270,
+   256
+  ],
+  "one": 1
+ },
+ "fengcun_untagb": {
+  "px": 250,
+  "walk": [
+   222,
+   254
+  ],
+  "attack": [
+   300,
+   254
+  ],
+  "one": 1
+ },
+ "fengcun_untagc": {
+  "px": 250,
+  "walk": [
+   209,
+   255
+  ],
+  "attack": [
+   301,
+   255
+  ],
+  "one": 1
+ },
+ "fengcun_wind": {
+  "px": 250,
+  "walk": [
+   216,
+   255
+  ],
+  "attack": [
+   264,
+   254
+  ],
+  "one": 1
+ },
+ "fengcun_xmas": {
+  "px": 250,
+  "walk": [
+   190,
+   254
+  ],
+  "attack": [
+   294,
+   254
+  ],
+  "one": 1
  }
 };
