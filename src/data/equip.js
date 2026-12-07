@@ -14,7 +14,7 @@ export const ESLOTS = [
 ];
 export const ESLOT = Object.fromEntries(ESLOTS.map((s) => [s.id, s]));
 export const ESLOT_IDS = ESLOTS.map((s) => s.id);
-export const ILV_MAX = 40, ENH_MAX = 10, BAG_MAX = 300;
+export const ILV_MAX = 50, ENH_MAX = 10, BAG_MAX = 300;
 
 export const RARITY = [
   { name: '普通', color: '#c9ced8', aff: 0, mul: 1 },
@@ -24,7 +24,7 @@ export const RARITY = [
   { name: '傳說', color: '#ff9a3c', aff: 4, mul: 1.75 },
 ];
 // 等級係數：1 級 0.36 → 40 級 1
-export const lvScale = (lv) => 0.35 + 0.65 * Math.max(1, Math.min(ILV_MAX, lv)) / ILV_MAX;
+export const lvScale = (lv) => 0.35 + 0.65 * Math.max(1, Math.min(ILV_MAX, lv)) / 40;      // 40 級 = 1 倍；上限提高到 50 後，40 級以下的數值維持不變
 export const reqLevel = (lv) => Math.max(1, lv - 5);      // 角色要幾級才能穿
 export const enhMul = (e) => 1 + 0.07 * e;                // 強化：主屬性每級 +7%
 
@@ -166,6 +166,12 @@ export const SETS = [
     s2: { st: { hp: 0.06, armor: 1 } }, s4: { fx: [{ on: 'hurt', k: 'cloud', chance: 0.2, cd: 2, r: 130, dur: 4, mul: 0.6 }] }, names: ['蘆葦草帽', '防水連身雨衣', '涉水長褲', '沼澤長筒靴', '青蛙骨吊飾'] },
   { id: 'r4tower', region: 4, map: 'tower', name: '淨水工', two: '傷害 +5%，治療與護盾 +6%', four: '每 7 秒放出一圈淨化水環，傷害並緩速周圍的敵人；對首領與精英傷害 +8%',
     s2: { st: { dmg: 0.05, heal: 0.06 } }, s4: { f: { bossDmg: 0.08 }, fx: [{ on: 'tick', k: 'nova', cd: 7, r: 170, mul: 1.4, color: 1 }] }, names: ['淨水工防毒面具', '防護工作服', '防水吊帶褲', '絕緣工作靴', '閥門鑰匙'] },
+  { id: 'r5blvd', region: 5, map: 'blvd', name: '名流', two: '金幣 +15%，移動速度 +4%', four: '擊殺時 10% 機率灑出一圈金幣雨，砸傷周圍的敵人；對首領與精英傷害 +6%',
+    s2: { st: { speed: 0.04 }, b: { coin: 0.15 } }, s4: { f: { bossDmg: 0.06 }, fx: [{ on: 'kill', k: 'meteor', chance: 0.1, cd: 0.6, r: 120, mul: 1.6 }] }, names: ['名流禮帽', '燕尾晚禮服', '絲絨西裝褲', '漆皮紳士鞋', '鑽石袖扣'] },
+  { id: 'r5auction', region: 5, map: 'auction', name: '收藏家', two: '暴擊率 +4%，掉寶率 +8%', four: '暴擊時 18% 機率落槌，砸暈周圍的敵人 0.5 秒',
+    s2: { st: { crit: 0.04 }, b: { drop: 0.08 } }, s4: { fx: [{ on: 'crit', k: 'meteor', chance: 0.18, cd: 0.9, r: 120, mul: 1.8, stun: 0.5 }] }, names: ['收藏家單片眼鏡', '拍賣會絲絨外套', '鑑定師長褲', '展示廳皮鞋', '第 47 號拍品牌'] },
+  { id: 'r5bank', region: 5, map: 'bank', name: '保全', two: '最大生命 +6%，護甲 +1', four: '受傷時獲得 7% 生命的護盾（7 秒一次）；每 9 秒放出一圈金庫衝擊波，擊退周圍的敵人',
+    s2: { st: { hp: 0.06, armor: 1 } }, s4: { fx: [{ on: 'hurt', k: 'shield', cd: 7, pct: 0.07 }, { on: 'tick', k: 'nova', cd: 9, r: 170, mul: 1.2, kb: 380, color: 2 }] }, names: ['保全頭盔', '防彈西裝背心', '金庫守衛褲', '防滑巡邏靴', '金庫鑰匙卡'] },
   { id: 'r3belt', region: 3, map: 'belt', name: '產線工人', two: '傷害 +5%，移動速度 +4%', four: '擊殺時 12% 機率引爆燃料，炸傷並燒傷周圍的敵人',
     s2: { st: { dmg: 0.05, speed: 0.04 } }, s4: { fx: [{ on: 'kill', k: 'nova', chance: 0.12, cd: 0.4, r: 110, mul: 1.5, burn: 1 }] }, names: ['產線安全帽', '燃料工連身服', '防火工作褲', '鋼頭工作靴', '產線識別證'] },
   { id: 'r3forge', region: 3, map: 'forge', name: '鍛造師', two: '護甲 +1，暴擊傷害 +10%', four: '暴擊時 20% 機率敲出火焰震波，燒傷並暈眩周圍的敵人 0.4 秒',
@@ -246,6 +252,13 @@ const R_LOOSE = {
     shoes: [['雨鞋', 'armor'], ['廢胎跑鞋', 'speed'], ['沼澤蹼鞋', 'haste'], ['鐵釘鞋底', 'critDmg']],
     acc: [['生鏽的閥門', 'dmg'], ['毒蛙琥珀', 'crit'], ['加油站集點卡', 'drop'], ['四葉幸運草（變異）', 'luk']],
   },
+  5: {
+    head: [['貴賓耳麥', 'cd'], ['金框墨鏡', 'crit'], ['羽毛禮帽', 'luk'], ['天使光環髮箍', 'hp']],
+    top: [['香檳金禮服', 'coin'], ['保鑣西裝', 'dr'], ['鍍金胸甲', 'armor'], ['拍賣師燕尾服', 'area']],
+    pants: [['絲絨長褲', 'dodge'], ['金線西裝褲', 'dmg'], ['保全制服褲', 'armor'], ['收藏家馬褲', 'xp']],
+    shoes: [['紅底高跟鞋', 'critDmg'], ['金扣樂福鞋', 'speed'], ['大理石舞鞋', 'haste'], ['金庫防滑靴', 'eres']],
+    acc: [['黑卡', 'drop'], ['金條吊墜', 'dmg'], ['拍賣號碼牌', 'luk'], ['名牌包吊飾', 'magnet']],
+  },
 };
 // 精英專屬（必定稀有以上）與首領專屬（必定史詩以上）：[id, 怪物 id, 部位, 名稱, 固定詞綴, 特效, 說明]
 const R_ELITE = [
@@ -267,6 +280,18 @@ const R_ELITE = [
   ['e_r3fpriest_head', 'r3fpriest', 'head', '火環兜帽', { st: { speed: 0.05, heal: 0.06 } }, [], '移動速度 +5%，治療與護盾 +6%'],
   ['e_r3xbow_acc', 'r3xbow', 'acc', '燒紅的鐵釘', { st: { crit: 0.04 }, f: { farDmg: 0.08 } }, [], '暴擊率 +4%，對遠處的敵人傷害 +8%'],
   ['e_r3xbow_shoes', 'r3xbow', 'shoes', '鍛工護甲靴', { st: { armor: 1 } }, [{ on: 'crit', k: 'chain', chance: 0.15, cd: 0.5, n: 3, mul: 0.5 }], '護甲 +1；暴擊時 15% 機率射出在敵人之間彈跳 3 次的鐵釘'],
+  ['e_r4mother_top', 'r4mother', 'top', '母體育兒袋', { st: { hp: 0.08 } }, [{ on: 'kill', k: 'cloud', chance: 0.1, cd: 0.6, r: 90, dur: 3, mul: 0.5 }], '最大生命 +8%；擊殺時 10% 機率留下一團毒霧'],
+  ['e_r4mother_acc', 'r4mother', 'acc', '瓶蓋王冠', { b: { drop: 0.06 }, st: { magnet: 0.1 } }, [], '掉寶率 +6%，撿取範圍 +10%'],
+  ['e_r4truck_shoes', 'r4truck', 'shoes', '執法車輪胎靴', { st: { speed: 0.06 } }, [{ on: 'hurt', k: 'nova', chance: 0.12, cd: 1.5, r: 140, mul: 1.4, kb: 360 }], '移動速度 +6%；受傷時 12% 機率撞開周圍的敵人'],
+  ['e_r4truck_head', 'r4truck', 'head', '警示燈頭盔', { st: { armor: 1 }, f: { dr: 0.03 } }, [], '護甲 +1，受到的傷害 -3%'],
+  ['e_r4bomber_acc', 'r4bomber', 'acc', '漏水的毒桶', { st: { dmg: 0.05 } }, [{ on: 'tick', k: 'cloud', cd: 8, r: 130, dur: 4, mul: 0.6 }], '傷害 +5%；每 8 秒在腳下打翻一桶毒（4 秒）'],
+  ['e_r4bomber_top', 'r4bomber', 'top', '防化衣', { el: { eres: 0.1 }, f: { dr: 0.03 } }, [], '屬性抗性 +10%，受到的傷害 -3%'],
+  ['e_r5guard_top', 'r5guard', 'top', '金庫門胸甲', { st: { armor: 2 }, f: { dr: 0.03 } }, [], '護甲 +2，受到的傷害 -3%'],
+  ['e_r5guard_acc', 'r5guard', 'acc', '密碼轉盤', { st: { cd: 0.06 } }, [{ on: 'hurt', k: 'nova', chance: 0.12, cd: 1.5, r: 140, mul: 1.4, kb: 360 }], '技能冷卻 -6%；受傷時 12% 機率用門撞開周圍的敵人'],
+  ['e_r5gavel_acc', 'r5gavel', 'acc', '小金槌', { st: { dmg: 0.05 } }, [{ on: 'crit', k: 'meteor', chance: 0.15, cd: 1, r: 110, mul: 1.6, stun: 0.4 }], '傷害 +5%；暴擊時 15% 機率落槌，暈眩周圍的敵人 0.4 秒'],
+  ['e_r5gavel_head', 'r5gavel', 'head', '拍賣官高帽', { b: { coin: 0.1, drop: 0.05 } }, [], '金幣 +10%，掉寶率 +5%'],
+  ['e_r5sniper_head', 'r5sniper', 'head', '紅點瞄準墨鏡', { st: { crit: 0.05 }, f: { farDmg: 0.08 } }, [], '暴擊率 +5%，對遠處的敵人傷害 +8%'],
+  ['e_r5sniper_shoes', 'r5sniper', 'shoes', '保鏢皮鞋', { st: { speed: 0.06 }, f: { dodge: 0.03 } }, [], '移動速度 +6%，閃避 +3%'],
 ];
 const R_BOSS = [
   ['b_r1sweeper_top', 'R1-5', 'top', '清道夫吸塵背包', { b: { magnet: 0.4 } }, [{ on: 'tick', k: 'nova', cd: 8, r: 150, mul: 1.3, color: 1 }], '拾取範圍 +40%；每 8 秒噴出一圈垃圾打周圍的敵人'],
@@ -296,12 +321,15 @@ const R_BOSS = [
   ['b_r3dragon_acc', 'R3-15', 'acc', '焚化之龍的逆鱗', { st: { dmg: 0.12 } }, [{ on: 'tick', k: 'nova', cd: 5, r: 180, mul: 1.6, burn: 1 }], '傷害 +12%；每 5 秒噴出一圈龍炎，燒傷周圍的敵人'],
   ['b_r3dragon_top', 'R3-15', 'top', '標籤鱗甲', { st: { hp: 0.12 }, f: { bossDmg: 0.1 } }, [], '最大生命 +12%，對首領與精英傷害 +10%'],
   ['b_r3dragon_head', 'R3-15', 'head', '餘燼之角', { st: { crit: 0.05, cd: 0.06 } }, [{ on: 'hurt', k: 'invuln', chance: 0.1, cd: 8, t: 1 }], '暴擊率 +5%，技能冷卻 -6%；受傷時 10% 機率 1 秒無敵（8 秒一次）'],
-  ['e_r4mother_top', 'r4mother', 'top', '母體育兒袋', { st: { hp: 0.08 } }, [{ on: 'kill', k: 'cloud', chance: 0.1, cd: 0.6, r: 90, dur: 3, mul: 0.5 }], '最大生命 +8%；擊殺時 10% 機率留下一團毒霧'],
-  ['e_r4mother_acc', 'r4mother', 'acc', '瓶蓋王冠', { b: { drop: 0.06 }, st: { magnet: 0.1 } }, [], '掉寶率 +6%，撿取範圍 +10%'],
-  ['e_r4truck_shoes', 'r4truck', 'shoes', '執法車輪胎靴', { st: { speed: 0.06 } }, [{ on: 'hurt', k: 'nova', chance: 0.12, cd: 1.5, r: 140, mul: 1.4, kb: 360 }], '移動速度 +6%；受傷時 12% 機率撞開周圍的敵人'],
-  ['e_r4truck_head', 'r4truck', 'head', '警示燈頭盔', { st: { armor: 1 }, f: { dr: 0.03 } }, [], '護甲 +1，受到的傷害 -3%'],
-  ['e_r4bomber_acc', 'r4bomber', 'acc', '漏水的毒桶', { st: { dmg: 0.05 } }, [{ on: 'tick', k: 'cloud', cd: 8, r: 130, dur: 4, mul: 0.6 }], '傷害 +5%；每 8 秒在腳下打翻一桶毒（4 秒）'],
-  ['e_r4bomber_top', 'r4bomber', 'top', '防化衣', { el: { eres: 0.1 }, f: { dr: 0.03 } }, [], '屬性抗性 +10%，受到的傷害 -3%'],
+  ['b_r5angel_acc', 'R5-5', 'acc', '天使的金羽', { st: { dmg: 0.1, crit: 0.03 } }, [{ on: 'crit', k: 'chain', chance: 0.2, cd: 0.6, n: 3, mul: 0.8 }], '傷害 +10%，暴擊率 +3%；暴擊時 20% 機率射出金羽，連鎖打中 3 個敵人'],
+  ['b_r5angel_head', 'R5-5', 'head', '迎賓光環', { st: { heal: 0.1, hp: 0.06 } }, [{ on: 'tick', k: 'heal', cd: 10, pct: 0.06, team: 260 }], '治療與護盾 +10%，最大生命 +6%；每 10 秒替身邊的隊友回復 6% 生命'],
+  ['b_r5angel_top', 'R5-5', 'top', '石像披風', { st: { armor: 2, hp: 0.08 } }, [{ on: 'hurt', k: 'invuln', chance: 0.08, cd: 12, t: 1 }], '護甲 +2，最大生命 +8%；受傷時 8% 機率變成金像 1 秒無敵（12 秒一次）'],
+  ['b_r5auction_acc', 'R5-10', 'acc', '落槌者的金槌', { st: { dmg: 0.1 }, f: { stunDmg: 0.12 } }, [{ on: 'kill', k: 'meteor', chance: 0.1, cd: 0.8, r: 140, mul: 2, stun: 0.6 }], '傷害 +10%，對暈眩的敵人傷害 +12%；擊殺時 10% 機率落槌，暈眩周圍的敵人'],
+  ['b_r5auction_head', 'R5-10', 'head', '白瓷面具', { st: { crit: 0.05, critDmg: 0.15 } }, [], '暴擊率 +5%，暴擊傷害 +15%'],
+  ['b_r5auction_pants', 'R5-10', 'pants', '成交紅絨褲', { b: { coin: 0.15, drop: 0.1 }, f: { dr: 0.03 } }, [], '金幣 +15%，掉寶率 +10%，受到的傷害 -3%'],
+  ['b_r5chair_acc', 'R5-15', 'acc', '「價值」標籤的碎片', { st: { dmg: 0.12 }, f: { bossDmg: 0.1 } }, [{ on: 'kill', k: 'stack', cd: 0, max: 10, t: 8, dmg: 0.02 }], '傷害 +12%，對首領與精英傷害 +10%；擊殺時傷害 +2%，最多疊 10 層（8 秒）'],
+  ['b_r5chair_top', 'R5-15', 'top', '董事長的金西裝', { st: { hp: 0.12, armor: 2 }, el: { eres: 0.1 } }, [{ on: 'hurt', k: 'shield', cd: 6, pct: 0.08 }], '最大生命 +12%，護甲 +2，屬性抗性 +10%；受傷時獲得 8% 生命的護盾（6 秒一次）'],
+  ['b_r5chair_shoes', 'R5-15', 'shoes', '金庫機甲的腳', { st: { speed: 0.07 } }, [{ on: 'tick', k: 'nova', cd: 6, r: 160, mul: 1.6, kb: 340, color: 2 }], '移動速度 +7%；每 6 秒重踩一下，擊退並傷害周圍的敵人'],
   ['b_r4colossus_acc', 'R4-5', 'acc', '巨像的灰燼核心', { st: { dmg: 0.1 } }, [{ on: 'kill', k: 'stack', cd: 0, max: 10, t: 8, dmg: 0.02 }], '傷害 +10%；擊殺時傷害 +2%，最多疊 10 層（8 秒）'],
   ['b_r4colossus_top', 'R4-5', 'top', '灰燼重鎧', { st: { hp: 0.1, armor: 2 } }, [], '最大生命 +10%，護甲 +2'],
   ['b_r4colossus_shoes', 'R4-5', 'shoes', '灰燼散步鞋', { st: { speed: 0.06 } }, [{ on: 'hurt', k: 'invuln', chance: 0.1, cd: 10, t: 0.8 }], '移動速度 +6%；受傷時 10% 機率化成灰 0.8 秒無敵（10 秒一次）'],
@@ -334,10 +362,10 @@ export function pickRegionBase(rng, region, map, elites) {
   return pool[Math.floor(rng() * pool.length)];
 }
 export const regionNoEl = regionDrop;
-const REGION_EL = { 2: 'ice', 3: 'fire', 4: 'poison' };
+const REGION_EL = { 2: 'ice', 3: 'fire', 4: 'poison', 5: 'gold' };
 
 // ── 裝備等級：跟著章節走（第 1 章約 2 級、第 27 章 40 級），困難 +2、地獄 +4 ──
-export const stageIlv = (chapter, diff) => Math.min(ILV_MAX, Math.round(2 + (chapter - 1) * 38 / 26) + (diff | 0) * 2);
+export const stageIlv = (chapter, diff) => Math.min(40, Math.round(2 + (chapter - 1) * 38 / 26) + (diff | 0) * 2);
 
 // ── 產生一件裝備 ──
 // rng()：0~1 亂數。o = { chapter, diff, el(章節屬性), drop(掉寶加成), floor(最低稀有度), base(指定底材), ilv }

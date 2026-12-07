@@ -351,7 +351,8 @@ export class World {
     if (e.def.shell && p && Math.abs(p.x - e.x) > Math.abs(p.y - e.y)) { amount *= 1 - e.def.shell; if (!(o && o.quiet) && this.rng.next() < 0.12) this.emit('t', e.x | 0, (e.y - e.r * 2.6) | 0, '甲殼', 1); }      // 貨櫃殼：從左右打吃不痛，從上下（側面）打才痛
     if (e.iceSh > 0) amount *= 0.4;                // 凍結祭司的冰盾
     if (e.guardN) amount *= 1 - Math.min(0.6, e.guardN * 0.2);      // 封存者：冰像在場時受到的傷害降低
-    if (e.def.front && p && (p.x - e.x) * e.face > 0) { amount *= 1 - e.def.front; if (!(o && o.quiet) && this.rng.next() < 0.15) this.emit('t', e.x | 0, (e.y - e.r * 2.6) | 0, '格擋', 1); }      // 正面盾
+    if (e.def.front && p && (p.x - e.x) * e.face > 0) { amount *= 1 - e.def.front; if (!(o && o.quiet) && this.rng.next() < (e.elite || e.def.xp > 3 ? 0.15 : 0.04)) this.emit('t', e.x | 0, (e.y - e.r * 2.6) | 0, '格擋', 1); }      // 正面盾
+    if (e.ai.shA !== undefined && !(e.ai.shOff > 0) && p && Math.abs(angDiff(Math.atan2(p.y - e.y, p.x - e.x), e.ai.shA)) < 0.95) { amount *= 0.5; if (!(o && o.quiet) && this.rng.next() < 0.15) this.emit('t', e.x | 0, (e.y - e.r * 2.6) | 0, '金庫門擋住了', 1); }      // 董事長：金庫門正對著的方向只吃 50%
     e.hp -= amount; e.flash = 0.1;
     if (e.def.boss && e.hp > 0) {            // 首領每掉 25% 血噴出補給，讓長時間的首領戰撐得下去
       const q = Math.floor((1 - e.hp / e.maxHp) * 4);
@@ -470,6 +471,13 @@ export class World {
     else if (kind === 'hug') { if (!p.buffs.r4hug) this.emit('t', p.x | 0, (p.y - 60) | 0, '被抱住了！', 3); addBuff(p, 'r4hug', { t: 1.2, speed: -0.45 }); }      // 廢棄人偶：抱住緩速
     else if (kind === 'pull') { p.plx = a; p.ply = b; addBuff(p, 'r4pull', { t: 0.12 }); }      // 沼澤之母：被往她身邊拖（player.js）
     else if (kind === 'belt') { p.beltD = a; p.beltS = b || 130; addBuff(p, 'r3belt', { t: 0.12 }); }      // 輸送帶：往前送（player.js）
+    else if (kind === 'gild') {                      // 區域五：鍍金，最多 5 層（每層移速 −6%，4 秒沒再被鍍到就全部褪掉）；疊滿變成金像 0.8 秒動不了，之後 3 秒不會再被鍍金。金屬性防具有機率擋掉
+      if (p.gildImm > 0 || this.rng.next() < Math.min(0.6, (p.gs && p.gs.resist.gold) || 0)) return;
+      if (!p.gildN) { if (!p.gildTxt || this.time - p.gildTxt > 6) { p.gildTxt = this.time; this.emit('t', p.x | 0, (p.y - 60) | 0, '被鍍金了！變慢', 3); } }
+      p.gildN = Math.min(5, (p.gildN || 0) + 1);
+      if (p.gildN >= 5) { p.gildN = 0; delete p.buffs.r5gild; p.rootT = Math.max(p.rootT || 0, 0.8); p.gildS = 0.8; p.gildImm = 3.8; this.emit('t', p.x | 0, (p.y - 70) | 0, '變成金像了！', 3); this.emit('b', p.x | 0, p.y | 0, 40, 3); }
+      else addBuff(p, 'r5gild', { t: 4, speed: -0.06 * p.gildN });
+    }
     else if (kind === 'err') { this.emit('t', p.x | 0, (p.y - 60) | 0, '錯誤！攻擊下降', 3); addBuff(p, 'r1err', { t: 5, dmg: -0.3 }); }
   }
   // 被屬性怪打到的負面效果（同屬性防具會縮短 / 減弱）

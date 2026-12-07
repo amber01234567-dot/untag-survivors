@@ -6,7 +6,7 @@
 //       右下角一棟大型室內建築（外牆有幾扇大門、裡面是房間與 7 格寬的走廊、一區柱子停車場）。
 import { TILE, T_WALL, T_FLOOR, T_OBST } from './const.js';
 import { RNG, TAU, dist2 } from '../core/util.js';
-import { spawnEnemy, belt, lavaPool, bogPool, smog } from './enemy.js';
+import { spawnEnemy, belt, lavaPool, bogPool, smog, coinFountain, laserPost } from './enemy.js';
 import { solidAt } from './levelgen.js';
 import { ENEMIES } from '../data/enemies.js';
 
@@ -25,7 +25,7 @@ export function buildHorde(stage, seed) {
   // ── 室內建築（右下角）：先保留範圍，街區不蓋在這裡 ──
   // 地圖型態：alley 後巷（預設）／arena 格鬥城（室內建築大很多）／plaza 塔前廣場（中央大廣場，塔在上方）
   const mk = stage.mapKind || 'alley';
-  const lk = { cold: 'alley', vault: 'arena', core: 'plaza', belt: 'alley', forge: 'arena', furnace: 'plaza', ash: 'alley', swamp: 'arena', tower: 'plaza' }[mk] || mk;      // 區域二～四的地圖沿用區域一的三種配置（貼圖另外換）
+  const lk = { cold: 'alley', vault: 'arena', core: 'plaza', belt: 'alley', forge: 'arena', furnace: 'plaza', ash: 'alley', swamp: 'arena', tower: 'plaza', blvd: 'alley', auction: 'arena', bank: 'plaza' }[mk] || mk;      // 區域二～四的地圖沿用區域一的三種配置（貼圖另外換）
   const B = lk === 'arena' ? { x0: Math.round(W * 0.42), y0: Math.round(H * 0.38), x1: W - 6, y1: H - 6 } : lk === 'plaza' ? { x0: Math.round(W * 0.3), y0: 6, x1: Math.round(W * 0.72), y1: Math.round(H * 0.36) } : { x0: Math.round(W * 0.6), y0: Math.round(H * 0.55), x1: W - 6, y1: H - 6 };
   const inBuilding = (x0, y0, x1, y1) => x1 > B.x0 - 6 && y1 > B.y0 - 6 && x0 < B.x1 + 6 && y0 < B.y1 + 6;
   // ── 中央廣場與出生點 ──
@@ -162,7 +162,8 @@ export class HordeCtl {
     const W = this.W, L = this.L, mk = L.mapKind, sp = L.spawn;
     const nb = mk === 'belt' ? 9 : mk === 'furnace' ? 5 : 0, nl = mk === 'forge' ? 8 : mk === 'furnace' ? 5 : 0;
     const ns = mk === 'ash' ? 5 : mk === 'tower' ? 3 : 0, ng = mk === 'swamp' ? 10 : mk === 'tower' ? 4 : 0;      // 區域四：飄動的毒霧、毒沼
-    if (!nb && !nl && !ns && !ng) return;
+    const nf = mk === 'blvd' ? 6 : mk === 'bank' ? 3 : 0, nz = mk === 'auction' ? 7 : mk === 'bank' ? 4 : 0;      // 區域五：金幣噴泉、展示櫃雷射
+    if (!nb && !nl && !ns && !ng && !nf && !nz) return;
     const R = new RNG((L.seed || 1) * 7 + 3), far = (x, y, d) => Math.hypot(x - sp.x, y - sp.y) > d;
     const open = (x, y) => x > 80 && y > 80 && x < L.pxW - 80 && y < L.pxH - 80 && !solidAt(L, x, y);
     for (let i = 0; i < ns; i++) { const x = R.range(200, L.pxW - 200), y = R.range(200, L.pxH - 200), a = R.range(0, Math.PI * 2), v = R.range(30, 50); if (far(x, y, 400)) smog(W, x, y, R.range(110, 150), 1e6, Math.cos(a) * v, Math.sin(a) * v, 3 * W.dmgMul, 1); }
@@ -171,6 +172,19 @@ export class HordeCtl {
       if (!far(x, y, 300) || !open(x, y) || !open(x - r, y) || !open(x + r, y) || !open(x, y - r) || !open(x, y + r)) continue;
       if (W.zones.some((z) => z.kind === 'bx_bog' && Math.hypot(z.x - x, z.y - y) < 300)) continue;
       bogPool(W, x, y, r, 3 * W.dmgMul, 1e6); i++;
+    }
+    for (let i = 0, tries = 0; i < nf && tries < 400; tries++) {
+      const x = R.range(160, L.pxW - 160), y = R.range(160, L.pxH - 160);
+      if (!far(x, y, 380) || !open(x, y) || !open(x - 70, y) || !open(x + 70, y) || !open(x, y - 70) || !open(x, y + 70)) continue;
+      if (W.zones.some((z) => z.kind === 'bx_fount' && Math.hypot(z.x - x, z.y - y) < 500)) continue;
+      coinFountain(W, x, y, 5 * W.dmgMul); i++;
+    }
+    for (let i = 0, tries = 0; i < nz && tries < 400; tries++) {
+      const a = R.int(0, 1) * Math.PI / 2, len = R.range(360, 520), x = R.range(100, L.pxW - 100), y = R.range(100, L.pxH - 100);
+      let ok = far(x, y, 300) && far(x + Math.cos(a) * len, y + Math.sin(a) * len, 300);
+      for (let k = 0; ok && k <= 8; k++) { const t = len * k / 8; if (!open(x + Math.cos(a) * t, y + Math.sin(a) * t)) ok = false; }
+      if (!ok || W.zones.some((z) => z.kind === 'bx_post' && Math.hypot(z.x - x, z.y - y) < 260)) continue;
+      laserPost(W, x, y, a, len, 6 * W.dmgMul); i++;
     }
     let n = 0;
     for (let tries = 0; n < nb && tries < 400; tries++) {

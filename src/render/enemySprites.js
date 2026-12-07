@@ -217,7 +217,8 @@ const VIS = { default: 2.7, bat: 2.4, roach: 2.2, bug: 2.6, cursor: 3, chip: 3, 
   r1drone: 2.8, r1tagger: 3, r1cone: 3.1, r1cat: 2.8, r1sign: 2.9, r1bag: 2.8, r1baglet: 2.8, r1chip: 2.8, r1riot: 3.1, r1captain: 3.3, r1bruiser: 3.1, r1sniper: 3, r1sweeper: 3.4, r1cageking: 3.6, r1judge: 3.7,
   r2drone: 2.8, r2worker: 3, r2snowbot: 2.7, r2crab: 2.8, r2mite: 2.6, r2ac: 2.8, r2wolf: 2.5, r2snowman: 3, r2guard: 3.1, r2priest: 3.2, r2summoner: 3, r2foreman: 3.3, r2indexer: 3.6, r2keeper: 3.7, r2statue: 3,
   r3fuel: 3, r3box: 2.9, r3arm: 3, r3can: 2.8, r3spark: 2.7, r3slime: 2.8, r3lizard: 2.6, r3dog: 2.7, r3blaster: 3.1, r3fpriest: 3.2, r3xbow: 3.1, r3press: 3.4, r3giant: 3.5, r3dragon: 3.8,
-  r4drone: 2.8, r4bug: 2.9, r4ash: 2.8, r4frog: 2.8, r4gnat: 2.6, r4slime: 2.8, r4slimelet: 2.6, r4rat: 2.6, r4tent: 3, r4doll: 2.9, r4mother: 3.2, r4truck: 3.1, r4bomber: 3.1, r4colossus: 3.5, r4swamp: 3.6, r4purifier: 3.6 };
+  r4drone: 2.8, r4bug: 2.9, r4ash: 2.8, r4frog: 2.8, r4gnat: 2.6, r4slime: 2.8, r4slimelet: 2.6, r4rat: 2.6, r4tent: 3, r4doll: 2.9, r4mother: 3.2, r4truck: 3.1, r4bomber: 3.1, r4colossus: 3.5, r4swamp: 3.6, r4purifier: 3.6,
+  r5drone: 2.7, r5butler: 2.9, r5card: 2.6, r5statue: 2.9, r5vip: 2.9, r5coin: 2.6, r5mimic: 2.8, r5crab: 2.8, r5chand: 2.8, r5tag: 2.6, r5guard: 3.1, r5gavel: 3.1, r5sniper: 3.0, r5angel: 3.6, r5auction: 3.5, r5chair: 3.6 };
 const NEST = { slums: 'nest1', arena: 'nest2', void: 'nest3', road: 'nest4', canyon: 'nest5', crater: 'nest6', harbor: 'nest7', icemine: 'nest8', icepalace: 'nest9', ashfoot: 'nest10', lavacave: 'nest11', firetemple: 'nest12', swamp: 'nest13', fungus: 'nest14', graveyard: 'nest15', goldroad: 'nest16', tomb: 'nest17', goldhall: 'nest18', skyisle: 'nest19', windmill: 'nest20', shrine: 'nest21', gorge: 'nest22', bamboo: 'nest23', undercastle: 'nest24', festival: 'nest25', spire: 'nest26', thunderhall: 'nest27' };
 const IMG = {};
 let theme = 'slums';

@@ -1,6 +1,6 @@
 // 敵人生成與 AI。AI[def.ai] = (W, e, dt, speed) => void
 import { ENEMIES } from '../data/enemies.js';
-import { TAU, dist2 } from '../core/util.js';
+import { TAU, dist2, angDiff } from '../core/util.js';
 import { moveBody, solidAt } from './levelgen.js';
 
 export function spawnEnemy(W, id, x, y, o = {}) {
@@ -1654,6 +1654,191 @@ const AI = {
     } else if (m === 4) { ai.chain = ph - 1; startDash(W, e, 0.75); W.emit('t', e.x | 0, (e.y - e.r * 3) | 0, '消毒衝刺！', 3); }
     else { W.emit('t', e.x | 0, (e.y - e.r * 3) | 0, '清除汙染源。', 3); for (let i = 0; i < 3 + ph * 2; i++) summon(W, e, 'r4drone', i * 0.9, 140); if (ph >= 2) summon(W, e, 'r4truck', ai.n, 240); else summon(W, e, 'r4bug', ai.n, 180); }
   },
+  // ───── 區域五：上城區金庫 ─────
+  // 黑卡飛刃：慢慢靠近，蓄力一下就旋轉著直線飛過去；碰到牆或地圖邊緣會反彈
+  r5card(W, e, dt, sp) {
+    if (!e.tgt) return wander(W, e, dt, sp);
+    const ai = e.ai, p = e.tgt;
+    if (ai.fl > 0) {
+      ai.fl -= dt;
+      const nx = e.x + ai.vx * dt, ny = e.y + ai.vy * dt;
+      if (solidAt(W.L, nx, e.y) || nx < 30 || nx > W.L.pxW - 30) ai.vx = -ai.vx; else e.x = nx;
+      if (solidAt(W.L, e.x, ny) || ny < 30 || ny > W.L.pxH - 30) ai.vy = -ai.vy; else e.y = ny;
+      e.face = ai.vx > 0 ? 1 : -1; e.st = 2;
+      return;
+    }
+    if (e.st === 1) { ai.w -= dt; if (ai.w <= 0) { e.st = 2; ai.fl = 1.25; } return; }
+    e.st = 0;
+    seek(W, e, dt, sp * 0.6, p.x, p.y);
+    ai.cd = (ai.cd === undefined ? W.rng.range(0.5, 2.5) : ai.cd) - dt;
+    if (ai.cd > 0 || Math.hypot(p.x - e.x, p.y - e.y) > 460) return;
+    ai.cd = W.rng.range(2.2, 3); e.st = 1; ai.w = 0.45;
+    const a = Math.atan2(p.y - e.y, p.x - e.x) + W.rng.range(-0.12, 0.12);
+    ai.vx = Math.cos(a) * 420; ai.vy = Math.sin(a) * 420;
+  },
+  // 鍍金雕像：慢慢走過來；玩家在前方時停下來「盯著看」，扇形範圍內的人會被鍍金
+  r5gaze(W, e, dt, sp) {
+    if (!e.tgt) return wander(W, e, dt, sp);
+    const ai = e.ai, p = e.tgt, d = Math.hypot(p.x - e.x, p.y - e.y);
+    if (e.st === 1) { ai.w -= dt; if (ai.w <= 0) e.st = 0; return; }
+    seek(W, e, dt, sp, p.x, p.y);
+    ai.cd = (ai.cd === undefined ? W.rng.range(1, 3) : ai.cd) - dt;
+    if (ai.cd > 0 || d > 330) return;
+    ai.cd = 4.2; e.st = 1; ai.w = 1.6;
+    W.addZone({ kind: 'bx_gaze', team: 1, x: e.x, y: e.y - e.r * 0.6, a: Math.atan2(p.y - e.y, p.x - e.x), len: 300, w: 120, delay: 0.85, dur: 1.45, tick: 0.25, dmg: e.dmg * 0.25, pHit: 'gild', aux: 2 });
+  },
+  // 名牌包寶箱怪：一開始裝成地上的包包不動；有人靠近就撲過去咬，之後慢慢追
+  r5mimic(W, e, dt) {
+    const ai = e.ai, p = e.tgt;
+    if (!p) return;
+    const d = Math.hypot(p.x - e.x, p.y - e.y) || 1;
+    if (e.st === 1) { ai.w -= dt; if (ai.w <= 0) { e.st = 2; const a = Math.atan2(p.y - e.y, p.x - e.x); e.kx = Math.cos(a) * 620; e.ky = Math.sin(a) * 620; ai.w = 0.5; } return; }
+    if (e.st === 2) { ai.w -= dt; if (ai.w <= 0) e.st = 0; return; }
+    if (!ai.awake) { if (d > 170) return; ai.awake = 1; W.emit('t', e.x | 0, (e.y - e.r * 2.6) | 0, '是陷阱！', 1); }
+    e.face = p.x > e.x ? 1 : -1;
+    seek(W, e, dt, 66, p.x, p.y);
+    ai.cd = (ai.cd === undefined ? 0 : ai.cd) - dt;
+    if (ai.cd > 0 || d > 230) return;
+    ai.cd = 2.4; e.st = 1; ai.w = 0.4;
+  },
+  // 吊燈幽靈：飄到玩家頭上，預警後整盞砸下來，砸完停一下才再飄起來
+  r5chand(W, e, dt, sp) {
+    if (!e.tgt) return wander(W, e, dt, sp);
+    const ai = e.ai, p = e.tgt;
+    if (e.st === 1) { ai.w -= dt; if (ai.w <= 0) e.st = 0; return; }
+    const d = seek(W, e, dt, sp, p.x, p.y - 20);
+    ai.cd = (ai.cd === undefined ? W.rng.range(1, 2.5) : ai.cd) - dt;
+    if (ai.cd > 0 || d > 70) return;
+    ai.cd = 3.6; e.st = 1; ai.w = 1.7;
+    W.addZone({ kind: 'bx_chand', team: 1, x: p.x, y: p.y, r: 66, delay: 0.95, dur: 1.25, tick: 9, dmg: e.dmg * 1.5, once: true, aux: 2, onStart: (W2) => { W2.emit('sh', 3); fxZone(W2, 'bx_glint', p.x, p.y, 110, 0.5); } });
+  },
+  // 金庫守衛長（精英）：拿金庫門當盾牌（正面難打）；輪流把門丟出去、舉盾衝撞
+  r5guard(W, e, dt, sp) {
+    if (!e.tgt) return wander(W, e, dt, sp);
+    const ai = e.ai, p = e.tgt;
+    if (dashStep(W, e, dt, 760, () => { W.emit('sh', 5); bwarn(W, e.x, e.y, 120, 0.01, e.dmg * 0.9, 2, 5); fxZone(W, 'bx_glint', e.x, e.y, 170, 0.5); })) return;
+    if (e.st === 3) { ai.w -= dt; if (ai.w <= 0) e.st = 0; return; }
+    seek(W, e, dt, sp, p.x, p.y);
+    ai.cd = (ai.cd === undefined ? 2 : ai.cd) - dt;
+    if (ai.cd > 0) return;
+    ai.cd = 3.6; ai.n = (ai.n || 0) + 1;
+    if (ai.n % 2) { W.emit('t', e.x | 0, (e.y - e.r * 3) | 0, '關門！', 1); e.st = 3; ai.w = 0.6; shootAt(W, e, 'b_vault', Math.atan2(p.y - e.y, p.x - e.x), 280, e.dmg * 1.0, { r: 22, life: 2.4 }); }
+    else { W.emit('t', e.x | 0, (e.y - e.r * 3) | 0, '閒雜人等退後！', 1); startDash(W, e, 0.7, 380); }
+  },
+  // 槌子拍賣官（精英）：保持距離；法槌從天上砸下（會鍍金），每第二次改成「喊價」叫出競標者
+  r5gavel(W, e, dt, sp) {
+    if (!e.tgt) return wander(W, e, dt, sp);
+    const ai = e.ai, p = e.tgt;
+    if (e.st === 1) { ai.w -= dt; if (ai.w <= 0) e.st = 0; return; }
+    strafe(W, e, dt, sp, p, 190, 320);
+    ai.cd = (ai.cd === undefined ? 2 : ai.cd) - dt;
+    if (ai.cd > 0) return;
+    ai.cd = 3.4; ai.n = (ai.n || 0) + 1; e.st = 1; ai.w = 0.6;
+    if (ai.n % 2) { W.emit('t', e.x | 0, (e.y - e.r * 3) | 0, '落槌！', 1); gavel(W, p.x, p.y, 95, 1.05, e.dmg * 1.1); }
+    else { W.emit('t', e.x | 0, (e.y - e.r * 3) | 0, '有人出價嗎？', 1); if (W.enemies.length < 270) { summon(W, e, 'r5vip', ai.n, 70); for (let i = 0; i < 3; i++) summon(W, e, 'r5coin', i * 2.1, 60); } }
+  },
+  // ── 首領：迎賓天使像（黃金大道）──
+  //   金羽扇射、凝視光束（掃過去會鍍金）、金幣雨、俯衝、叫保全；半血後展翅（雙翼橫掃）
+  boss_r5angel(W, e, dt, sp) {
+    const ai = e.ai, p2 = e.hp < e.maxHp * 0.5;
+    if (!e.tgt) return;
+    const p = e.tgt, d = Math.hypot(p.x - e.x, p.y - e.y) || 1;
+    runQ(ai, dt);
+    if (p2 && !ai.p2) { ai.p2 = 1; ai.cd = 1.8; W.emit('bn', '展翅', 'WINGS OF GOLD', 3); W.emit('sh', 12); wingSweep(W, e, 1.1); }
+    if (dashStep(W, e, dt, 1050, () => { W.emit('sh', 7); fxZone(W, 'bx_glint', e.x, e.y, 260, 0.6); ringShot(W, e, 'b_feather', p2 ? 16 : 12, 230, e.dmg * 0.4, ai.n * 0.2); })) return;
+    if (ai.hold > 0) { ai.hold -= dt; return; }
+    if (d > 360) seek(W, e, dt, sp, p.x, p.y); else if (d < 170) { e.x += (e.x - p.x) / d * sp * 0.4 * dt; e.y += (e.y - p.y) / d * sp * 0.4 * dt; }
+    e.face = p.x > e.x ? 1 : -1;
+    ai.cd = (ai.cd === undefined ? 2.2 : ai.cd) - dt;
+    if (ai.cd > 0) return;
+    ai.cd = p2 ? 2.9 : 3.5; ai.n = (ai.n || 0) + 1;
+    const m = ai.n % 5;
+    if (m === 1) {                                        // 金羽扇射：三波扇形羽毛
+      W.emit('t', e.x | 0, (e.y - e.r * 3) | 0, '歡迎光臨。', 3);
+      for (let k = 0; k < (p2 ? 4 : 3); k++) ai.q.push({ t: k ? 0.4 : 0.1, fn: () => { const a = Math.atan2(p.y - e.y, p.x - e.x); for (let i = -4; i <= 4; i++) shootAt(W, e, 'b_feather', a + i * 0.15 + (k % 2) * 0.075, 270, e.dmg * 0.42, { r: 11, life: 3.5 }); } });
+    } else if (m === 2) {                                 // 凝視光束：從她眼中射出、慢慢掃過去，照到會鍍金
+      W.emit('t', e.x | 0, (e.y - e.r * 3) | 0, '看著我。', 3); ai.hold = 2.6;
+      const n = p2 ? 2 : 1, a0 = Math.atan2(p.y - e.y, p.x - e.x), dir = ai.n % 2 ? 1 : -1;
+      for (let i = 0; i < n; i++) gazeBeam(W, e, a0 - dir * 0.6 + i * Math.PI, dir * 0.5, 1.0, 1.6, e.dmg * 0.3);
+    } else if (m === 3) {                                 // 金幣雨：每位玩家身邊落下一堆金幣
+      W.emit('t', e.x | 0, (e.y - e.r * 3) | 0, '小費拿去！', 3);
+      for (let k = 0; k < (p2 ? 4 : 3); k++) ai.q.push({ t: k ? 0.35 : 0, fn: () => { for (const q of W.alive()) coinDrop(W, q.x + W.rng.range(-150, 150), q.y + W.rng.range(-150, 150), 70, 1.0, e.dmg * 1.0); coinDrop(W, e.x + W.rng.range(-480, 480), e.y + W.rng.range(-360, 360), 70, 1.0, e.dmg * 1.0); } });
+    } else if (m === 4) { if (p2 && ai.n % 2) { W.emit('t', e.x | 0, (e.y - e.r * 3) | 0, '展翅！', 3); wingSweep(W, e, 1.1); } else { W.emit('t', e.x | 0, (e.y - e.r * 3) | 0, '俯衝！', 3); startDash(W, e, 0.8); } }
+    else { W.emit('t', e.x | 0, (e.y - e.r * 3) | 0, '保全，請客人出去。', 3); for (let i = 0; i < 5; i++) summon(W, e, 'r5drone', i * 1.2, 130); for (let i = 0; i < (p2 ? 2 : 1); i++) summon(W, e, p2 ? 'r5chand' : 'r5statue', i * 3 + ai.n, 230); }
+  },
+  // ── 首領：落槌者（拍賣行）──
+  //   出價台（倒數後爆開、會鍍金）、巨槌砸地、叫競標者、衝撞；血量低於 35% 時「成交」：全場重砸，只有安全的拍賣台上不會受傷
+  boss_r5auction(W, e, dt, sp) {
+    const ai = e.ai, hpP = e.hp / e.maxHp, p2 = hpP < 0.5, p3 = hpP < 0.35;
+    if (!e.tgt) return;
+    const p = e.tgt, d = Math.hypot(p.x - e.x, p.y - e.y) || 1;
+    runQ(ai, dt);
+    if (p2 && !ai.p2) { ai.p2 = 1; ai.cd = 1.6; W.emit('bn', '加價競標', 'BIDDING WAR', 3); W.emit('sh', 12); bwarn(W, e.x, e.y, 280, 1.0, e.dmg * 1.4, 2, 12); ai.q.push({ t: 1.0, fn: () => ringShot(W, e, 'b_coin', 18, 200, e.dmg * 0.42, 0, 'gild') }); }
+    if (dashStep(W, e, dt, 1050, () => { W.emit('sh', 7); gavel(W, e.x, e.y, 150, 0.01, e.dmg * 1.2); if (ai.chain > 0) { ai.chain--; startDash(W, e, 0.45); } })) return;
+    if (ai.hold > 0) { ai.hold -= dt; return; }
+    if (d > 300) seek(W, e, dt, sp * (p2 ? 1.12 : 1), p.x, p.y); else if (d < 150) moveBody(W.L, e, (e.x - p.x) / d * sp * 0.5 * dt, (e.y - p.y) / d * sp * 0.5 * dt, e.r * 0.6);
+    e.face = p.x > e.x ? 1 : -1;
+    ai.cd = (ai.cd === undefined ? 2.4 : ai.cd) - dt;
+    if (ai.cd > 0) return;
+    ai.cd = p2 ? 2.9 : 3.4; ai.n = (ai.n || 0) + 1;
+    if (p3 && ai.n % 4 === 0) { deal(W, e); ai.hold = 3.4; ai.cd = 3.6; return; }
+    const m = ai.n % 4;
+    if (m === 1) {                                        // 出價台：玩家附近冒出拍賣台，倒數結束一起爆開
+      W.emit('t', e.x | 0, (e.y - e.r * 3) | 0, '起標！', 3);
+      for (const q of W.alive()) for (let i = 0; i < (p2 ? 3 : 2); i++) { const a = W.rng.range(0, TAU), r = i ? W.rng.range(120, 260) : 0; bidPlate(W, q.x + Math.cos(a) * r, q.y + Math.sin(a) * r, 95, 2.2 + i * 0.25, e.dmg * 1.3); }
+    } else if (m === 2) {                                 // 巨槌：連砸（每下對準一位玩家）
+      W.emit('t', e.x | 0, (e.y - e.r * 3) | 0, '落槌！', 3); ai.hold = 0.8;
+      for (let k = 0; k < (p2 ? 3 : 2); k++) ai.q.push({ t: k ? 0.65 : 0, fn: () => { for (const q of W.alive()) gavel(W, q.x, q.y, 130, 1.1, e.dmg * 1.4); } });
+    } else if (m === 3) { ai.chain = p2 ? 2 : 1; startDash(W, e, 0.75); W.emit('t', e.x | 0, (e.y - e.r * 3) | 0, '讓開！', 3); }
+    else { W.emit('t', e.x | 0, (e.y - e.r * 3) | 0, '各位貴賓，請出價。', 3); for (let i = 0; i < 3; i++) summon(W, e, i ? 'r5butler' : 'r5vip', i * 2.1 + ai.n, 200); if (p2) summon(W, e, 'r5gavel', ai.n, 260); for (let i = 0; i < 6; i++) summon(W, e, 'r5coin', i, 120); }
+  },
+  // ── 首領：董事長（中央金庫，三階段）──
+  //   金庫門機甲：正面的門會慢慢轉向玩家（每秒約 0.42 弧度，出招時停住；正面只吃 50%，要繞到側面打）。雷射網格、金條雨、鈔票漩渦（把人吸過去）、丟金庫門
+  //   第二階段（60%）招式加量並叫守衛長；第三階段（30%）脫掉機甲：沒有門擋了，但速度變快、連續衝刺
+  boss_r5chair(W, e, dt, sp) {
+    const ai = e.ai, hpP = e.hp / e.maxHp, ph = hpP < 0.3 ? 3 : hpP < 0.6 ? 2 : 1;
+    if (!e.tgt) return;
+    const p = e.tgt, d = Math.hypot(p.x - e.x, p.y - e.y) || 1, pa = Math.atan2(p.y - e.y, p.x - e.x);
+    runQ(ai, dt);
+    if (ph < 3) {                                          // 金庫門：慢慢對準目標
+      if (ai.shA === undefined) { ai.shA = pa; W.addZone({ kind: 'bx_vshield', team: 0, x: e.x, y: e.y, r: e.r * 1.5, a: pa, dur: 1e6, upd(W2, z) { z.x = e.x; z.y = e.y; z.a = e.ai.shA === undefined ? z.a : e.ai.shA; z.aux = e.ai.shOff > 0 ? 1 : 0; if (e.dead || e.ai.shA === undefined) z.dead = true; } }); }
+      if (ai.shOff > 0) ai.shOff -= dt;
+      const da = angDiff(ai.shA, pa), tv = (ai.pull > 0 || e.st ? 0 : ph === 2 ? 0.5 : 0.42) * dt;      // 出招、吸人的時候門不會轉：繞到旁邊的好時機
+      ai.shA += Math.max(-tv, Math.min(tv, da));
+    }
+    if (ph !== (ai.ph || 1)) {
+      ai.ph = ph; ai.cd = 2.6; W.emit('sh', 14);
+      if (ph === 2) { W.emit('bn', '全面清算', 'PHASE 2', 3); laserGrid(W, e, p, 5, 1.2, e.dmg * 0.9); summon(W, e, 'r5guard', 0, 240); }
+      else { ai.shA = undefined; W.emit('bn', '價值歸零', 'NO MORE ARMOR', 3); W.emit('t', e.x | 0, (e.y - e.r * 3) | 0, '你們知道這些值多少錢嗎！', 3); fxZone(W, 'bx_glint', e.x, e.y, 520, 0.9); ringShot(W, e, 'b_goldbar', 16, 210, e.dmg * 0.45, 0); for (let i = 0; i < 6; i++) { const a = i * TAU / 6; barDrop(W, e.x + Math.cos(a) * 300, e.y + Math.sin(a) * 300, 90, 1.2, e.dmg * 1.2); } }
+    }
+    if (ai.pull > 0) {                                    // 鈔票漩渦：把附近的玩家往身邊拉，結束時炸開
+      ai.pull -= dt;
+      for (const q of W.alive()) { const dx = e.x - q.x, dy = e.y - q.y, dd = Math.hypot(dx, dy) || 1; if (dd < 820 && dd > e.r + 30) W.playerDebuff(q, 'pull', dx / dd * (ph > 1 ? 130 : 110), dy / dd * (ph > 1 ? 130 : 110)); }
+      if (ai.pull <= 0) { e.st = 1; ai.w = 0.9; bwarn(W, e.x, e.y, 230, 0.01, e.dmg * 1.6, 2, 12); fxZone(W, 'bx_glint', e.x, e.y, 320, 0.6); ringShot(W, e, 'b_coin', 14, 200, e.dmg * 0.4, ai.n * 0.3, 'gild'); }
+      return;
+    }
+    if (e.st === 2) { ai.trail = (ai.trail || 0) - dt; if (ai.trail <= 0) { ai.trail = 0.12; shootAt(W, e, 'b_coin', ai.a + Math.PI / 2 * (W.rng.next() < 0.5 ? 1 : -1), 60, e.dmg * 0.35, { r: 10, life: 2.5, pHit: 'gild' }); } }
+    if (dashStep(W, e, dt, 1150, () => { W.emit('sh', 8); bwarn(W, e.x, e.y, 170, 0.01, e.dmg * 1.1, 2, 8); if (ai.chain > 0) { ai.chain--; startDash(W, e, 0.42); } })) return;
+    if (e.st === 1) { if (ai.w > 0) { ai.w -= dt; if (ai.w <= 0) e.st = 0; } return; }
+    const spd = sp * (ph === 3 ? 1.45 : 1);
+    if (d > 320) seek(W, e, dt, spd, p.x, p.y); else if (d < 170) moveBody(W.L, e, (e.x - p.x) / d * spd * 0.5 * dt, (e.y - p.y) / d * spd * 0.5 * dt, e.r * 0.6);
+    e.face = p.x > e.x ? 1 : -1;
+    ai.cd = (ai.cd === undefined ? 2.4 : ai.cd) - dt;
+    if (ai.cd > 0) return;
+    ai.cd = ph === 3 ? 2.4 : ph === 2 ? 3.0 : 3.5; ai.n = (ai.n || 0) + 1;
+    const m = ai.n % 5;
+    if (m === 1) { W.emit('t', e.x | 0, (e.y - e.r * 3) | 0, '保全系統啟動。', 3); laserGrid(W, e, p, 3 + ph, 1.15, e.dmg * 0.9); }
+    else if (m === 2) {                                   // 金條雨
+      W.emit('t', e.x | 0, (e.y - e.r * 3) | 0, '拿去，都是你的。', 3);
+      for (let k = 0; k < 2 + ph; k++) ai.q.push({ t: k ? 0.4 : 0, fn: () => { for (const q of W.alive()) barDrop(W, q.x + W.rng.range(-140, 140), q.y + W.rng.range(-140, 140), 85, 1.1, e.dmg * 1.2); } });
+    } else if (m === 3) {
+      if (ph === 3) { ai.chain = 2; startDash(W, e, 0.6); W.emit('t', e.x | 0, (e.y - e.r * 3) | 0, '滾出我的金庫！', 3); }
+      else { ai.pull = 2.2; W.emit('t', e.x | 0, (e.y - e.r * 3) | 0, '錢會自己回來的。', 3); fxZone(W, 'bx_vortex', e.x, e.y, 560, 2.2, { follow: e, aux: 2 }); W.addZone({ kind: 'bx_warn', team: 1, x: e.x, y: e.y, r: 230, delay: 99, dur: 2.2, tick: 9, dmg: 0, aux: 2, follow: e }); }
+    } else if (m === 4) {                                 // 丟金庫門：扇形三扇（第二階段起五扇）
+      W.emit('t', e.x | 0, (e.y - e.r * 3) | 0, '關門！', 3); e.st = 1; ai.w = 0.6; if (ph < 3) { ai.shOff = 4; W.emit('t', e.x | 0, (e.y - e.r * 2) | 0, '門丟出去了：快打！', 1); }      // 把自己的門也丟出去：4 秒沒有門擋
+      const n = ph === 1 ? 3 : 5; for (let i = 0; i < n; i++) shootAt(W, e, 'b_vault', pa + (i - (n - 1) / 2) * 0.3, 290, e.dmg * 0.8, { r: 24, life: 3 });
+    } else { W.emit('t', e.x | 0, (e.y - e.r * 3) | 0, '叫保全！', 3); summon(W, e, 'r5vip', ai.n, 200); summon(W, e, 'r5vip', ai.n + 2, 200); summon(W, e, ph >= 2 ? 'r5sniper' : 'r5butler', ai.n + 4, 260); for (let i = 0; i < 4; i++) summon(W, e, 'r5drone', i * 1.5, 120); }
+  },
 };
 
 // 沙蟲女王：潛入沙中，在某位玩家腳下預警後破土
@@ -1781,6 +1966,105 @@ function purgeRing(W, x, y, r, w, gap, delay, dmg) {
         const d = Math.hypot(p.x - x, p.y - y), da = Math.abs(((Math.atan2(p.y - y, p.x - x) - gap) % TAU + TAU * 1.5) % TAU - Math.PI);
         if (d >= r - 14 && d <= r + w + 14 && da > 0.42) { W2.damagePlayer(p, dmg); W2.playerDebuff(p, 'tox'); W2.playerDebuff(p, 'tox'); }
       }
+    } });
+}
+// ── 區域五的共用招式 ──
+// 法槌：從天上砸下來（預警圈），落地炸開會鍍金
+function gavel(W, x, y, r, delay, dmg) {
+  if (solidAt(W.L, x, y) || W.zones.length > 260) return null;
+  return W.addZone({ kind: 'bx_gavel', team: 1, x, y, r, delay, dur: delay + 0.7, tick: 9, dmg, once: true, pHit: 'gild', aux: 2,
+    onStart: (W2) => { W2.emit('sh', Math.min(9, 3 + r / 30)); fxZone(W2, 'bx_glint', x, y, r * 1.5, 0.55); fxZone(W2, 'bx_crack', x, y, r * 0.9, 2); } });
+}
+// 金幣 / 金條：從天上掉下來
+function coinDrop(W, x, y, r, delay, dmg) {
+  if (solidAt(W.L, x, y) || W.zones.length > 260) return null;
+  return W.addZone({ kind: 'bx_coin', team: 1, x, y, r, delay, dur: delay + 0.4, tick: 9, dmg, once: true, aux: 2, onStart: (W2) => fxZone(W2, 'bx_glint', x, y, r * 1.3, 0.4) });
+}
+function barDrop(W, x, y, r, delay, dmg) {
+  if (solidAt(W.L, x, y) || W.zones.length > 260) return null;
+  return W.addZone({ kind: 'bx_bar', team: 1, x, y, r, delay, dur: delay + 0.6, tick: 9, dmg, once: true, pHit: 'gild', aux: 2,
+    onStart: (W2) => { W2.emit('sh', 4); fxZone(W2, 'bx_glint', x, y, r * 1.5, 0.5); } });
+}
+// 地圖機關（區域五）：金幣噴泉（每隔一陣子往四周灑金幣）、展示櫃雷射（固定位置，預警後開一陣子再關掉）
+export function coinFountain(W, x, y, dmg) {
+  return W.addZone({ kind: 'bx_fount', team: 0, x, y, r: 70, dur: 1e6, upd(W2, z, dt) {
+    z.cd = (z.cd === undefined ? W2.rng.range(2, 6) : z.cd) - dt;
+    if (z.cd > 0) return;
+    z.cd = W2.rng.range(6.5, 8.5); fxZone(W2, 'bx_glint', x, y, 140, 0.6);
+    for (let i = 0; i < 6; i++) { const a = W2.rng.range(0, TAU), r = W2.rng.range(100, 270); coinDrop(W2, x + Math.cos(a) * r, y + Math.sin(a) * r, 55, 1.3, dmg); }
+  } });
+}
+export function laserPost(W, x, y, a, len, dmg) {
+  return W.addZone({ kind: 'bx_post', team: 0, x, y, r: 30, a, len, dur: 1e6, upd(W2, z, dt) {
+    z.cd = (z.cd === undefined ? W2.rng.range(1, 5) : z.cd) - dt;
+    if (z.cd > 0) return;
+    z.cd = 6; W2.addZone({ kind: 'bx_laser', team: 1, x, y, a, len, w: 24, delay: 1.4, dur: 3.2, tick: 0.5, dmg, aux: 0 });
+  } });
+}
+// 出價台：倒數後爆開（會鍍金）
+function bidPlate(W, x, y, r, delay, dmg) {
+  if (solidAt(W.L, x, y) || W.zones.length > 260) return null;
+  return W.addZone({ kind: 'bx_bid', team: 1, x, y, r, delay, dur: delay + 0.4, tick: 9, dmg, once: true, pHit: 'gild', aux: 2,
+    onStart: (W2) => { W2.emit('sh', 4); fxZone(W2, 'bx_glint', x, y, r * 1.5, 0.5); } });
+}
+// 凝視光束：從首領身上射出，發動後慢慢轉動（spin 弧度 / 秒），照到的人會鍍金
+function gazeBeam(W, e, a, spin, delay, dur, dmg) {
+  return W.addZone({ kind: 'bx_gaze', team: 1, x: e.x, y: e.y - e.r * 0.6, a, len: 900, w: 70, delay, dur: delay + dur, tick: 0.25, dmg, pHit: 'gild', aux: 2,
+    upd(W2, z, dt) {
+      z.x = e.x; z.y = e.y - e.r * 0.6;
+      if (z.t < z.delay) return;
+      z.a += spin * dt; z.tk -= dt;
+      if (z.tk <= 0) { z.tk += z.tick; W2.zoneTick(z); }
+    } });
+}
+// 雙翼橫掃：先在身邊砸一圈，接著外圈一道金色的環（留一個缺口）
+function wingSweep(W, e, delay) {
+  bwarn(W, e.x, e.y, 260, delay, e.dmg * 1.3, 2, 10);
+  const x = e.x, y = e.y, p = e.tgt;
+  goldRing(W, x, y, 290, 190, p ? Math.atan2(p.y - y, p.x - x) + Math.PI : 0, delay + 0.55, e.dmg * 1.1);
+}
+// 金色圓環（r 內緣到 r + w 外緣），gap 方向留一個缺口
+function goldRing(W, x, y, r, w, gap, delay, dmg) {
+  return W.addZone({ kind: 'bx_gring', team: 1, x, y, r: r + w, w, a: gap, delay, dur: delay + 0.5, tick: 9, dmg: 0, aux: 2,
+    upd: (W2, z) => {
+      if (z.started || z.t < z.delay) return;
+      z.started = true; W2.emit('sh', 7);
+      for (const p of W2.alive()) {
+        const d = Math.hypot(p.x - x, p.y - y);
+        if (d >= r - 14 && d <= r + w + 14 && Math.abs(angDiff(Math.atan2(p.y - y, p.x - x), gap)) > 0.5) { W2.damagePlayer(p, dmg); W2.playerDebuff(p, 'gild'); }
+      }
+    } });
+}
+// 雷射網格：以目標為中心，先橫的一排、再直的一排
+function laserGrid(W, e, p, n, delay, dmg) {
+  const gap = 170, cx = p.x, cy = p.y;
+  for (let k = 0; k < 2; k++) {
+    const vert = (k + (e.ai.n | 0)) % 2;
+    e.ai.q.push({ t: k ? 0.9 : 0, fn: () => {
+      for (let i = 0; i < n; i++) {
+        const o = (i - (n - 1) / 2) * gap + (k ? gap / 2 : 0);
+        const x = vert ? cx + o : cx - 900, y = vert ? cy - 900 : cy + o;
+        W.addZone({ kind: 'bx_laser', team: 1, x, y, a: vert ? Math.PI / 2 : 0, len: 1800, w: 30, delay, dur: delay + 0.9, tick: 9, dmg, aux: 0, onStart: i ? null : (W2) => W2.emit('sh', 5) });
+      }
+    } });
+  }
+}
+// 成交：全場重砸，只有幾座拍賣台上是安全的
+function deal(W, e) {
+  W.emit('bn', '成交！', 'SOLD!', 3); W.emit('sh', 6);
+  const safe = [], ps = W.alive();
+  for (let i = 0; i < 3; i++) {
+    const q = ps[i % Math.max(1, ps.length)] || e, a = W.rng.range(0, TAU), r = W.rng.range(220, 380);
+    let x = q.x + Math.cos(a) * r, y = q.y + Math.sin(a) * r;
+    if (solidAt(W.L, x, y)) { x = q.x; y = q.y; }
+    safe.push([x, y]);
+    fxZone(W, 'bx_safe', x, y, 110, 2.9);
+  }
+  W.addZone({ kind: 'bx_deal', team: 1, x: e.x, y: e.y, r: 2000, delay: 2.6, dur: 3.2, tick: 9, dmg: 0, aux: 2,
+    upd: (W2, z) => {
+      if (z.started || z.t < z.delay) return;
+      z.started = true; W2.emit('sh', 16); fxZone(W2, 'bx_glint', e.x, e.y, 700, 0.8);
+      for (const p of W2.alive()) if (!safe.some(([x, y]) => Math.hypot(p.x - x, p.y - y) < 120)) { W2.damagePlayer(p, e.dmg * 2.0); W2.playerDebuff(p, 'gild'); W2.playerDebuff(p, 'gild'); }
     } });
 }
 export function warn(W, x, y, r, delay, dmg) { return W.addZone({ kind: 'e_warn', team: 1, x, y, r, delay, dur: delay + 0.2, tick: 9, dmg, once: true }); }

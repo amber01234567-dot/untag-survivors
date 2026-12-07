@@ -152,12 +152,28 @@ export class Renderer {
     if (p.buffs & BUFF_BITS.stealth) g.globalAlpha = 0.4;
     else if ((p.buffs & BUFF_BITS.invuln) && !down && Math.sin(t * 30) > 0.3) g.globalAlpha = 0.6;
     if (p.fl & 4) g.translate((Math.random() - 0.5) * 3, 0);
+    if (p.gd === 6) g.filter = 'sepia(1) saturate(4) hue-rotate(-12deg) brightness(1.1) contrast(1.15)';      // 鍍金疊滿：整個人變成金像
     drawChar(g, info.charId, { t: t + p.id * 1.7, moving: !!(p.fl & 2) && !down, atk: a.atkT < dur ? a.atkT / dur : 0, aim, down: !!down, flip, skin: p.skin, set: p.cos ? SKIN_IDS[p.cos - 1] : p.set ? EL_IDS[p.set - 1] : '' });
-    g.restore();
+    g.filter = 'none'; g.restore();
+    if (p.gd && !down) this.gildFx(g, p, t);
     if (p.ch && !down) this.charm(g, p, t);
     if (p.sx && !down) this.statusFx(g, p.x, p.y - p.jz, 17, 62, (p.sx & 1 ? 64 : 0) | (p.sx & 2 ? 1 : 0) | (p.sx & 4 ? 2 : 0) | (p.sx & 8 ? 8 : 0), t, p.id + 500);
     if (p.shield > 0) { g.strokeStyle = 'rgba(160,220,255,.7)'; g.lineWidth = 2; g.beginPath(); g.ellipse(p.x, p.y - 26 - p.jz, 24, 34, 0, 0, TAU); g.stroke(); g.fillStyle = 'rgba(160,220,255,.08)'; g.fill(); }
     if (p.buffs & (BUFF_BITS.dmg | BUFF_BITS.haste)) { const c = p.buffs & BUFF_BITS.dmg ? '#ff7a5a' : '#ffe06b'; g.fillStyle = c; for (let i = 0; i < 3; i++) { const yy = ((t * 50 + i * 21 + p.id * 9) % 60); g.globalAlpha = 1 - yy / 60; g.fillRect(p.x - 16 + i * 14, p.y - 6 - yy, 2, 7); } g.globalAlpha = 1; }
+  }
+  // 鍍金（區域五）：腳下一圈金粉，層數越多越亮、身邊閃的金片越多；變成金像時閃一圈金光
+  gildFx(g, p, t) {
+    const n = p.gd === 6 ? 5 : p.gd, y = p.y - (p.jz || 0);
+    g.save(); g.globalCompositeOperation = 'lighter';
+    g.fillStyle = `rgba(255,205,70,${0.08 + 0.05 * n})`; g.beginPath(); g.ellipse(p.x, p.y, 22, 9, 0, 0, TAU); g.fill();
+    for (let i = 0; i < n * 2; i++) {
+      const k = ((t * 0.9 + i * 0.37 + p.id * 0.13) % 1), a = i * 2.4 + p.id, r = 14 + (i % 3) * 5;
+      const x = p.x + Math.cos(a + t) * r, yy = y - 6 - k * 58, s = 2.5 + (i % 2) * 1.5;
+      g.globalAlpha = Math.sin(k * Math.PI) * 0.9; g.fillStyle = i % 3 ? '#ffd84a' : '#fff6c8';
+      g.beginPath(); g.moveTo(x, yy - s); g.lineTo(x + s * 0.6, yy); g.lineTo(x, yy + s); g.lineTo(x - s * 0.6, yy); g.closePath(); g.fill();
+    }
+    if (p.gd === 6) { g.globalAlpha = 0.35 + 0.25 * Math.sin(t * 20); g.strokeStyle = '#ffe58a'; g.lineWidth = 3; g.beginPath(); g.ellipse(p.x, y - 28, 26, 38, 0, 0, TAU); g.stroke(); }
+    g.restore();
   }
   // 御守（夥伴）：飄在角色肩膀後方，輕輕上下晃；吊繩會跟著擺
   charm(g, p, t) {

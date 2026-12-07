@@ -8,7 +8,8 @@ import F from './pack_f.js';      // 區域二（冷凍封存庫）的招式特�
 import G from './pack_g.js';      // 區域三（焚化熔爐）的招式特效
 import H from './pack_h.js';      // 劇情加入的角色（封存者）
 import I from './pack_i.js';      // 區域四（汙染荒地）的招式特效
-export const PACKS = [A, B, C, D, E, F, G, H, I];
+import J from './pack_j.js';      // 區域五（上城區金庫）的招式特效
+export const PACKS = [A, B, C, D, E, F, G, H, I, J];
 const merge = (key) => Object.assign({}, ...PACKS.map((P) => P[key] || {}));
 export const FX_PSPR = merge('pspr'), FX_PROJ = merge('projDraw'), FX_GROUND = merge('ground'), FX_BEAM = merge('beam'), FX_OVER = merge('over');
 export const FX_SPRITES = PACKS.flatMap((P) => P.sprites || []);

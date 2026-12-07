@@ -231,3 +231,23 @@ E('r4bomber', { name: '毒桶炸彈兵', hp: 480, speed: 62, dmg: 14, r: 18, xp:
 E('r4colossus', { name: '灰燼巨像', hp: 44000, speed: 56, dmg: 42, r: 54, xp: 1300, ai: 'boss_r4colossus', kbRes: 1, boss: true, aura: '#c9c9b8', fxc: 1 });
 E('r4swamp', { name: '沼澤之母', hp: 60000, speed: 40, dmg: 44, r: 58, xp: 1400, ai: 'boss_r4swamp', kbRes: 1, boss: true, aura: '#b06bff', fxc: 1 });
 E('r4purifier', { name: '淨化者', hp: 50000, speed: 66, dmg: 46, r: 48, xp: 1600, ai: 'boss_r4purifier', kbRes: 1, boss: true, aura: '#9dff3c', fxc: 1 });
+// ───── 正式版區域五：上城區金庫（Lv41–50，金屬性：攻擊力較高；鍍金招式疊滿 5 層會變成金像，短暫動不了）─────
+// 小怪
+E('r5drone', { name: '貴賓保全無人機', hp: 22, speed: 104, dmg: 5, r: 12, xp: 1, ai: 'swarm', fly: true, tagHit: 1 });         // 撞到會留下「標記」：受到的傷害 +20%
+E('r5butler', { name: '香檳管家', hp: 44, speed: 54, dmg: 6, r: 14, xp: 2, ai: 'shooter', proj: 'b_glass', shotCd: 4.5, shotRange: 360, shotSpeed: 220, pHit: 'gild' });   // 丟液態黃金香檳：打到會鍍金
+E('r5card', { name: '黑卡飛刃', hp: 36, speed: 70, dmg: 7, r: 13, xp: 2, ai: 'r5card', fly: true });                          // 旋轉著直線飛過來，撞牆會反彈
+E('r5statue', { name: '鍍金雕像', hp: 90, speed: 30, dmg: 8, r: 17, xp: 4, ai: 'r5gaze', kbRes: 0.9 });                      // 走得很慢；盯著你看就會鍍金（扇形預警）
+E('r5vip', { name: 'VIP 保鑣', hp: 56, speed: 54, dmg: 7, r: 16, xp: 3, ai: 'r2row', kbRes: 0.7, front: 0.65 });           // 拿紅絨柱擋在前面：正面只吃 35%
+E('r5coin', { name: '金幣蟲', hp: 10, speed: 140, dmg: 4, r: 10, xp: 1, ai: 'swarm', coins: 2 });
+E('r5mimic', { name: '名牌包寶箱怪', hp: 70, speed: 0, dmg: 9, r: 15, xp: 3, ai: 'r5mimic', kbRes: 0.8 });                   // 裝成地上的名牌包；靠近才撲過來咬
+E('r5crab', { name: '珠寶寄居蟹', hp: 76, speed: 46, dmg: 8, r: 17, xp: 4, ai: 'chase', kbRes: 0.75, shell: 0.65 });          // 背著珠寶殼：左右兩側只吃 35%
+E('r5chand', { name: '吊燈幽靈', hp: 40, speed: 80, dmg: 7, r: 14, xp: 2, ai: 'r5chand', fly: true });                        // 飄到頭上，預警後整盞砸下來
+E('r5tag', { name: '價格標籤群', hp: 8, speed: 138, dmg: 4, r: 10, xp: 1, ai: 'swarm', fly: true, touchHit: 'gild' });       // 一大群，貼上來會鍍金
+// 精英
+E('r5guard', { name: '金庫守衛長', hp: 820, speed: 58, dmg: 19, r: 22, xp: 26, ai: 'r5guard', kbRes: 0.95, armor: 0.4, front: 0.6 });   // 金庫門當盾牌：正面難打；會把門丟出去
+E('r5gavel', { name: '槌子拍賣官', hp: 560, speed: 64, dmg: 16, r: 19, xp: 24, ai: 'r5gavel', kbRes: 0.7 });                  // 法槌砸地；喊價叫出競標者
+E('r5sniper', { name: '私人保鏢狙擊手', hp: 420, speed: 80, dmg: 18, r: 17, xp: 22, ai: 'r1sniper', kbRes: 0.6 });
+// 首領
+E('r5angel', { name: '迎賓天使像', hp: 44000, speed: 58, dmg: 48, r: 52, xp: 1800, ai: 'boss_r5angel', kbRes: 1, boss: true, fly: true, aura: '#ffd84a', fxc: 2 });
+E('r5auction', { name: '落槌者', hp: 46000, speed: 62, dmg: 50, r: 50, xp: 1900, ai: 'boss_r5auction', kbRes: 1, boss: true, aura: '#c2304a', fxc: 2 });
+E('r5chair', { name: '董事長', hp: 48000, speed: 60, dmg: 52, r: 56, xp: 2200, ai: 'boss_r5chair', kbRes: 1, boss: true, aura: '#ffe58a', fxc: 2 });            // 金庫門機甲：正面的門會慢慢轉向你，要繞到側面打
