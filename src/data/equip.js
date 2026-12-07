@@ -160,6 +160,12 @@ export const SETS = [
     s2: { st: { cd: 0.05, crit: 0.03 } }, s4: { fx: [{ on: 'crit', k: 'nova', chance: 0.2, cd: 1, r: 100, mul: 0.8, stun: 0.5, color: 1 }] }, names: ['索引員冰冠', '檔案員長袍', '歸檔員長褲', '資料庫拖鞋', '冰晶索引卡'] },
   { id: 'r2core', region: 2, map: 'core', name: '解凍者', two: '最大生命 +6%，治療與護盾 +8%', four: '受傷時獲得 6% 生命的護盾（6 秒一次）；生命低於 30% 時受到的傷害 -20%',
     s2: { st: { hp: 0.06, heal: 0.08 } }, s4: { f: { lowDr: 0.2 }, fx: [{ on: 'hurt', k: 'shield', cd: 6, pct: 0.06 }] }, names: ['前代圍巾帽', '解凍者大衣', '封存庫戰術褲', '冰原行軍靴', '冷凍艙封條吊飾'] },
+  { id: 'r3belt', region: 3, map: 'belt', name: '產線工人', two: '傷害 +5%，移動速度 +4%', four: '擊殺時 12% 機率引爆燃料，炸傷並燒傷周圍的敵人',
+    s2: { st: { dmg: 0.05, speed: 0.04 } }, s4: { fx: [{ on: 'kill', k: 'nova', chance: 0.12, cd: 0.4, r: 110, mul: 1.5, burn: 1 }] }, names: ['產線安全帽', '燃料工連身服', '防火工作褲', '鋼頭工作靴', '產線識別證'] },
+  { id: 'r3forge', region: 3, map: 'forge', name: '鍛造師', two: '護甲 +1，暴擊傷害 +10%', four: '暴擊時 20% 機率敲出火焰震波，燒傷並暈眩周圍的敵人 0.4 秒',
+    s2: { st: { armor: 1, critDmg: 0.1 } }, s4: { fx: [{ on: 'crit', k: 'nova', chance: 0.2, cd: 0.8, r: 120, mul: 1.2, stun: 0.4, burn: 1 }] }, names: ['鍛造護目鏡', '皮革鍛造圍裙', '耐熱護腿', '鐵砧戰靴', '小鐵鎚吊飾'] },
+  { id: 'r3furnace', region: 3, map: 'furnace', name: '熄火者', two: '最大生命 +6%，傷害 +5%', four: '每 6 秒在腳下燃起一片火焰（4 秒）；對首領與精英傷害 +8%',
+    s2: { st: { hp: 0.06, dmg: 0.05 } }, s4: { f: { bossDmg: 0.08 }, fx: [{ on: 'tick', k: 'fire', cd: 6, r: 110, dur: 4, mul: 0.5 }] }, names: ['熄火者頭巾', '爐心防火衣', '灰燼長褲', '爐頂行軍靴', '熄滅的火種吊飾'] },
 ];
 export const SET = Object.fromEntries(SETS.map((s) => [s.id, s]));
 
@@ -220,6 +226,13 @@ const R_LOOSE = {
     shoes: [['冰爪靴', 'speed'], ['雪球鞋', 'haste'], ['防滑雪靴', 'luk'], ['碎冰鞋', 'critDmg']],
     acc: [['冷凍庫通行證', 'drop'], ['冰晶蟲琥珀', 'crit'], ['前代 UNTAG 徽章', 'dmg'], ['結霜檔案夾吊飾', 'cd']],
   },
+  3: {
+    head: [['焊接面罩', 'armor'], ['煤灰護目鏡', 'crit'], ['防火頭巾', 'eres'], ['爐工安全帽', 'hp']],
+    top: [['石綿防火衣', 'dr'], ['燃料桶背帶', 'dmg'], ['鍛造皮圍裙', 'armor'], ['煙囪清潔工外套', 'magnet']],
+    pants: [['耐熱工作褲', 'eres'], ['鏈條護腿', 'armor'], ['熔渣迷彩褲', 'dodge'], ['產線吊帶褲', 'xp']],
+    shoes: [['鋼頭安全鞋', 'armor'], ['輸送帶滑行鞋', 'haste'], ['隔熱靴', 'speed'], ['鐵釘戰靴', 'critDmg']],
+    acc: [['燒剩的標籤', 'dmg'], ['火星蟲琥珀', 'crit'], ['熔爐通行牌', 'drop'], ['煤炭幸運符', 'luk']],
+  },
 };
 // 精英專屬（必定稀有以上）與首領專屬（必定史詩以上）：[id, 怪物 id, 部位, 名稱, 固定詞綴, 特效, 說明]
 const R_ELITE = [
@@ -235,6 +248,12 @@ const R_ELITE = [
   ['e_r2priest_acc', 'r2priest', 'acc', '冰晶法杖吊飾', { st: { crit: 0.03 } }, [{ on: 'crit', k: 'nova', chance: 0.2, cd: 1, r: 100, mul: 1, stun: 0.5, color: 1 }], '暴擊率 +3%；暴擊時 20% 機率凍結周圍的敵人 0.5 秒'],
   ['e_r2summoner_pants', 'r2summoner', 'pants', '冰霧排氣褲', {}, [{ on: 'kill', k: 'nova', chance: 0.1, cd: 0.6, r: 90, mul: 1, stun: 0.4, color: 1 }], '擊殺時 10% 機率爆出冰霧，凍結周圍的敵人 0.4 秒'],
   ['e_r2summoner_acc', 'r2summoner', 'acc', '召喚機溫控晶片', { st: { area: 0.06 }, b: { magnet: 0.3 } }, [], '攻擊範圍 +6%，拾取範圍 +30%'],
+  ['e_r3blaster_top', 'r3blaster', 'top', '爆破工頭炸藥背心', { st: { dmg: 0.06 } }, [{ on: 'kill', k: 'nova', chance: 0.1, cd: 0.6, r: 120, mul: 1.6, burn: 1 }], '傷害 +6%；擊殺時 10% 機率引爆炸藥，燒傷周圍的敵人'],
+  ['e_r3blaster_head', 'r3blaster', 'head', '礦工頭燈帽', { b: { drop: 0.06 } }, [{ on: 'tick', k: 'nova', cd: 10, r: 150, mul: 1.5, burn: 1 }], '掉寶率 +6%；每 10 秒丟出一綑炸藥，燒傷周圍的敵人'],
+  ['e_r3fpriest_acc', 'r3fpriest', 'acc', '熔爐香爐', { st: { cd: 0.06 } }, [{ on: 'kill', k: 'fire', chance: 0.1, cd: 0.6, r: 80, dur: 3, mul: 0.5 }], '技能冷卻 -6%；擊殺時 10% 機率留下一片火焰'],
+  ['e_r3fpriest_head', 'r3fpriest', 'head', '火環兜帽', { st: { speed: 0.05, heal: 0.06 } }, [], '移動速度 +5%，治療與護盾 +6%'],
+  ['e_r3xbow_acc', 'r3xbow', 'acc', '燒紅的鐵釘', { st: { crit: 0.04 }, f: { farDmg: 0.08 } }, [], '暴擊率 +4%，對遠處的敵人傷害 +8%'],
+  ['e_r3xbow_shoes', 'r3xbow', 'shoes', '鍛工護甲靴', { st: { armor: 1 } }, [{ on: 'crit', k: 'chain', chance: 0.15, cd: 0.5, n: 3, mul: 0.5 }], '護甲 +1；暴擊時 15% 機率射出在敵人之間彈跳 3 次的鐵釘'],
 ];
 const R_BOSS = [
   ['b_r1sweeper_top', 'R1-5', 'top', '清道夫吸塵背包', { b: { magnet: 0.4 } }, [{ on: 'tick', k: 'nova', cd: 8, r: 150, mul: 1.3, color: 1 }], '拾取範圍 +40%；每 8 秒噴出一圈垃圾打周圍的敵人'],
@@ -255,6 +274,15 @@ const R_BOSS = [
   ['b_r2keeper_acc', 'R2-15', 'acc', '封存者冰拳', { st: { dmg: 0.1 } }, [{ on: 'crit', k: 'meteor', chance: 0.25, cd: 0.6, r: 120, mul: 2.8, stun: 0.6 }], '傷害 +10%；暴擊時 25% 機率砸下冰拳，暈眩敵人 0.6 秒'],
   ['b_r2keeper_top', 'R2-15', 'top', '前代反抗軍大衣', { st: { hp: 0.12 }, f: { lowDr: 0.25 } }, [], '最大生命 +12%；生命低於 30% 時受到的傷害 -25%'],
   ['b_r2keeper_head', 'R2-15', 'head', '前代隊長護目鏡', { st: { crit: 0.05, critDmg: 0.15 } }, [{ on: 'hurt', k: 'invuln', chance: 0.1, cd: 8, t: 1 }], '暴擊率 +5%，暴擊傷害 +15%；受傷時 10% 機率 1 秒無敵（8 秒一次）'],
+  ['b_r3press_top', 'R3-5', 'top', '液壓防護甲', { st: { hp: 0.1, armor: 1 } }, [{ on: 'hurt', k: 'nova', chance: 0.15, cd: 1.5, r: 150, mul: 1.6, kb: 320 }], '最大生命 +10%，護甲 +1；受傷時 15% 機率噴出蒸汽，震開周圍的敵人'],
+  ['b_r3press_pants', 'R3-5', 'pants', '工頭吊帶褲', { f: { dr: 0.05 } }, [{ on: 'kill', k: 'stack', cd: 0, max: 8, t: 8, dmg: 0.025 }], '受到的傷害 -5%；擊殺時傷害 +2.5%，最多疊 8 層（8 秒）'],
+  ['b_r3press_acc', 'R3-5', 'acc', '壓力錶吊飾', { st: { cd: 0.06 } }, [{ on: 'tick', k: 'meteor', cd: 6, r: 140, mul: 2.4, stun: 0.5 }], '技能冷卻 -6%；每 6 秒在身邊壓下一塊液壓板，暈眩敵人 0.5 秒'],
+  ['b_r3giant_acc', 'R3-10', 'acc', '鍛造巨人的鐵鎚', { st: { dmg: 0.1 } }, [{ on: 'crit', k: 'nova', chance: 0.25, cd: 0.6, r: 130, mul: 2, stun: 0.4, burn: 1 }], '傷害 +10%；暴擊時 25% 機率敲出火焰震波，燒傷並暈眩敵人'],
+  ['b_r3giant_shoes', 'R3-10', 'shoes', '鐵砧重靴', { st: { armor: 2 }, f: { dr: 0.04 } }, [], '護甲 +2，受到的傷害 -4%'],
+  ['b_r3giant_head', 'R3-10', 'head', '熔爐面甲', { st: { critDmg: 0.2 } }, [{ on: 'kill', k: 'fire', chance: 0.1, cd: 0.5, r: 90, dur: 3, mul: 0.6 }], '暴擊傷害 +20%；擊殺時 10% 機率留下一片火焰'],
+  ['b_r3dragon_acc', 'R3-15', 'acc', '焚化之龍的逆鱗', { st: { dmg: 0.12 } }, [{ on: 'tick', k: 'nova', cd: 5, r: 180, mul: 1.6, burn: 1 }], '傷害 +12%；每 5 秒噴出一圈龍炎，燒傷周圍的敵人'],
+  ['b_r3dragon_top', 'R3-15', 'top', '標籤鱗甲', { st: { hp: 0.12 }, f: { bossDmg: 0.1 } }, [], '最大生命 +12%，對首領與精英傷害 +10%'],
+  ['b_r3dragon_head', 'R3-15', 'head', '餘燼之角', { st: { crit: 0.05, cd: 0.06 } }, [{ on: 'hurt', k: 'invuln', chance: 0.1, cd: 8, t: 1 }], '暴擊率 +5%，技能冷卻 -6%；受傷時 10% 機率 1 秒無敵（8 秒一次）'],
 ];
 export const BASES = [];
 for (const slot of ESLOT_IDS) LOOSE[slot].forEach(([name, fix], i) => BASES.push({ id: `l_${slot}${i}`, kind: 'loose', slot, name, fix }));
@@ -278,7 +306,7 @@ export function pickRegionBase(rng, region, map, elites) {
   return pool[Math.floor(rng() * pool.length)];
 }
 export const regionNoEl = regionDrop;
-const REGION_EL = { 2: 'ice' };
+const REGION_EL = { 2: 'ice', 3: 'fire' };
 
 // ── 裝備等級：跟著章節走（第 1 章約 2 級、第 27 章 40 級），困難 +2、地獄 +4 ──
 export const stageIlv = (chapter, diff) => Math.min(ILV_MAX, Math.round(2 + (chapter - 1) * 38 / 26) + (diff | 0) * 2);

@@ -6,7 +6,7 @@ import { buffBits, bHaste } from '../sim/player.js';
 import { SKINS } from '../sim/const.js';
 import { EL_IDS } from '../data/gear.js';
 
-export const PROTO = 19;
+export const PROTO = 20;
 const STATES = ['play', 'levelup', 'won', 'lost'];
 const PF = ['id', 'x', 'y', 'face', 'aim', 'hp', 'maxHp', 'shield', 'fl', 'rev', 'atkN', 'atkA', 'cdP', 'ult', 'buffs', 'jz', 'ack', 'castN', 'spd', 'skin', 'set', 'sx', 'ch', 'cos'];
 
@@ -29,7 +29,7 @@ export function snapOf(W) {
       set: p.gs && p.gs.set ? EL_IDS.indexOf(p.gs.set) + 1 : 0,
       cos: p.bonus.cos ? SKIN_IDS.indexOf(p.bonus.cos) + 1 : 0,      // 獨立造型（0 = 沒穿）
       ch: p.bonus.charm ? CHARM_IDS.indexOf(p.bonus.charm[0]) + 1 : 0,      // 御守（0 = 沒帶）
-      sx: (p.buffs.el_slow ? 1 : 0) | (p.burnT > 0 ? (W.el === 'poison' ? 4 : 2) : 0) | (p.buffs.el_shock ? 8 : 0) | (p.buffs.r2ice ? 16 : 0),      // 屬性狀態：1 緩速 2 燃燒 4 中毒 8 麻痺 16 冰面打滑
+      sx: (p.buffs.el_slow ? 1 : 0) | (p.burnT > 0 ? (W.el === 'poison' ? 4 : 2) : 0) | (p.buffs.el_shock ? 8 : 0) | (p.buffs.r2ice ? 16 : 0) | (p.buffs.r3belt ? 32 | ((p.beltD & 3) << 6) : 0),      // 屬性狀態：1 緩速 2 燃燒 4 中毒 8 麻痺 16 冰面打滑 32 輸送帶（64/128 兩個位元是方向）
     });
   }
   for (const e of W.enemies) {

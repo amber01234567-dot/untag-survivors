@@ -193,3 +193,21 @@ E('r2foreman', { name: '冷凍主管', hp: 40000, speed: 60, dmg: 30, r: 50, xp:
 E('r2indexer', { name: '霜晶索引者', hp: 50000, speed: 56, dmg: 32, r: 46, xp: 700, ai: 'boss_r2indexer', kbRes: 1, boss: true, fly: true, aura: '#b9a6ff', fxc: 5 });
 E('r2keeper', { name: '封存者', hp: 62000, speed: 66, dmg: 34, r: 46, xp: 800, ai: 'boss_r2keeper', kbRes: 1, boss: true, aura: '#dff4ff', fxc: 6 });
 E('r2statue', { name: '前代成員冰像', hp: 900, speed: 0, dmg: 0, r: 26, xp: 6, ai: 'r2statue', kbRes: 1, structure: true });   // 封存者召喚：打碎能救出前代成員、削弱封存者
+// ───── 正式版區域三：焚化熔爐（Lv21–30，火屬性：打到你會燃燒）─────
+// 小怪
+E('r3fuel', { name: '燃料工人', hp: 34, speed: 56, dmg: 7, r: 15, xp: 2, ai: 'chase', deathFire: 1 });                         // 背著燃料桶：被打爆會炸開起火
+E('r3box', { name: '輸送帶箱怪', hp: 26, speed: 92, dmg: 7, r: 14, xp: 2, ai: 'r3train', kbRes: 0.5, chain: 4 });              // 一串一串出現（每 3 隻約有 1 隻帶頭拉出一整串），排成一列直直衝過來
+E('r3arm', { name: '焊接機器臂', hp: 46, speed: 0, dmg: 8, r: 16, xp: 3, ai: 'r3weld', kbRes: 1 });                          // 固定在地上：靠近會噴火花
+E('r3can', { name: '噴火罐', hp: 30, speed: 70, dmg: 7, r: 13, xp: 2, ai: 'r3can', kbRes: 0.4 });                             // 滾過來，靠近就停下噴火
+E('r3spark', { name: '火星蟲', hp: 6, speed: 150, dmg: 4, r: 9, xp: 1, ai: 'swarm', fly: true, touchHit: 'burn' });           // 小而快，碰到會燒起來
+E('r3slime', { name: '煤炭史萊姆', hp: 44, speed: 46, dmg: 8, r: 16, xp: 3, ai: 'r3trail', kbRes: 0.5 });                    // 走過的地方會燒起來
+E('r3lizard', { name: '熔渣蜥', hp: 30, speed: 92, dmg: 7, r: 13, xp: 2, ai: 'r3burrow' });                                  // 鑽進熔岩，從玩家身邊冒出來
+E('r3dog', { name: '鏈條狗', hp: 44, speed: 116, dmg: 7, r: 14, xp: 3, ai: 'r3chain', kbRes: 0.6 });                         // 被鏈條拴著：只能在一定範圍內撲咬
+// 精英
+E('r3blaster', { name: '爆破工頭', hp: 640, speed: 60, dmg: 16, r: 21, xp: 22, ai: 'r3blaster', kbRes: 0.85 });
+E('r3fpriest', { name: '熔爐祭司', hp: 460, speed: 64, dmg: 12, r: 18, xp: 20, ai: 'r3fpriest', kbRes: 0.6 });               // 替附近的怪加速
+E('r3xbow', { name: '鍛造弩手', hp: 420, speed: 66, dmg: 14, r: 18, xp: 20, ai: 'r3xbow', kbRes: 0.7 });
+// 首領
+E('r3press', { name: '液壓工頭', hp: 46000, speed: 54, dmg: 36, r: 52, xp: 900, ai: 'boss_r3press', kbRes: 1, boss: true, aura: '#ffb347', fxc: 7 });
+E('r3giant', { name: '鍛造巨人', hp: 72000, speed: 50, dmg: 38, r: 54, xp: 1000, ai: 'boss_r3giant', kbRes: 1, boss: true, aura: '#ff6a2a', fxc: 7 });
+E('r3dragon', { name: '焚化之龍', hp: 86000, speed: 70, dmg: 40, r: 50, xp: 1200, ai: 'boss_r3dragon', kbRes: 1, boss: true, fly: true, aura: '#ffd84a', fxc: 7 });

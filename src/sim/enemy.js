@@ -42,9 +42,21 @@ export function updateEnemy(W, e, dt) {
   if (e.ai.guardBreak > 0) e.ai.guardBreak -= dt;
   let speed = e.speed;
   if (e.slowT > 0) { e.slowT -= dt; speed *= 1 - e.slowF; }
+  if (e.hasteT > 0) { e.hasteT -= dt; speed *= 1.5; }      // 熔爐祭司的加速
   if (!e.tgt || e.tgt.down || e.tgt.gone || e.tgt.stealth > 0 || (W.tickN + e.id) % 30 === 0) e.tgt = pickTarget(W, e);
   AI[def.ai](W, e, dt, speed);
   if (e.dead) return;
+  // 正式版的大型首領：被地形卡住 2 秒以上、目標又在遠處，就跳到目標附近（避免整場卡在角落）
+  if (def.boss && !def.fly && e.tgt && /^r\d/.test(def.id)) {
+    e.stk = (e.stk || 0) + dt;
+    if (e.sx0 === undefined) { e.sx0 = e.x; e.sy0 = e.y; }
+    if (e.stk > 2) {
+      if (e.st === 0 && !e.ai.hold && Math.hypot(e.x - e.sx0, e.y - e.sy0) < 14 && Math.hypot(e.tgt.x - e.x, e.tgt.y - e.y) > 260) {
+        for (let k = 0; k < 10; k++) { const a = W.rng.range(0, TAU), x = e.tgt.x + Math.cos(a) * 300, y = e.tgt.y + Math.sin(a) * 300; if (!solidAt(L, x, y) && !solidAt(L, x + e.r * 0.6, y) && !solidAt(L, x - e.r * 0.6, y)) { W.emit('sp', e.x | 0, e.y | 0, e.r | 0); e.x = x; e.y = y; e.spawnT = 0.6; W.emit('sp', x | 0, y | 0, e.r | 0); break; } }
+      }
+      e.stk = 0; e.sx0 = e.x; e.sy0 = e.y;
+    }
+  }
   // 接觸傷害
   if (e.dmg > 0 && e.hitCd <= 0 && def.ai !== 'exploder') {
     for (const p of W.players) {
@@ -1257,6 +1269,208 @@ const AI = {
       for (let k = 0; k < 2 + (ph > 1 ? 1 : 0); k++) ai.q.push({ t: k ? 0.4 : 0.85, fn: () => { fxZone(W, 'bx_nova', e.x, e.y, 320 + k * 80, 0.6, { aux: 6 }); ringShot(W, e, 'b_icicle', 18 + ph * 2, 210 - k * 25, e.dmg * 0.5, k * 0.17, 'slow'); } });
     } else { if (W.enemies.filter((o) => o.def.id === 'r2statue' && !o.dead).length < 2) statues(W, e, 2); else { for (let i = 0; i < 3 + ph; i++) summon(W, e, 'r2wolf', i * 1.3, 150); summon(W, e, 'r2guard', ai.n, 200); } }
   },
+  // ───── 區域三：焚化熔爐 ─────
+  // 輸送帶箱怪：第一次行動時在身後排出一整串同伴，整串朝同一個方向直衝；撞牆或每 3.5 秒才重新對準玩家
+  r3train(W, e, dt, sp) {
+    if (!e.tgt) return wander(W, e, dt, sp);
+    const ai = e.ai;
+    if (!ai.c) {
+      ai.c = 1; ai.t = 4; const a = ai.a = Math.atan2(e.tgt.y - e.y, e.tgt.x - e.x);
+      if (e.def.chain && W.rng.next() < 0.35) for (let i = 1; i < e.def.chain; i++) { const x = e.x - Math.cos(a) * i * 36, y = e.y - Math.sin(a) * i * 36; if (solidAt(W.L, x, y) || W.enemies.length >= 300) break; const o = spawnEnemy(W, e.def.id, x, y, { zone: e.zone }); o.ai.c = 1; o.ai.a = a; o.ai.t = 4; o.horde = e.horde; }
+    }
+    ai.t -= dt;
+    if (ai.t <= 0) { ai.t = 3.5; ai.a = Math.atan2(e.tgt.y - e.y, e.tgt.x - e.x); }
+    if (moveBody(W.L, e, Math.cos(ai.a) * sp * dt, Math.sin(ai.a) * sp * dt, e.r * 0.6)) ai.t = Math.min(ai.t, 0.25);
+    e.face = Math.cos(ai.a) > 0 ? 1 : -1;
+  },
+  // 焊接機器臂：固定不動；玩家靠近就對著噴一道短火花
+  r3weld(W, e, dt) {
+    const ai = e.ai, p = e.tgt;
+    ai.cd = (ai.cd === undefined ? W.rng.range(0.3, 1.5) : ai.cd) - dt;
+    if (!p) return;
+    e.face = p.x > e.x ? 1 : -1;
+    if (ai.cd > 0 || Math.hypot(p.x - e.x, p.y - e.y) > 170) return;
+    ai.cd = 2.4;
+    flame(W, e.x, e.y - 6, Math.atan2(p.y - e.y, p.x - e.x), 140, 54, 0.55, 0.7, e.dmg * 0.25);
+  },
+  // 噴火罐：滾向玩家，靠近後停下噴火 1 秒
+  r3can(W, e, dt, sp) {
+    if (!e.tgt) return wander(W, e, dt, sp);
+    const ai = e.ai, p = e.tgt;
+    if (e.st === 1) { ai.w -= dt; if (ai.w <= 0) { e.st = 0; ai.cd = 4; } return; }
+    const d = seek(W, e, dt, sp, p.x, p.y);
+    ai.cd = (ai.cd === undefined ? 1 : ai.cd) - dt;
+    if (d < 125 && ai.cd <= 0) { e.st = 1; ai.w = 1.1; flame(W, e.x, e.y - 4, Math.atan2(p.y - e.y, p.x - e.x), 130, 50, 0.5, 0.7, e.dmg * 0.22); }
+  },
+  // 煤炭史萊姆：慢慢追，身後一路留下小片燃燒地面
+  r3trail(W, e, dt, sp) {
+    if (!e.tgt) return wander(W, e, dt, sp);
+    seek(W, e, dt, sp, e.tgt.x, e.tgt.y);
+    e.ai.f = (e.ai.f === undefined ? W.rng.range(0, 1.5) : e.ai.f) - dt;
+    if (e.ai.f <= 0) { e.ai.f = 1.6; burnFloor(W, e.x, e.y + 4, 40, 3, e.dmg * 0.2); }
+  },
+  // 熔渣蜥：追一陣子就鑽進地裡，從玩家身邊冒出來
+  r3burrow(W, e, dt, sp) {
+    if (!e.tgt) return wander(W, e, dt, sp);
+    const ai = e.ai, p = e.tgt, d = seek(W, e, dt, sp, p.x, p.y);
+    ai.cd = (ai.cd === undefined ? W.rng.range(2, 6) : ai.cd) - dt;
+    if (ai.cd > 0 || d < 200) return;
+    ai.cd = W.rng.range(5, 8);
+    const a = W.rng.range(0, TAU), x = p.x + Math.cos(a) * 120, y = p.y + Math.sin(a) * 120;
+    if (solidAt(W.L, x, y)) return;
+    fxZone(W, 'bx_dust', e.x, e.y, 50, 0.6, { aux: 7 });
+    e.x = x; e.y = y; e.spawnT = 0.7; W.emit('sp', x | 0, y | 0, e.r | 0);
+  },
+  // 鏈條狗：被鏈條拴在一個點上（拴點會被慢慢拖著走）；玩家進到鏈條範圍內就撲上去
+  r3chain(W, e, dt, sp) {
+    const ai = e.ai, L = 230;
+    if (ai.ax === undefined) { ai.ax = e.x; ai.ay = e.y; }
+    const p = e.tgt;
+    if (p) { const dx = p.x - ai.ax, dy = p.y - ai.ay, d = Math.hypot(dx, dy) || 1; if (d > L * 0.6) { ai.ax += dx / d * 26 * dt; ai.ay += dy / d * 26 * dt; } }
+    if (p && Math.hypot(p.x - ai.ax, p.y - ai.ay) < L + 40) seek(W, e, dt, sp, p.x, p.y);
+    else { const a = e.t * 1.4 + e.id; seek(W, e, dt, sp * 0.4, ai.ax + Math.cos(a) * 60, ai.ay + Math.sin(a) * 60); }
+    const dx = e.x - ai.ax, dy = e.y - ai.ay, d = Math.hypot(dx, dy);
+    if (d > L) { e.x = ai.ax + dx / d * L; e.y = ai.ay + dy / d * L; }      // 鏈條拉住
+  },
+  // 爆破工頭（精英）：保持距離繞著玩家走，丟炸藥（落地前有預警），每第三次丟一大綑
+  r3blaster(W, e, dt, sp) {
+    if (!e.tgt) return wander(W, e, dt, sp);
+    const ai = e.ai, p = e.tgt;
+    if (e.st === 1) { ai.w -= dt; if (ai.w <= 0) e.st = 0; return; }
+    strafe(W, e, dt, sp, p, 260, 400);
+    ai.cd = (ai.cd === undefined ? 2 : ai.cd) - dt;
+    if (ai.cd > 0) return;
+    ai.cd = 3.4; ai.n = (ai.n || 0) + 1; e.st = 1; ai.w = 0.5;
+    W.emit('t', e.x | 0, (e.y - e.r * 3) | 0, ai.n % 3 ? '炸藥！' : '整綑炸藥！', 1);
+    if (ai.n % 3 === 0) dynamite(W, e, p.x, p.y, 170, 1.7, e.dmg * 1.4);
+    else for (let i = 0; i < 3; i++) dynamite(W, e, p.x + (i ? W.rng.range(-110, 110) : 0), p.y + (i ? W.rng.range(-110, 110) : 0), 80, 1.2 + i * 0.15, e.dmg * 0.85);
+  },
+  // 熔爐祭司（精英）：每 5 秒替身邊的怪加速（移動 +50%，5 秒），並朝玩家甩出一扇火球
+  r3fpriest(W, e, dt, sp) {
+    if (!e.tgt) return wander(W, e, dt, sp);
+    const ai = e.ai, p = e.tgt;
+    if (e.st === 1) { ai.w -= dt; if (ai.w <= 0) e.st = 0; return; }
+    strafe(W, e, dt, sp, p, 280, 420);
+    ai.cd = (ai.cd === undefined ? 2 : ai.cd) - dt;
+    if (ai.cd > 0) return;
+    ai.cd = 5; e.st = 1; ai.w = 0.6;
+    let k = 0;
+    W.hash.query(e.x, e.y, 320, (o) => { if (o !== e && !o.dead && !o.def.boss && !o.def.structure && k < 16) { o.hasteT = 5; k++; } });
+    fxZone(W, 'bx_burst', e.x, e.y, 320, 0.7, { aux: 7 });
+    W.emit('t', e.x | 0, (e.y - e.r * 3) | 0, '燃燒吧！', 1);
+    const a = Math.atan2(p.y - e.y, p.x - e.x);
+    for (let i = -2; i <= 2; i++) shootAt(W, e, 'e_fire', a + i * 0.17, 230, e.dmg * 0.42, { pHit: 'burn', r: 10 });
+  },
+  // 鍛造弩手（精英）：保持距離射燒紅的鐵釘（三連發扇形）；每第三輪改射一發貫穿全場的重弩（有瞄準線）
+  r3xbow(W, e, dt, sp) {
+    if (!e.tgt) return wander(W, e, dt, sp);
+    const ai = e.ai, p = e.tgt;
+    if (e.st === 1) { ai.w -= dt; if (ai.w <= 0) e.st = 0; return; }
+    strafe(W, e, dt, sp, p, 300, 460);
+    ai.cd = (ai.cd === undefined ? 1.5 : ai.cd) - dt;
+    if (ai.cd > 0) return;
+    ai.cd = 2.7; ai.n = (ai.n || 0) + 1; e.st = 1; ai.w = 0.5;
+    const a = Math.atan2(p.y - 10 - e.y, p.x - e.x);
+    if (ai.n % 3 === 0) { W.emit('t', e.x | 0, (e.y - e.r * 3) | 0, '重弩！', 1); W.addZone({ kind: 'bx_laser', team: 1, x: e.x, y: e.y, a, len: 760, w: 30, delay: 1.0, dur: 1.2, tick: 9, dmg: e.dmg * 0.95, pHit: 'burn', aux: 7 }); ai.w = 0.9; }
+    else for (let i = -1; i <= 1; i++) shootAt(W, e, 'b_nail', a + i * 0.14, 340, e.dmg * 0.38, { pHit: 'burn', r: 8 });
+  },
+  // ── 首領：液壓工頭（輸送帶工業區）──
+  //   啟動輸送帶把玩家往自己身邊送，接著原地重壓；在每位玩家頭上壓下液壓板；蒸汽衝撞沿路起火；叫燃料工人與箱怪
+  boss_r3press(W, e, dt, sp) {
+    const ai = e.ai, p2 = e.hp < e.maxHp * 0.5;
+    if (!e.tgt) return;
+    const p = e.tgt;
+    runQ(ai, dt);
+    if (p2 && !ai.p2) { ai.p2 = 1; ai.cd = 1.4; W.emit('bn', '超壓模式', 'OVERPRESSURE', 3); W.emit('sh', 12); fxZone(W, 'bx_burst', e.x, e.y, 380, 0.8, { aux: 7 }); ringShot(W, e, 'e_fire', 20, 210, e.dmg * 0.5, 0, 'burn'); }
+    if (e.st === 2) { ai.trail = (ai.trail || 0) - dt; if (ai.trail <= 0) { ai.trail = 0.3; burnFloor(W, e.x, e.y, 56, 2.5, e.dmg * 0.25); } }
+    if (dashStep(W, e, dt, 1050, () => { W.emit('sh', 7); fxZone(W, 'bx_smoke', e.x, e.y, 170, 0.8); ringShot(W, e, 'e_fire', 10, 190, e.dmg * 0.45, ai.n * 0.3, 'burn'); if (ai.chain > 0) { ai.chain--; startDash(W, e, 0.45); } })) return;
+    if (e.st === 1) return;
+    if (!ai.hold) seek(W, e, dt, sp * (p2 ? 1.2 : 1), p.x, p.y);
+    ai.cd = (ai.cd === undefined ? 2.4 : ai.cd) - dt;
+    if (ai.cd > 0) return;
+    ai.cd = p2 ? 3.0 : 3.8; ai.n = (ai.n || 0) + 1;
+    const m = ai.n % 4;
+    if (m === 1) {                                        // 輸送帶：四條輸送帶從四個方向往首領送，2.6 秒後原地重壓
+      W.emit('t', e.x | 0, (e.y - e.r * 3) | 0, '輸送帶啟動！', 3);
+      const cx = e.x, cy = e.y; ai.hold = 1;
+      for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2, d0 = 620; belt(W, cx - Math.cos(a) * d0, cy - Math.sin(a) * d0, a, d0 - 120, 6.5); }
+      bwarn(W, cx, cy, p2 ? 260 : 220, 2.6, e.dmg * 1.7, 7, 12);
+      ai.q.push({ t: 2.6, fn: () => { ai.hold = 0; press(W, cx, cy, p2 ? 260 : 220, 0.01, 0); } });
+    } else if (m === 2) {                                 // 液壓板：每位玩家頭上壓下來（二階段連三下）
+      W.emit('t', e.x | 0, (e.y - e.r * 3) | 0, '重壓！', 3);
+      for (let k = 0; k < (p2 ? 3 : 1); k++) ai.q.push({ t: k ? 0.6 : 0, fn: () => { for (const q of W.alive()) press(W, q.x + (k ? W.rng.range(-70, 70) : 0), q.y + (k ? W.rng.range(-70, 70) : 0), 125, 1.2, e.dmg * 1.5); } });
+    } else if (m === 3) { ai.chain = p2 ? 1 : 0; startDash(W, e, 0.8); W.emit('t', e.x | 0, (e.y - e.r * 3) | 0, '蒸汽衝撞！', 3); }
+    else { W.emit('t', e.x | 0, (e.y - e.r * 3) | 0, '加班！', 3); for (let i = 0; i < (p2 ? 5 : 3); i++) summon(W, e, 'r3fuel', i * TAU / (p2 ? 5 : 3) + ai.n, 150); summon(W, e, 'r3box', ai.n, 200); }
+  },
+  // ── 首領：鍛造巨人（熔岩鍛造廠）──
+  //   敲鐵砧震出一圈圈火焰波、鍛錘重擊（直線＋沿線起火）、熔岩濺射（從天而降的熔渣）、叫熔渣蜥；半血後招式加量
+  boss_r3giant(W, e, dt, sp) {
+    const ai = e.ai, p2 = e.hp < e.maxHp * 0.5;
+    if (!e.tgt) return;
+    const p = e.tgt;
+    runQ(ai, dt);
+    if (p2 && !ai.p2) { ai.p2 = 1; ai.cd = 1.6; W.emit('bn', '熔爐全開', 'FULL BLAST', 3); W.emit('sh', 12); fxZone(W, 'bx_burst', e.x, e.y, 420, 0.9, { aux: 7 }); for (let i = 0; i < 6; i++) { const a = i * TAU / 6; burnFloor(W, e.x + Math.cos(a) * 300, e.y + Math.sin(a) * 300, 110, 9, e.dmg * 0.25); } }
+    if (e.st === 1) { ai.w -= dt; if (ai.w <= 0) e.st = 0; return; }
+    seek(W, e, dt, sp * (p2 ? 1.15 : 1), p.x, p.y);
+    ai.cd = (ai.cd === undefined ? 2.4 : ai.cd) - dt;
+    if (ai.cd > 0) return;
+    ai.cd = p2 ? 2.8 : 3.5; ai.n = (ai.n || 0) + 1;
+    const m = ai.n % 4;
+    if (m === 1) {                                        // 敲鐵砧：原地重擊，三圈（二階段四圈）火焰波往外擴散
+      W.emit('t', e.x | 0, (e.y - e.r * 3) | 0, '鏘——！', 3); e.st = 1; ai.w = 1.6;
+      bwarn(W, e.x, e.y, 230, 0.9, e.dmg * 1.5, 7, 10);
+      for (let k = 0; k < (p2 ? 4 : 3); k++) ai.q.push({ t: k ? 0.38 : 0.9, fn: () => { fxZone(W, 'bx_burst', e.x, e.y, 300 + k * 80, 0.6, { aux: 7 }); ringShot(W, e, 'e_fire', 18, 215 - k * 20, e.dmg * 0.5, k * 0.17, 'burn'); } });
+    } else if (m === 2) {                                 // 鍛錘重擊：朝玩家砸出一條（二階段三條）火線
+      W.emit('t', e.x | 0, (e.y - e.r * 3) | 0, '鍛錘！', 3); e.st = 1; ai.w = 1.1;
+      const o = Math.atan2(p.y - e.y, p.x - e.x), n = p2 ? 3 : 1, x0 = e.x, y0 = e.y;
+      for (let i = 0; i < n; i++) { const a = o + (i - (n - 1) / 2) * 0.5; W.addZone({ kind: 'bx_laser', team: 1, x: x0, y: y0, a, len: 780, w: 84, delay: 1.0, dur: 1.3, tick: 9, dmg: e.dmg * 1.4, pHit: 'burn', aux: 7, onStart: (W2) => { W2.emit('sh', 8); for (let k = 1; k <= 5; k++) burnFloor(W2, x0 + Math.cos(a) * k * 140, y0 + Math.sin(a) * k * 140, 62, 5, e.dmg * 0.25); } }); }
+    } else if (m === 3) {                                 // 熔岩濺射：每位玩家附近接連落下熔渣
+      W.emit('t', e.x | 0, (e.y - e.r * 3) | 0, '熔岩濺射！', 3);
+      for (let k = 0; k < (p2 ? 5 : 4); k++) ai.q.push({ t: k ? 0.35 : 0, fn: () => { for (const q of W.alive()) meteor(W, e, q.x + W.rng.range(-120, 120), q.y + W.rng.range(-120, 120), 95, 1.1, e.dmg * 1.3); } });
+    } else { for (let i = 0; i < (p2 ? 6 : 4); i++) summon(W, e, 'r3lizard', i * 1.1, 140); if (p2) summon(W, e, 'r3xbow', ai.n, 240); else summon(W, e, 'r3slime', ai.n, 160); }
+  },
+  // ── 首領：焚化之龍（焚化爐心，區域三最終首領，三階段，飛行）──
+  //   火焰吐息（掃射，火裡飛著燒著的標籤）、俯衝（沿路起火）、火雨、標籤風暴（旋轉彈幕）、叫火星蟲與祭司。60% / 30% 換階段：全場起火（留空隙）
+  boss_r3dragon(W, e, dt, sp) {
+    const ai = e.ai, hpP = e.hp / e.maxHp, ph = hpP < 0.3 ? 3 : hpP < 0.6 ? 2 : 1;
+    if (!e.tgt) return;
+    const p = e.tgt, d = Math.hypot(p.x - e.x, p.y - e.y) || 1;
+    runQ(ai, dt);
+    if (ph !== (ai.ph || 1)) {
+      ai.ph = ph; ai.cd = 2.2; W.emit('sh', 14); W.emit('bn', ph === 2 ? '烈焰升騰' : '最後的燃料', 'PHASE ' + ph, 3);
+      bwarn(W, e.x, e.y, 300, 1.1, e.dmg * 1.5, 7, 14);
+      ai.q.push({ t: 1.1, fn: () => { fxZone(W, 'bx_burst', e.x, e.y, 560, 0.9, { aux: 7 }); ringShot(W, e, 'b_tag', 24, 200, e.dmg * 0.5, 0, 'burn'); for (let i = 0; i < 10; i++) { const a = i * TAU / 10 + ph, r = 240 + (i % 2) * 220; burnFloor(W, e.x + Math.cos(a) * r, e.y + Math.sin(a) * r, 120, 6 + ph * 2, e.dmg * 0.25); } } });
+    }
+    if (ai.br > 0) {                                      // 火焰吐息：由一側掃到另一側
+      ai.br -= dt; ai.bt = (ai.bt || 0) - dt;
+      const k = 1 - ai.br / ai.brL, a = ai.ba + (k - 0.5) * 1.8 * ai.bd;
+      if (ai.bt <= 0) { ai.bt = 0.07; shootAt(W, e, 'e_fire', a + W.rng.range(-0.08, 0.08), 330, e.dmg * 0.45, { pHit: 'burn', r: 11 }); if (W.rng.next() < 0.45) shootAt(W, e, 'b_tag', a + W.rng.range(-0.15, 0.15), 260, e.dmg * 0.4, { pHit: 'burn', r: 9 }); }
+      e.face = Math.cos(a) > 0 ? 1 : -1;
+      return;
+    }
+    if (ai.spin > 0) {                                    // 標籤風暴：燒著的標籤旋轉噴出
+      ai.spin -= dt; ai.sa = (ai.sa || 0) + dt * 1.1 * (ai.dir || 1); ai.st = (ai.st || 0) - dt;
+      if (ai.st <= 0) { ai.st = 0.18; const arms = 3 + ph; for (let i = 0; i < arms; i++) shootAt(W, e, 'b_tag', ai.sa + i * TAU / arms, 205, e.dmg * 0.45, { pHit: 'burn', r: 10 }); }
+      seek(W, e, dt, sp * 0.3, p.x, p.y);
+      return;
+    }
+    if (e.st === 2) { ai.trail = (ai.trail || 0) - dt; if (ai.trail <= 0) { ai.trail = 0.18; burnFloor(W, e.x, e.y, 64, 4, e.dmg * 0.25); } }
+    if (dashStep(W, e, dt, 1300, () => { W.emit('sh', 8); fxZone(W, 'bx_burst', e.x, e.y, 220, 0.6, { aux: 7 }); ringShot(W, e, 'b_tag', 10, 200, e.dmg * 0.45, ai.n * 0.2, 'burn'); if (ai.chain > 0) { ai.chain--; startDash(W, e, 0.4); } })) return;
+    if (e.st === 1) return;
+    if (d > 360) seek(W, e, dt, sp * (1 + (ph - 1) * 0.1), p.x, p.y); else if (d < 200) { e.x += (e.x - p.x) / d * sp * 0.5 * dt; e.y += (e.y - p.y) / d * sp * 0.5 * dt; }
+    e.face = p.x > e.x ? 1 : -1;
+    ai.cd = (ai.cd === undefined ? 2.4 : ai.cd) - dt;
+    if (ai.cd > 0) return;
+    ai.cd = ph === 3 ? 2.4 : ph === 2 ? 2.9 : 3.4; ai.n = (ai.n || 0) + 1;
+    const m = ai.n % 5;
+    if (m === 1) { ai.brL = ai.br = 1.6 + ph * 0.4; ai.ba = Math.atan2(p.y - e.y, p.x - e.x); ai.bd = ai.n % 2 ? 1 : -1; W.emit('t', e.x | 0, (e.y - e.r * 3) | 0, '焚化吐息！', 3); }
+    else if (m === 2) { ai.chain = ph - 1; startDash(W, e, 0.75); W.emit('t', e.x | 0, (e.y - e.r * 3) | 0, '俯衝！', 3); }
+    else if (m === 3) {
+      W.emit('t', e.x | 0, (e.y - e.r * 3) | 0, '火雨！', 3);
+      for (let k = 0; k < 3 + ph * 2; k++) ai.q.push({ t: k ? 0.25 : 0, fn: () => { for (const q of W.alive()) meteor(W, e, q.x + W.rng.range(-140, 140), q.y + W.rng.range(-140, 140), 90, 1.0, e.dmg * 1.2); meteor(W, e, e.x + W.rng.range(-520, 520), e.y + W.rng.range(-380, 380), 90, 1.0, e.dmg * 1.2); } });
+    } else if (m === 4) { ai.spin = 2.4 + ph * 0.4; ai.dir = ai.n % 2 ? 1 : -1; W.emit('t', e.x | 0, (e.y - e.r * 3) | 0, '標籤風暴！', 3); }
+    else { for (let i = 0; i < 6 + ph * 2; i++) summon(W, e, 'r3spark', i * 0.8, 110); if (ph >= 2) summon(W, e, 'r3fpriest', ai.n, 230); else summon(W, e, 'r3dog', ai.n, 200); }
+  },
 };
 
 // 沙蟲女王：潛入沙中，在某位玩家腳下預警後破土
@@ -1289,6 +1503,50 @@ function freezeField(W, e, dur) { for (let i = 0; i < 9; i++) { const a = i * TA
 function statues(W, e, n) {
   W.emit('t', e.x | 0, (e.y - e.r * 3) | 0, '前代成員被封在冰裡了！', 3);
   for (let i = 0; i < n; i++) { const a = i * TAU / n + (e.ai.n || 0); for (const d of [300, 230, 380]) { const x = e.x + Math.cos(a) * d, y = e.y + Math.sin(a) * d; if (!solidAt(W.L, x, y)) { spawnEnemy(W, 'r2statue', x, y, { zone: e.zone, noDrop: true }); break; } } }
+}
+// ── 區域三的共用招式 ──
+// 燃燒地面：短暫預警後起火，站在上面每 0.5 秒受傷並燃燒（場上區域太多時就不再生成，避免拖慢）
+export function burnFloor(W, x, y, r, dur, dmg) {
+  if (W.zones.length > 260 || solidAt(W.L, x, y)) return null;
+  return W.addZone({ kind: 'bx_burn', team: 1, x, y, r, delay: 0.35, dur: dur + 0.35, tick: 0.5, dmg, pHit: 'burn' });
+}
+// 熔岩溝：一直存在的熔岩池（地圖機關）
+export function lavaPool(W, x, y, r, dmg) { return W.addZone({ kind: 'bx_lava', team: 1, x, y, r, delay: 0, dur: 1e6, tick: 0.5, dmg, pHit: 'burn' }); }
+// 輸送帶：從 (x, y) 往 a 方向（只用上下左右）延伸 len，站在上面的玩家與地面的怪會被往前送
+export function belt(W, x, y, a, len, dur, spd) {
+  const d = ((Math.round(a / (Math.PI / 2)) % 4) + 4) % 4; a = d * Math.PI / 2;
+  const ca = Math.round(Math.cos(a)), sa = Math.round(Math.sin(a)), w = 78;
+  return W.addZone({ kind: 'bx_belt', team: 0, x, y, a, len, w, r: len, dur, spd: spd || 130, upd(W2, z, dt) {
+    for (const p of W2.players) { if (p.down || p.gone) continue; const dx = p.x - z.x, dy = p.y - z.y, t = dx * ca + dy * sa; if (t >= -8 && t <= z.len && Math.abs(-dx * sa + dy * ca) <= w / 2) W2.playerDebuff(p, 'belt', d, z.spd); }
+    W2.hash.query(z.x + ca * z.len / 2, z.y + sa * z.len / 2, z.len / 2 + w, (e) => { if (e.dead || e.def.boss || e.def.fly || e.def.structure || e.spawnT > 0) return; const dx = e.x - z.x, dy = e.y - z.y, t = dx * ca + dy * sa; if (t >= 0 && t <= z.len && Math.abs(-dx * sa + dy * ca) <= w / 2) moveBody(W2.L, e, ca * z.spd * 0.8 * dt, sa * z.spd * 0.8 * dt, e.r * 0.6); });
+  } });
+}
+// 噴火：短距離的火焰錐（預警後持續噴一下）
+function flame(W, x, y, a, len, w, delay, dur, dmg) { if (W.zones.length > 260) return null; return W.addZone({ kind: 'bx_flame', team: 1, x, y, a, len, w, delay, dur: delay + dur, tick: 0.35, dmg, pHit: 'burn', aux: 7 }); }
+// 炸藥：丟出去（預警圈）落地爆炸，留下一片火
+function dynamite(W, e, x, y, r, delay, dmg) {
+  if (solidAt(W.L, x, y)) return null;
+  return W.addZone({ kind: 'bx_dyn', team: 1, x, y, r, delay, dur: delay + 0.3, tick: 9, dmg, once: true, pHit: 'burn', aux: 7, sx: e.x, sy: e.y,
+    onStart: (W2) => { W2.emit('sh', Math.min(9, 3 + r / 30)); fxZone(W2, 'bx_burst', x, y, r * 1.4, 0.5, { aux: 7 }); fxZone(W2, 'bx_smoke', x, y, r * 1.1, 0.9); burnFloor(W2, x, y, r * 0.7, 3.5, dmg * 0.2); } });
+}
+// 液壓板：從天而降壓在地上（落地震裂地面、冒蒸汽）
+function press(W, x, y, r, delay, dmg) {
+  return W.addZone({ kind: 'bx_press', team: dmg ? 1 : 0, x, y, r, delay, dur: delay + 1.3, tick: 9, dmg, once: true, aux: 7,
+    onStart: (W2) => { W2.emit('sh', 9); fxZone(W2, 'bx_shock', x, y, r * 1.5, 0.5, { aux: 7 }); fxZone(W2, 'bx_crack', x, y, r * 0.9, 2.2); fxZone(W2, 'bx_smoke', x, y, r * 1.2, 0.9); } });
+}
+// 熔渣隕石：預警後落下，炸開並留下燃燒地面
+function meteor(W, e, x, y, r, delay, dmg) {
+  if (solidAt(W.L, x, y)) return null;
+  return W.addZone({ kind: 'bx_meteor', team: 1, x, y, r, delay, dur: delay + 0.4, tick: 9, dmg, once: true, pHit: 'burn', aux: 7,
+    onStart: (W2) => { W2.emit('sh', 4); fxZone(W2, 'bx_burst', x, y, r * 1.3, 0.5, { aux: 7 }); burnFloor(W2, x, y, r * 0.8, 4, dmg * 0.2); } });
+}
+// 保持距離並繞著玩家橫移（遠程精英用）
+function strafe(W, e, dt, sp, p, near, far) {
+  const d = Math.hypot(p.x - e.x, p.y - e.y) || 1;
+  if (d > far) seek(W, e, dt, sp, p.x, p.y);
+  else if (d < near) { const s = e.id % 2 ? 1 : -1; moveBody(W.L, e, (-(p.y - e.y) / d * s * 0.8 - (p.x - e.x) / d * 0.35) * sp * dt, ((p.x - e.x) / d * s * 0.8 - (p.y - e.y) / d * 0.35) * sp * dt, e.r * 0.6); }
+  else { const s = e.id % 2 ? 1 : -1; moveBody(W.L, e, -(p.y - e.y) / d * s * 0.5 * sp * dt, (p.x - e.x) / d * s * 0.5 * sp * dt, e.r * 0.6); }
+  e.face = p.x > e.x ? 1 : -1;
 }
 export function warn(W, x, y, r, delay, dmg) { return W.addZone({ kind: 'e_warn', team: 1, x, y, r, delay, dur: delay + 0.2, tick: 9, dmg, once: true }); }
 function summon(W, e, id, a, d) { const x = e.x + Math.cos(a) * d, y = e.y + Math.sin(a) * d; if (!solidAt(W.L, x, y) && W.enemies.length < 260) spawnEnemy(W, id, x, y, { zone: e.zone, noDrop: false }); }

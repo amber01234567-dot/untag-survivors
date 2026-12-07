@@ -6,7 +6,7 @@ import { buildLevel, moveBody, blocksShot, solidAt, FlowField } from './levelgen
 import { DIFFS } from '../data/chapters.js';
 import { ENEMIES } from '../data/enemies.js';
 import { makePlayer, updatePlayer, rollOptions, applyOption, bDmg, addBuff, recalc } from './player.js';
-import { spawnEnemy, updateEnemy, warn, iceFloor } from './enemy.js';
+import { spawnEnemy, updateEnemy, warn, iceFloor, burnFloor, belt, lavaPool } from './enemy.js';
 import { StageCtl } from './stagectl.js';
 import { HordeCtl } from './horde.js';
 import { ACC, FOE, CHAPTER_EL, advMul, BEATS } from '../data/gear.js';
@@ -348,6 +348,11 @@ export class World {
       if (e.elite || def.boss) { this.drop('x', e.x, e.y, 0); for (let i = 0; i < (def.boss ? 12 : 4); i++) this.drop('c', e.x + this.rng.range(-40, 40), e.y + this.rng.range(-40, 40), 2 + Math.floor((this.stage.dens || this.stage.diff) * 2)); }
     }
     if (def.deathIce && !silent) iceFloor(this, e.x, e.y, 52, 3.5);
+    if (def.deathFire && !silent) {                 // 燃料桶：0.6 秒後炸開，留下一片火
+      const x = e.x, y = e.y, dmg = e.dmg * 0.3;
+      if (this.zones.length < 240) this.addZone({ kind: 'bx_dyn', team: 1, x, y, r: 56, delay: 0.85, dur: 0.9, tick: 9, dmg, once: true, pHit: 'burn', aux: 7, onStart: (W2) => { W2.addZone({ kind: 'bx_burst', team: 0, x, y, r: 95, dur: 0.5, aux: 7, upd() {} }); if (W2.rng.next() < 0.35) burnFloor(W2, x, y, 46, 2.5, dmg * 0.3); } });
+    }
+    if (def.id === 'r3dragon') this.addZone({ kind: 'bx_smoke', team: 0, x: e.x, y: e.y, r: 420, dur: 2.5, upd() {} });      // 熔爐熄滅：標籤灰燼飄散
     if (def.id === 'r2statue') {                    // 打碎冰像：救出前代成員，封存者受到重創
       this.emit('t', e.x | 0, (e.y - 50) | 0, '救出了前代成員！', 2); this.emit('sh', 6);
       for (const b of this.enemies) if (b.def.id === 'r2keeper' && !b.dead) { const d = b.maxHp * 0.05; b.hp = Math.max(1, b.hp - d); b.flash = 0.2; b.stunT = Math.max(b.stunT, 0.8); this.emit('d', b.x | 0, (b.y - b.r) | 0, Math.round(d), 1); }
@@ -396,11 +401,13 @@ export class World {
     }
   }
   // 區域怪物的負面效果：mark 標記（受傷 +20%）、slow 罰單（緩速）、err 錯誤章（攻擊 −30%）
-  playerDebuff(p, kind) {
+  playerDebuff(p, kind, a, b) {
     if (p.down || p.gone) return;
     if (kind === 'mark') { if (!p.buffs.r1mark) this.emit('t', p.x | 0, (p.y - 60) | 0, '被標記！', 3); addBuff(p, 'r1mark', { t: 3, vuln: 0.2 }); }
     else if (kind === 'slow') addBuff(p, 'r1slow', { t: 1.6, speed: -0.3 });
     else if (kind === 'ice') { if (!p.buffs.r2ice) { const l = Math.max(1, Math.hypot(p.in.mx, p.in.my)), sp = p.moving ? p.st.speed : 0; p.svx = p.in.mx / l * sp; p.svy = p.in.my / l * sp; } addBuff(p, 'r2ice', { t: 0.25 }); }      // 冰面：打滑（player.js 的移動改成有慣性）
+    else if (kind === 'burn') { p.burn = Math.max(p.burnT > 0 ? p.burn : 0, p.st.maxHp * 0.006); p.burnT = Math.max(p.burnT || 0, 1.8); }      // 區域三：燒起來（每秒扣最大生命 0.6%，不會直接致死）
+    else if (kind === 'belt') { p.beltD = a; p.beltS = b || 130; addBuff(p, 'r3belt', { t: 0.12 }); }      // 輸送帶：往前送（player.js）
     else if (kind === 'err') { this.emit('t', p.x | 0, (p.y - 60) | 0, '錯誤！攻擊下降', 3); addBuff(p, 'r1err', { t: 5, dmg: -0.3 }); }
   }
   // 被屬性怪打到的負面效果（同屬性防具會縮短 / 減弱）

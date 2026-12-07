@@ -6,7 +6,8 @@
 //       右下角一棟大型室內建築（外牆有幾扇大門、裡面是房間與 7 格寬的走廊、一區柱子停車場）。
 import { TILE, T_WALL, T_FLOOR, T_OBST } from './const.js';
 import { RNG, TAU, dist2 } from '../core/util.js';
-import { spawnEnemy } from './enemy.js';
+import { spawnEnemy, belt, lavaPool } from './enemy.js';
+import { solidAt } from './levelgen.js';
 import { ENEMIES } from '../data/enemies.js';
 
 export const HORDE_W = 160, HORDE_H = 120;
@@ -24,7 +25,7 @@ export function buildHorde(stage, seed) {
   // ── 室內建築（右下角）：先保留範圍，街區不蓋在這裡 ──
   // 地圖型態：alley 後巷（預設）／arena 格鬥城（室內建築大很多）／plaza 塔前廣場（中央大廣場，塔在上方）
   const mk = stage.mapKind || 'alley';
-  const lk = { cold: 'alley', vault: 'arena', core: 'plaza' }[mk] || mk;      // 區域二的地圖沿用區域一的三種配置（貼圖另外換）
+  const lk = { cold: 'alley', vault: 'arena', core: 'plaza', belt: 'alley', forge: 'arena', furnace: 'plaza' }[mk] || mk;      // 區域二、三的地圖沿用區域一的三種配置（貼圖另外換）
   const B = lk === 'arena' ? { x0: Math.round(W * 0.42), y0: Math.round(H * 0.38), x1: W - 6, y1: H - 6 } : lk === 'plaza' ? { x0: Math.round(W * 0.3), y0: 6, x1: Math.round(W * 0.72), y1: Math.round(H * 0.36) } : { x0: Math.round(W * 0.6), y0: Math.round(H * 0.55), x1: W - 6, y1: H - 6 };
   const inBuilding = (x0, y0, x1, y1) => x1 > B.x0 - 6 && y1 > B.y0 - 6 && x0 < B.x1 + 6 && y0 < B.y1 + 6;
   // ── 中央廣場與出生點 ──
@@ -156,9 +157,33 @@ export class HordeCtl {
   }
   // 每秒最多補幾隻：開場 2 隻，最後 8.5 隻。決定一關的總擊殺數（目標 1500～4000）
   rate() { const W = this.W, k = Math.min(1, this.t / this.dur); return (2 + 6.5 * k) * (1 + 0.6 * (W.n - 1)) * (W.diff.rate || 1); }
+  // 地圖機關（區域三）：輸送帶工業區鋪輸送帶、熔岩鍛造廠挖熔岩溝、焚化爐心兩種都有。位置由地圖種子決定，每次一樣
+  hazards() {
+    const W = this.W, L = this.L, mk = L.mapKind, sp = L.spawn;
+    const nb = mk === 'belt' ? 9 : mk === 'furnace' ? 5 : 0, nl = mk === 'forge' ? 8 : mk === 'furnace' ? 5 : 0;
+    if (!nb && !nl) return;
+    const R = new RNG((L.seed || 1) * 7 + 3), far = (x, y, d) => Math.hypot(x - sp.x, y - sp.y) > d;
+    const open = (x, y) => x > 80 && y > 80 && x < L.pxW - 80 && y < L.pxH - 80 && !solidAt(L, x, y);
+    let n = 0;
+    for (let tries = 0; n < nb && tries < 400; tries++) {
+      const d = R.int(0, 3), a = d * Math.PI / 2, len = R.range(380, 600), x = R.range(100, L.pxW - 100), y = R.range(100, L.pxH - 100);
+      let ok = far(x, y, 240);
+      for (let k = 0; ok && k <= 6; k++) { const t = len * k / 6, px = x + Math.cos(a) * t, py = y + Math.sin(a) * t; if (!open(px, py) || !open(px - Math.sin(a) * 38, py + Math.cos(a) * 38) || !open(px + Math.sin(a) * 38, py - Math.cos(a) * 38)) ok = false; }
+      if (!ok) continue;
+      belt(W, x, y, a, len, 1e6); n++;
+    }
+    n = 0;
+    for (let tries = 0; n < nl && tries < 400; tries++) {
+      const r = R.range(70, 110), x = R.range(100, L.pxW - 100), y = R.range(100, L.pxH - 100);
+      if (!far(x, y, 300) || !open(x, y) || !open(x - r, y) || !open(x + r, y) || !open(x, y - r) || !open(x, y + r)) continue;
+      if (W.zones.some((z) => z.kind === 'bx_lava' && Math.hypot(z.x - x, z.y - y) < 300)) continue;
+      lavaPool(W, x, y, r, 6 * W.dmgMul); n++;
+    }
+  }
   update(dt) {
     const W = this.W;
     if (W.endT > 0) return;
+    if (!this.hz) { this.hz = 1; this.hazards(); }
     this.t += dt;
     this.cleared = Math.floor(this.t / 60);               // 怪物血量每分鐘 +12%（spawnEnemy 用 ctl.cleared 計算）
     const ps = W.alive();

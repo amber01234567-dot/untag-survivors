@@ -1,8 +1,8 @@
 // 首領與精英的招式特效 — 第 E 組（正式版區域一起）。種類會自動登錄（見 src/fx/index.js）。
 // 繪製函式的 H = { FXS, disc, tinted, TAU, fx }；z.p 0→1 整體進度、z.dp 預警進度、z.on 是否已經發動、z.aux 顏色編號。
 // 顏色：0 危險紅、1 清道夫的毒綠、2 籠中王的金、3 審查官的洋紅。敵方招式一律偏紅／橘系外框，和玩家技能分開。
-const COL = ['#ff3b3b', '#9dff3c', '#ffc53d', '#ff2d86', '#5fd4ff', '#a88bff', '#cfefff'];      // 4～6：區域二（冷凍主管的冰藍、霜晶索引者的晶紫、封存者的霜白）
-const RGB = ['255,59,59', '157,255,60', '255,197,61', '255,45,134', '95,212,255', '168,139,255', '207,239,255'];
+const COL = ['#ff3b3b', '#9dff3c', '#ffc53d', '#ff2d86', '#5fd4ff', '#a88bff', '#cfefff', '#ff8a2a'];      // 4～6：區域二（冷凍主管的冰藍、霜晶索引者的晶紫、封存者的霜白）；7：區域三的火橘
+const RGB = ['255,59,59', '157,255,60', '255,197,61', '255,45,134', '95,212,255', '168,139,255', '207,239,255', '255,138,42'];
 export { COL, RGB, telegraph, flash, stand };
 const ease = (k) => 1 - (1 - k) * (1 - k);
 const add = (g) => { g.globalCompositeOperation = 'lighter'; };
@@ -52,11 +52,11 @@ export default {
       if (im) H.disc(g, im, z.x, z.y, z.r * 0.95 * s, z.id, fade * 0.72);
     },
     bx_dust(g, z, t, H) {                // 塵土：往外擴散變淡
-      const im = ((z.aux & 7) >= 4 && H.FXS.ifx_snow) || H.FXS.bfx_dust, e = ease(z.p);
+      const a7 = z.aux & 7, im = (a7 === 7 && H.FXS.ffx_smoke) || (a7 >= 4 && a7 < 7 && H.FXS.ifx_snow) || H.FXS.bfx_dust, e = ease(z.p);
       if (im) H.disc(g, im, z.x, z.y - 6, z.r * (0.5 + 0.8 * e), z.id * 0.7, (1 - z.p) * 0.85);
     },
     bx_shock(g, z, t, H) {               // 衝擊波：亮環往外炸開，外面再一圈顏色線
-      const im = ((z.aux & 7) >= 4 && H.FXS.ifx_nova) || H.FXS.bfx_shock, e = ease(z.p), c = COL[z.aux & 7] || COL[0], R = z.r * (0.15 + 0.95 * e);
+      const a7 = z.aux & 7, im = (a7 === 7 && H.FXS.ffx_burst) || (a7 >= 4 && a7 < 7 && H.FXS.ifx_nova) || H.FXS.bfx_shock, e = ease(z.p), c = COL[z.aux & 7] || COL[0], R = z.r * (0.15 + 0.95 * e);
       add(g);
       if (im) H.disc(g, im, z.x, z.y, R, z.id, (1 - z.p) * 1.1);
       g.strokeStyle = c; g.globalAlpha = (1 - z.p) * 0.9; g.lineWidth = 10 * (1 - z.p) + 2; g.beginPath(); g.ellipse(z.x, z.y, R * 1.05, R * 0.9, 0, 0, H.TAU); g.stroke();

@@ -408,6 +408,7 @@ export class ClientRuntime {
         } else { pr.svx = l > 0.1 ? mx * me.spd : 0; pr.svy = l > 0.1 ? my * me.spd : 0;
           if (l > 0.1 && !(me.fl & 128)) moveBody(this.view.L, pr, mx * me.spd * SIM_DT, my * me.spd * SIM_DT, 11); }      // 128 = 被蜘蛛絲定住
         if (wd && wd[2] === 2 && !(me.fl & 64)) moveBody(this.view.L, pr, wd[0] * SIM_DT, wd[1] * SIM_DT, 11);      // 陣風也要一起預測，畫面才不會抖
+        if (me.sx & 32) { const d = (me.sx >> 6) & 3, v = 130; moveBody(this.view.L, pr, (d === 0 ? 1 : d === 2 ? -1 : 0) * v * SIM_DT, (d === 1 ? 1 : d === 3 ? -1 : 0) * v * SIM_DT, 11); }      // 輸送帶也一起預測
         dx = pr.x - bx; dy = pr.y - by;
       }
       this.hist.push({ s: this.seq, dx, dy });

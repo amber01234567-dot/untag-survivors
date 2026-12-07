@@ -194,6 +194,7 @@ export function updatePlayer(W, p, dt) {
     moveBody(L, p, mx * sp * dt, my * sp * dt, 11);
   }
   if (W.wind && W.wind.st === 2 && !p.jump && !p.dash && !p.buffs.chime) moveBody(L, p, W.wind.vx * dt, W.wind.vy * dt, 11);      // 陣風推人
+  if (p.buffs.r3belt && !p.jump && !p.dash) { const d = p.beltD | 0, v = p.beltS || 130; moveBody(L, p, (d === 0 ? 1 : d === 2 ? -1 : 0) * v * dt, (d === 1 ? 1 : d === 3 ? -1 : 0) * v * dt, 11); }      // 輸送帶：0 右 1 下 2 左 3 上
 
   // 自動瞄準最近的敵人
   const tgt = W.nearestEnemy(p.x, p.y, 640);
