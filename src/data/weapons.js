@@ -355,6 +355,20 @@ W('icefist', {
   ],
 });
 
+// 董事長：金庫門盾。往前方重擊；正面來的傷害減少；打倒敵人累積「資產」（每層傷害 +1%），被打到會掉 1 層
+W('vaultdoor', {
+  name: '金庫門盾', glyph: '庫', beh: 'vault', fx: 'heavy',
+  base: { dmg: 24, cd: 0.65, range: 92, arc: 2.2, kb: 170, front: 0.3, frontArc: 1.25, assetMax: 30, assetPer: 0.01 },
+  lv: [
+    ['傷害 +25%', { m: { dmg: 1.25 } }],
+    ['正面減傷提升至 38%', { s: { front: 0.38 } }],
+    ['資產上限 +10', { a: { assetMax: 10 } }],
+    ['攻速 +15%、攻擊範圍 +15%', { m: { cd: 0.85, range: 1.15 } }],
+    ['擊殺精英與首領改為 +8 資產', { s: { assetBig: 8 } }],
+    ['傷害 +30%，每 4 次重擊震出一圈金幣衝擊波', { m: { dmg: 1.3 }, s: { coinEvery: 4, coinMul: 0.9, coinR: 150 } }],
+  ],
+});
+
 // ───────── 守護型角色 ─────────
 W('woklid', {
   name: '大鍋蓋', glyph: '蓋', beh: 'shield', fx: 'heavy',
@@ -540,6 +554,12 @@ EVO('icefist', 'zerofist', 'vigor', {
   evoDesc: '拳套結成兩顆巨大的冰河拳：每一拳都朝前方轟出一排冰刺，沿線的敵人累積凍結；碎冰爆炸更大',
   ult: { id: 'ks_absolute', name: '冰河紀元', desc: '一座冰河從天而降砸在敵群中央，全場敵人凍結 4 秒，之後連同冰河一起碎裂，留下一片冰原。' },
   mod: { m: { dmg: 1.35, shatterR: 1.3, shatter: 1.3 }, s: { icePath: 1, iceLen: 300, frost: 3 } },
+});
+EVO('vaultdoor', 'vaultmech', 'armor', {
+  name: '金庫機甲', glyph: '甲', fx: 'heavy',
+  evoDesc: '迷你機甲升級成完整的金庫機甲：每次重擊都震出一圈金幣衝擊波，正面減傷更高、資產上限更多',
+  ult: { id: 'ds_liquidate', name: '全額清算', desc: '在敵人最密集的地方捲起鈔票漩渦，把周圍的敵人吸到中央 2.5 秒，再用雷射網格一次切開，造成巨量傷害。' },
+  mod: { m: { dmg: 1.35, range: 1.1 }, s: { front: 0.45, coinEvery: 1, coinMul: 0.6, coinR: 140 }, a: { assetMax: 10 } },
 });
 EVO('woklid', 'firewok', 'armor', {
   name: '鑊氣大鐵鍋', glyph: '鑊', fx: 'heavy',

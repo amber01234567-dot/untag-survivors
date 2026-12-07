@@ -62,6 +62,15 @@ C({
   ult: { id: 'ks_eternal', name: '永凍封存', charge: 210, desc: '大範圍內的敵人全部凍結 3 秒、承受的傷害增加 30%；結束時一起碎裂，造成巨量傷害。' },
 });
 
+C({
+  id: 'dongshi', name: '董事長', en: 'DONG SHI', role: 'melee', cls: 'Tycoon', species: '富豪老爺爺',
+  hp: 175, speed: 138, armor: 4, weapon: 'vaultdoor', unlock: 0, story: 'R5-15', sheet: true,
+  quote: '價值不是標籤上的數字。這句話，我花了一輩子才學會。',
+  desc: '上城區金庫的前任董事長，撕下「價值」標籤後加入據點。坐在迷你金庫機甲裡，用金庫門盾往前重擊，正面來的傷害會被門擋掉一部分；打倒敵人會累積「資產」，資產越多打得越痛，但被打到會掉。打倒區域五的首領後加入。',
+  skill: { id: 'ds_throw', name: '丟出金庫門', cd: 9, desc: '把金庫門像迴力鏢一樣丟出去再飛回來，沿路重擊並擊退敵人；門不在手上時沒有正面減傷，但移動速度 +20%。' },
+  ult: { id: 'ds_goldrain', name: '金條雨', charge: 200, desc: '4 秒內金條砸滿畫面，砸中的敵人會暈眩；花掉全部資產，每層多砸一根金條。' },
+});
+
 // ───────── 遠攻 ─────────
 C({
   id: 'enjidou', name: '嗯雞抖', en: 'EN JI DOU', role: 'ranged', cls: 'Berserker', species: '擬人化雞',

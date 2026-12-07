@@ -143,7 +143,7 @@ export class Renderer {
     let aim = flip ? Math.PI - p.atkA : p.atkA;
     if (a.atkT > 0.5) aim = flip ? Math.PI - p.aim : p.aim;
     aim = Math.atan2(Math.sin(aim), Math.cos(aim));
-    const dur = info.charId === 'tingge' ? 0.16 : info.charId === 'fengcun' ? 0.2 : info.charId === 'laoliu' ? 0.34 : info.charId === 'qiqiu' ? 0.3 : 0.24;
+    const dur = info.charId === 'tingge' ? 0.16 : info.charId === 'fengcun' ? 0.2 : info.charId === 'dongshi' ? 0.28 : info.charId === 'laoliu' ? 0.34 : info.charId === 'qiqiu' ? 0.3 : 0.24;
     // 影子與腳下光圈
     g.fillStyle = 'rgba(0,0,0,.38)'; g.beginPath(); g.ellipse(p.x, p.y, 15 - p.jz * 0.05, 6 - p.jz * 0.02, 0, 0, TAU); g.fill();
     g.strokeStyle = col; g.lineWidth = 2; g.globalAlpha = down ? 0.35 : 0.75; g.beginPath(); g.ellipse(p.x, p.y, 19, 8, 0, 0, TAU); g.stroke(); g.globalAlpha = 1;
@@ -156,6 +156,7 @@ export class Renderer {
     drawChar(g, info.charId, { t: t + p.id * 1.7, moving: !!(p.fl & 2) && !down, atk: a.atkT < dur ? a.atkT / dur : 0, aim, down: !!down, flip, skin: p.skin, set: p.cos ? SKIN_IDS[p.cos - 1] : p.set ? EL_IDS[p.set - 1] : '' });
     g.filter = 'none'; g.restore();
     if (p.gd && !down) this.gildFx(g, p, t);
+    if (p.as >= 0 && !down) this.assetFx(g, p, t);
     if (p.ch && !down) this.charm(g, p, t);
     if (p.sx && !down) this.statusFx(g, p.x, p.y - p.jz, 17, 62, (p.sx & 1 ? 64 : 0) | (p.sx & 2 ? 1 : 0) | (p.sx & 4 ? 2 : 0) | (p.sx & 8 ? 8 : 0), t, p.id + 500);
     if (p.shield > 0) { g.strokeStyle = 'rgba(160,220,255,.7)'; g.lineWidth = 2; g.beginPath(); g.ellipse(p.x, p.y - 26 - p.jz, 24, 34, 0, 0, TAU); g.stroke(); g.fillStyle = 'rgba(160,220,255,.08)'; g.fill(); }
@@ -173,6 +174,16 @@ export class Renderer {
       g.beginPath(); g.moveTo(x, yy - s); g.lineTo(x + s * 0.6, yy); g.lineTo(x, yy + s); g.lineTo(x - s * 0.6, yy); g.closePath(); g.fill();
     }
     if (p.gd === 6) { g.globalAlpha = 0.35 + 0.25 * Math.sin(t * 20); g.strokeStyle = '#ffe58a'; g.lineWidth = 3; g.beginPath(); g.ellipse(p.x, y - 28, 26, 38, 0, 0, TAU); g.stroke(); }
+    g.restore();
+  }
+  // 董事長：腳邊的金幣疊數（資產），資產滿時金幣發光
+  assetFx(g, p, t) {
+    const n = p.as, x = p.x + 24, y = p.y + 2;
+    g.save();
+    if (n > 0) { g.globalCompositeOperation = 'lighter'; g.fillStyle = `rgba(255,205,70,${Math.min(0.35, 0.05 + n * 0.008)})`; g.beginPath(); g.ellipse(p.x, p.y, 24, 9, 0, 0, TAU); g.fill(); g.globalCompositeOperation = 'source-over'; }
+    const k = Math.min(5, Math.ceil(n / 8));
+    for (let i = 0; i < k; i++) { g.fillStyle = '#7a4a00'; g.beginPath(); g.ellipse(x, y - i * 3 + 1, 8, 3.5, 0, 0, TAU); g.fill(); g.fillStyle = i === k - 1 ? '#ffe27a' : '#f2b82e'; g.beginPath(); g.ellipse(x, y - i * 3, 8, 3.5, 0, 0, TAU); g.fill(); }
+    if (n > 0) { g.font = 'bold 12px sans-serif'; g.textAlign = 'left'; g.lineWidth = 3; g.strokeStyle = 'rgba(40,20,0,.85)'; g.strokeText(String(n), x + 10, y + 4 - k * 1.5); g.fillStyle = '#ffe27a'; g.fillText(String(n), x + 10, y + 4 - k * 1.5); }
     g.restore();
   }
   // 御守（夥伴）：飄在角色肩膀後方，輕輕上下晃；吊繩會跟著擺

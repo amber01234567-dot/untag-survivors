@@ -25,7 +25,7 @@ export function makePlayer(W, info, slot) {
     hp: 1, shield: 0, st: null,
     skillCd: 1.5, ult: 0, ultMax: def.ult.charge,
     down: false, gone: false, reviveP: 0, invuln: 1.5, hurt: 0, stealth: 0,
-    atkN: 0, atkA: 0, castN: 0, dash: null, jump: null, jumpZ: 0,
+    atkN: 0, atkA: 0, castN: 0, dash: null, jump: null, jumpZ: 0, assets: 0, assetHit: 0,
     stats: { dmg: 0, kills: 0, heal: 0, taken: 0, downs: 0 },
   };
   p.bm = branchMods(def.id, p.bonus.br); p.bf = p.bm.f; p.skill = branchSkill(def.id, p.bonus.br, p.bonus.bsk) || def.skill;      // 打法分支：數值、武器改動、旗標

@@ -130,6 +130,26 @@ export const BEH = {
     w.zone.r = p.guardR; w.zone.aux = p.down ? 1 : 0;
     BEH.melee(W, p, w, dt);
   },
+  // 董事長：金庫門盾 —— 正面減傷、資產（擊殺累積，每層加傷害），其餘同近戰
+  vault(W, p, w, dt) {
+    const s = w.s, bf = p.bf;
+    p.doorOut = !!p.buffs.doorout;
+    p.frontDr = p.doorOut ? (bf.ds_ghost || 0) : Math.min(0.75, s.front + (bf.ds_front || 0));
+    p.frontArc = s.frontArc;
+    p.assetMax = Math.round(s.assetMax + (bf.ds_assetMax || 0)); p.assetPer = s.assetPer + (bf.ds_assetPer || 0); p.assetBig = (s.assetBig || 5) + (bf.ds_bigKill || 0);
+    if (!p.assets) p.assets = 0; if (p.assets > p.assetMax) p.assets = p.assetMax;
+    if (bf.ds_taunt) p.tauntR = bf.ds_taunt * (p.st.area * 0.5 + 0.5);
+    w.dv = (w.dv || 0) - dt;
+    if (w.dv <= 0 && !p.down) {                     // 每 0.5 秒：分紅給附近隊友、資產滿時的加成
+      w.dv = 0.5;
+      if (bf.ds_share && p.assets) for (const q of W.players) if (q !== p && !q.gone && !q.down && dist2(p.x, p.y, q.x, q.y) <= 320 * 320) addBuff(q, 'dividend', { t: 0.6, dmg: p.assets * p.assetPer * bf.ds_share });
+      const tens = Math.floor(p.assets / 10);      // 分支：慈善（資產每滿 10 層，自己與附近隊友回血）
+      if (bf.ds_charity && tens > (w.tens || 0)) { for (const q of W.players) if (!q.gone && !q.down && dist2(p.x, p.y, q.x, q.y) <= 320 * 320) W.heal(q, q.st.maxHp * bf.ds_charity, p); W.emit('r', p.x | 0, p.y | 0, 80, 2); }
+      w.tens = tens;
+      if (bf.ds_trust && p.assets) for (const q of W.players) if (!q.gone && !q.down && dist2(p.x, p.y, q.x, q.y) <= 320 * 320) addBuff(q, 'trust', { t: 0.6, dr: Math.min(0.25, p.assets * bf.ds_trust) });
+    }
+    BEH.melee(W, p, w, dt);
+  },
   // 夜梟：追蹤燈火 + 守護連結（替連結的隊友分擔傷害）
   ward(W, p, w, dt) {
     const s = w.s;
@@ -334,6 +354,11 @@ export const BEH = {
       const r = s.comboR * p.st.area;
       if (s.comboSpin) { swing(W, p, a, r, TAU, s.dmg * s.comboMul, Object.assign({}, o, { kb: s.kb * 1.2, stun: s.comboStun })); }
       else { const cx = p.x + Math.cos(a) * 40, cy = p.y + Math.sin(a) * 40; W.aoe(cx, cy, r, s.dmg * s.comboMul * (forceCombo && w.n % s.combo ? 0.6 : 1), p, { kb: s.kb * 3, stun: s.comboStun, fx: 5 }); }
+    }
+    if (s.coinEvery && w.n % s.coinEvery === 0) {      // 董事長：重擊震出一圈金幣衝擊波
+      const r = s.coinR * (p.st.area * 0.5 + 0.5), cx = p.x + Math.cos(a) * 34, cy = p.y + Math.sin(a) * 34;
+      W.aoe(cx, cy, r, s.dmg * s.coinMul, p, { kb: 120, noFx: true });
+      W.addZone({ kind: 'ds_coinwave', owner: p, x: cx, y: cy, r, dur: 0.45, tick: 9, upd() {} });
     }
     if (s.starWave) W.shoot(p, { kind: 'starwave', a, speed: 680, dmg: s.dmg * s.starWave, pierce: 99, life: 1.4, r: 64, kb: 90, x: p.x + Math.cos(a) * 30, y: p.y - 14 + Math.sin(a) * 30 });   // 進化：星穹光刃
     if (s.waveEvery && w.n % s.waveEvery === 0) W.shoot(p, { kind: s.waveKind || 'wave', a, speed: 540, dmg: s.dmg * s.waveDmg, pierce: 99, life: 0.75 * (s.waveLife || 1), r: (s.waveKind ? 40 : 30) * (s.waveR || 1), kb: 60, slow: s.waveSlow || 0, slowDur: 1.5, dot: s.waveKind ? s.dot : 0, dotEl: s.dotEl, dotDur: s.dotDur });

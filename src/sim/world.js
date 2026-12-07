@@ -258,7 +258,12 @@ export class World {
       if (p.bf.farDmg && dist2(p.x, p.y, e.x, e.y) > 300 * 300) d *= 1 + p.bf.farDmg;
       if (p.bf.moveDmg && p.moving) d *= 1 + p.bf.moveDmg;      // 裝備：移動中傷害
     }
-    if (p && (o && o.crit || this.rng.next() < p.st.crit + (o && o.critAdd || 0) + (p.bf && p.bf.ks_cold && (e.stunT > 0 || e.slowT > 0) ? p.bf.ks_cold : 0))) { d *= p.st.critDmg; crit = true; }
+    if (p && p.assets) {      // 董事長：資產（每層傷害 +1%）；打首領與精英每 10 下 +1 資產
+      d *= 1 + p.assets * p.assetPer;
+      if ((e.def.boss || e.elite) && !(o && o.quiet) && ++p.assetHit >= 10) { p.assetHit = 0; p.assets = Math.min(p.assetMax, p.assets + 1); }
+    } else if (p && p.assetMax && (e.def.boss || e.elite) && !(o && o.quiet) && ++p.assetHit >= 10) { p.assetHit = 0; p.assets = 1; }
+    const lever = p && p.bf && p.bf.ds_lever && p.assets >= p.assetMax ? p.bf.ds_lever : 0;      // 分支：槓桿（資產滿時暴擊率提升）
+    if (p && (o && o.crit || this.rng.next() < p.st.crit + lever + (o && o.critAdd || 0) + (p.bf && p.bf.ks_cold && (e.stunT > 0 || e.slowT > 0) ? p.bf.ks_cold : 0))) { d *= p.st.critDmg; crit = true; }
     if (this.el) { if (p && p.gs) d *= advMul(p.gs, this.el); if (p) for (const w of p.weapons) if (w.def.sub && w.def.el && BEATS[w.def.el] === this.el) d *= 1.01;      // 屬性副武器：對被克制的怪 +1%
       if (this.foe.tough) d *= 1 - this.foe.tough; }      // 屬性克制 / 土屬性怪較耐打
     this.damageEnemy(e, d, p, crit, o);
@@ -384,6 +389,7 @@ export class World {
     if (e.dead) return;
     e.dead = true; this.kills++;
     if (p) { p.stats.kills++; if (p.es) gearFx(this, p, 'kill', e); }      // 裝備特效：擊殺觸發
+    if (p && p.assetMax && !e.def.structure) p.assets = Math.min(p.assetMax, (p.assets || 0) + (e.elite || e.def.boss ? p.assetBig : 1));      // 董事長：擊殺累積資產
     for (const q of this.players) q.ult = Math.min(q.ultMax, q.ult + (q === p ? 1.6 : 0.8) * q.st.ultRate * (e.elite ? 6 : 1));
     const def = e.def;
     if (def.boss) this.bossKills++; else if (e.elite) this.elites++;      // 裝備箱：結算時一次領
@@ -430,6 +436,11 @@ export class World {
     let foeRes = 0;
     if (this.foe) { foeRes = Math.min(0.75, (p.gs && p.gs.resist[this.el]) || 0); amount *= (1 + (this.foe.dmg || 0)) * (1 - foeRes); }      // 屬性怪：金屬性較痛；同屬性防具減傷
     for (const k in p.buffs) if (p.buffs[k].vuln) amount *= 1 + p.buffs[k].vuln;      // 被標記：受到的傷害增加
+    if (p.frontDr && src && src.x !== undefined && Math.abs(angDiff(p.aim, Math.atan2(src.y - p.y, src.x - p.x))) < p.frontArc) {      // 董事長：金庫門擋下正面來的傷害
+      amount *= 1 - p.frontDr;
+      if (p.bf && p.bf.ds_reflect && src.def && !src.dead && !(p.reflCd > this.time)) { p.reflCd = this.time + 0.25; this.strike(p, src, p.weapons[0].s.dmg * p.bf.ds_reflect, { kb: 200, sx: p.x, sy: p.y, quiet: true }); }
+      if (!(p.clangT > this.time)) { p.clangT = this.time + 0.4; this.emit('a', 'clang'); }
+    }
     amount = Math.max(1, amount - p.st.armor);
     // 減傷：自己的減傷增益、鍋妹的守護光環（取最高的一個，不疊加）
     { let dr = 0; for (const k in p.buffs) if (p.buffs[k].dr > dr) dr = p.buffs[k].dr;
@@ -449,6 +460,7 @@ export class World {
     if (p.shield > 0) { const a = Math.min(p.shield, amount); p.shield -= a; amount -= a; }
     if (amount <= 0) return;
     p.hp -= amount; p.stats.taken += amount; p.hurt = 0.2;
+    if (p.assets > 0 && !(p.assetCd > this.time)) { p.assetCd = this.time + 0.5; if (!(p.bf && p.bf.ds_keep && this.rng.next() < p.bf.ds_keep)) p.assets--; }      // 董事長：被打到掉 1 層資產（0.5 秒內最多一次）
     this.emit('d', p.x | 0, (p.y - 40) | 0, Math.round(amount), 3);
     if (p.hp <= 0) {
       p.hp = 0;
@@ -591,7 +603,7 @@ export class World {
         for (const p of this.players) {
           if (p.down || p.gone) continue;
           const rr = pr.r + 12;
-          if (dist2(pr.x, pr.y, p.x, p.y - 12) <= rr * rr) { this.damagePlayer(p, pr.dmg); if (pr.pHit) this.playerDebuff(p, pr.pHit); pr.dead = true; this.emit('h', pr.x | 0, pr.y | 0, pr.k); break; }
+          if (dist2(pr.x, pr.y, p.x, p.y - 12) <= rr * rr) { this.damagePlayer(p, pr.dmg, pr); if (pr.pHit) this.playerDebuff(p, pr.pHit); pr.dead = true; this.emit('h', pr.x | 0, pr.y | 0, pr.k); break; }
         }
       }
     }

@@ -62,7 +62,7 @@ export function updateEnemy(W, e, dt) {
     for (const p of W.players) {
       if (p.down || p.gone) continue;
       const rr = e.r + 13;
-      if (dist2(e.x, e.y, p.x, p.y - 6) < rr * rr) { W.damagePlayer(p, e.dmg * (e.st === 2 && (def.ai === 'charger' || def.boss) ? 1.15 : def.boss ? 0.5 : 1)); if (def.tagHit) W.playerDebuff(p, 'mark'); if (def.touchHit) W.playerDebuff(p, def.touchHit); e.hitCd = def.boss ? 1 : 0.7; break; }
+      if (dist2(e.x, e.y, p.x, p.y - 6) < rr * rr) { W.damagePlayer(p, e.dmg * (e.st === 2 && (def.ai === 'charger' || def.boss) ? 1.15 : def.boss ? 0.5 : 1), e); if (def.tagHit) W.playerDebuff(p, 'mark'); if (def.touchHit) W.playerDebuff(p, def.touchHit); e.hitCd = def.boss ? 1 : 0.7; break; }
     }
   }
   // 互相推擠

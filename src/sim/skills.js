@@ -8,6 +8,7 @@ import brRanged from './brsk_ranged.js';
 import brSupport1 from './brsk_support1.js';
 import brSupport2 from './brsk_support2.js';
 import brKeeper from './brsk_keeper.js';
+import brTycoon from './brsk_tycoon.js';
 
 const wdmg = (p) => p.weapons[0].s.dmg;
 const allies = (W, p, r, cb) => { for (const q of W.players) if (!q.gone && !q.down && (!r || dist2(p.x, p.y, q.x, q.y) <= r * r)) cb(q); };
@@ -36,6 +37,12 @@ function ksBigFreeze(W, p, c, R, dur, mul, onEnd) {
     W2.emit('sh', 14); W2.emit('a', 'boom');
     if (onEnd) onEnd(W2);
   });
+}
+
+// 董事長：寶具發動時的分支效果「年終獎金」（全隊護盾＋加速）
+function dsBonus(W, p) {
+  if (!p.bf.ds_bonus) return;
+  for (const q of W.players) if (!q.gone && !q.down) { q.shield = Math.max(q.shield, q.st.maxHp * p.bf.ds_bonus * p.st.heal); addBuff(q, 'bonus', { t: 6, speed: 0.2, haste: 0.15 }); W.emit('r', q.x | 0, q.y | 0, 60, 2); }
 }
 
 export const SKILLS = {
@@ -698,6 +705,45 @@ export const SKILLS = {
     W.addZone({ kind: 'ks_glacier', owner: p, x: c.x, y: c.y, r: 260, delay: 0.6, dur: 4.8, tick: 9, dmg: d * 12, hitOpt: { kb: 300, sx: c.x, sy: c.y },
       onStart: (W2) => { W2.emit('sh', 16); W2.emit('a', 'boom'); ksBigFreeze(W2, p, c, 820, 4, 12, (W3) => W3.addZone({ kind: 'ks_icefield', owner: p, x: c.x, y: c.y, r: 300, dur: 6, tick: 0.5, dmg: d * 0.3, hitOpt: { slow: 0.5, slowDur: 0.7, quiet: true } })); } });
   },
+  // ── 董事長 ──
+  // 丟出金庫門：像迴力鏢一樣飛出去再飛回來，沿路重擊並擊退；門不在手上時沒有正面減傷，但移動變快
+  ds_throw(W, p) {
+    const t = W.nearestEnemy(p.x, p.y, 520), a = t ? Math.atan2(t.y - p.y, t.x - p.x) : p.aim, k = p.st.area * 0.5 + 0.5;
+    W.shoot(p, { kind: 'ds_door', a, speed: 820, dmg: wdmg(p) * 2.4, pierce: 99, life: 0.95 * k, r: 42, kb: 260, ret: 1, bounce: 2, stun: 0.3 });
+    addBuff(p, 'doorout', { t: 1.15 * k, speed: 0.2 });
+    if (p.bf.ds_return) W.addZone({ kind: 'shadow', owner: p, follow: p, r: 0, dur: 1.15 * k, tick: 9, upd() {}, onEnd: (W2) => { if (!p.down && !p.gone) { p.shield = Math.max(p.shield, p.st.maxHp * p.bf.ds_return); W2.emit('r', p.x | 0, p.y | 0, 50, 2); } } });      // 分支：門回到手上時得到護盾
+    W.emit('a', 'swing');
+  },
+  // 金條雨：4 秒內金條砸滿畫面，砸中會暈眩；花掉全部資產，每層多砸一根
+  ds_goldrain(W, p) {
+    const n = 36 + (p.assets || 0), d = wdmg(p) * 2.6 * (1 + (p.bf.ds_rainDmg || 0));
+    p.assets = 0; dsBonus(W, p);
+    let i = 0;
+    channel(W, p, 4, 4 / n, (W2) => {
+      if (i++ >= n) return;
+      const e = i % 2 ? W2.randomEnemies(p.x, p.y, 460, 1)[0] : null;      // 一半砸畫面內的敵人，一半隨機灑滿畫面
+      const x = e ? e.x + W2.rng.range(-20, 20) : p.x + W2.rng.range(-560, 560), y = e ? e.y + W2.rng.range(-20, 20) : p.y + W2.rng.range(-320, 320);
+      W2.addZone({ kind: 'ds_bar', owner: p, x, y, r: 72, delay: 0.42, dur: 0.95, tick: 9, dmg: d, hitOpt: { stun: 0.5, kb: 60, sx: x, sy: y }, once: 1, aux: i % 4 });
+    });
+    W.emit('sh', 6);
+  },
+  // 全額清算（覺醒寶具）：鈔票漩渦把敵人吸到中央 2.5 秒，再用雷射網格一次切開；花掉全部資產，每層傷害 +3%
+  ds_liquidate(W, p) {
+    const c = clusterOrAhead(W, p, 320, 180), R = 340 * (p.st.area * 0.5 + 0.5), d = wdmg(p), m = 1 + (p.assets || 0) * 0.03;
+    p.assets = 0; dsBonus(W, p);
+    W.addZone({ kind: 'ds_vortex', owner: p, x: c.x, y: c.y, r: R, dur: 2.5, tick: 0.25, tk: 0,
+      upd(W2, z, dt) {
+        W2.hash.query(z.x, z.y, R * 1.15, (e) => { if (e.def.boss || e.def.structure) return; const dx = z.x - e.x, dy = z.y - e.y, l = Math.hypot(dx, dy) || 1; if (l > 30) { const v = Math.min(l - 20, 260 * dt); e.x += dx / l * v; e.y += dy / l * v; } });
+        z.tk -= dt; if (z.tk > 0) return; z.tk += z.tick;
+        W2.hash.query(z.x, z.y, R, (e) => W2.strike(p, e, d * 0.35, { quiet: true }));
+      },
+      onEnd: (W2) => {
+        W2.addZone({ kind: 'ds_grid', owner: p, x: c.x, y: c.y, r: R, dur: 0.8, tick: 9, upd() {} });
+        W2.hash.query(c.x, c.y, R, (e) => W2.strike(p, e, d * 16 * m * (e.def.boss ? 0.6 : 1), { kb: 220, sx: c.x, sy: c.y, stun: 0.8 }));
+        W2.emit('sh', 14); W2.emit('a', 'boom');
+      } });
+    W.emit('sh', 8);
+  },
   // ── 鍋妹 ──
   gm_hold(W, p) {
     addBuff(p, 'hold', { t: 3, dr: 0.7 });
@@ -804,4 +850,4 @@ export function minion(W, p, kind, x, y, o) {
 }
 
 // 其餘角色的分支技能（分組檔案）
-{ const K = { channel, wdmg, minion, swing, addBuff, dash, moveDir, lob, ring, TAU, dist2, solidAt, SKILLS }; Object.assign(SKILLS, brRanged(K), brSupport1(K), brSupport2(K), brKeeper(K)); }
+{ const K = { channel, wdmg, minion, swing, addBuff, dash, moveDir, lob, ring, TAU, dist2, solidAt, SKILLS }; Object.assign(SKILLS, brRanged(K), brSupport1(K), brSupport2(K), brKeeper(K), brTycoon(K)); }
