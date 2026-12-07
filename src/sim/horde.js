@@ -6,7 +6,7 @@
 //       右下角一棟大型室內建築（外牆有幾扇大門、裡面是房間與 7 格寬的走廊、一區柱子停車場）。
 import { TILE, T_WALL, T_FLOOR, T_OBST } from './const.js';
 import { RNG, TAU, dist2 } from '../core/util.js';
-import { spawnEnemy, belt, lavaPool } from './enemy.js';
+import { spawnEnemy, belt, lavaPool, bogPool, smog } from './enemy.js';
 import { solidAt } from './levelgen.js';
 import { ENEMIES } from '../data/enemies.js';
 
@@ -25,7 +25,7 @@ export function buildHorde(stage, seed) {
   // ── 室內建築（右下角）：先保留範圍，街區不蓋在這裡 ──
   // 地圖型態：alley 後巷（預設）／arena 格鬥城（室內建築大很多）／plaza 塔前廣場（中央大廣場，塔在上方）
   const mk = stage.mapKind || 'alley';
-  const lk = { cold: 'alley', vault: 'arena', core: 'plaza', belt: 'alley', forge: 'arena', furnace: 'plaza' }[mk] || mk;      // 區域二、三的地圖沿用區域一的三種配置（貼圖另外換）
+  const lk = { cold: 'alley', vault: 'arena', core: 'plaza', belt: 'alley', forge: 'arena', furnace: 'plaza', ash: 'alley', swamp: 'arena', tower: 'plaza' }[mk] || mk;      // 區域二～四的地圖沿用區域一的三種配置（貼圖另外換）
   const B = lk === 'arena' ? { x0: Math.round(W * 0.42), y0: Math.round(H * 0.38), x1: W - 6, y1: H - 6 } : lk === 'plaza' ? { x0: Math.round(W * 0.3), y0: 6, x1: Math.round(W * 0.72), y1: Math.round(H * 0.36) } : { x0: Math.round(W * 0.6), y0: Math.round(H * 0.55), x1: W - 6, y1: H - 6 };
   const inBuilding = (x0, y0, x1, y1) => x1 > B.x0 - 6 && y1 > B.y0 - 6 && x0 < B.x1 + 6 && y0 < B.y1 + 6;
   // ── 中央廣場與出生點 ──
@@ -161,9 +161,17 @@ export class HordeCtl {
   hazards() {
     const W = this.W, L = this.L, mk = L.mapKind, sp = L.spawn;
     const nb = mk === 'belt' ? 9 : mk === 'furnace' ? 5 : 0, nl = mk === 'forge' ? 8 : mk === 'furnace' ? 5 : 0;
-    if (!nb && !nl) return;
+    const ns = mk === 'ash' ? 5 : mk === 'tower' ? 3 : 0, ng = mk === 'swamp' ? 10 : mk === 'tower' ? 4 : 0;      // 區域四：飄動的毒霧、毒沼
+    if (!nb && !nl && !ns && !ng) return;
     const R = new RNG((L.seed || 1) * 7 + 3), far = (x, y, d) => Math.hypot(x - sp.x, y - sp.y) > d;
     const open = (x, y) => x > 80 && y > 80 && x < L.pxW - 80 && y < L.pxH - 80 && !solidAt(L, x, y);
+    for (let i = 0; i < ns; i++) { const x = R.range(200, L.pxW - 200), y = R.range(200, L.pxH - 200), a = R.range(0, Math.PI * 2), v = R.range(30, 50); if (far(x, y, 400)) smog(W, x, y, R.range(110, 150), 1e6, Math.cos(a) * v, Math.sin(a) * v, 3 * W.dmgMul, 1); }
+    for (let i = 0, tries = 0; i < ng && tries < 400; tries++) {
+      const r = R.range(80, 120), x = R.range(100, L.pxW - 100), y = R.range(100, L.pxH - 100);
+      if (!far(x, y, 300) || !open(x, y) || !open(x - r, y) || !open(x + r, y) || !open(x, y - r) || !open(x, y + r)) continue;
+      if (W.zones.some((z) => z.kind === 'bx_bog' && Math.hypot(z.x - x, z.y - y) < 300)) continue;
+      bogPool(W, x, y, r, 3 * W.dmgMul, 1e6); i++;
+    }
     let n = 0;
     for (let tries = 0; n < nb && tries < 400; tries++) {
       const d = R.int(0, 3), a = d * Math.PI / 2, len = R.range(380, 600), x = R.range(100, L.pxW - 100), y = R.range(100, L.pxH - 100);

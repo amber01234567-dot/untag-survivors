@@ -6,7 +6,7 @@ import { buildLevel, moveBody, blocksShot, solidAt, FlowField } from './levelgen
 import { DIFFS } from '../data/chapters.js';
 import { ENEMIES } from '../data/enemies.js';
 import { makePlayer, updatePlayer, rollOptions, applyOption, bDmg, addBuff, recalc } from './player.js';
-import { spawnEnemy, updateEnemy, warn, iceFloor, burnFloor, belt, lavaPool } from './enemy.js';
+import { spawnEnemy, updateEnemy, warn, iceFloor, burnFloor, belt, lavaPool, toxFloor } from './enemy.js';
 import { StageCtl } from './stagectl.js';
 import { HordeCtl } from './horde.js';
 import { ACC, FOE, CHAPTER_EL, advMul, BEATS } from '../data/gear.js';
@@ -402,6 +402,12 @@ export class World {
       const x = e.x, y = e.y, dmg = e.dmg * 0.3;
       if (this.zones.length < 240) this.addZone({ kind: 'bx_dyn', team: 1, x, y, r: 56, delay: 0.85, dur: 0.9, tick: 9, dmg, once: true, pHit: 'burn', aux: 7, onStart: (W2) => { W2.addZone({ kind: 'bx_burst', team: 0, x, y, r: 95, dur: 0.5, aux: 7, upd() {} }); if (W2.rng.next() < 0.35) burnFloor(W2, x, y, 46, 2.5, dmg * 0.3); } });
     }
+    if (def.deathTox && !silent) toxFloor(this, e.x, e.y, 54, 4, e.dmg * 0.25);      // 毒桶蟲：桶子破了漏出一灘毒
+    if (def.reform && !e.reformed && !silent && this.zones.length < 240) {          // 灰燼鬼：被打散後在原地重新聚合一次（血量 60%）
+      const x = e.x, y = e.y, zn = e.zone, hd = e.horde;
+      this.addZone({ kind: 'bx_ashpuff', team: 0, x, y, r: 48, dur: 1.5, upd() {}, onEnd: (W2) => { if (W2.endT > 0 || W2.enemies.length > 300) return; const o = spawnEnemy(W2, def.id, x, y, { zone: zn, hpMul: 0.6 }); o.reformed = 1; o.horde = hd; } });
+    }
+    if (def.id === 'r4purifier') this.addZone({ kind: 'bx_splash', team: 0, x: e.x, y: e.y, r: 420, dur: 1.2, upd() {} });
     if (def.id === 'r3dragon') this.addZone({ kind: 'bx_smoke', team: 0, x: e.x, y: e.y, r: 420, dur: 2.5, upd() {} });      // 熔爐熄滅：標籤灰燼飄散
     if (def.id === 'r2statue') {                    // 打碎冰像：救出前代成員，封存者受到重創
       this.emit('t', e.x | 0, (e.y - 50) | 0, '救出了前代成員！', 2); this.emit('sh', 6);
@@ -457,6 +463,12 @@ export class World {
     else if (kind === 'slow') addBuff(p, 'r1slow', { t: 1.6, speed: -0.3 });
     else if (kind === 'ice') { if (!p.buffs.r2ice) { const l = Math.max(1, Math.hypot(p.in.mx, p.in.my)), sp = p.moving ? p.st.speed : 0; p.svx = p.in.mx / l * sp; p.svy = p.in.my / l * sp; } addBuff(p, 'r2ice', { t: 0.25 }); }      // 冰面：打滑（player.js 的移動改成有慣性）
     else if (kind === 'burn') { p.burn = Math.max(p.burnT > 0 ? p.burn : 0, p.st.maxHp * 0.006); p.burnT = Math.max(p.burnT || 0, 1.8); }      // 區域三：燒起來（每秒扣最大生命 0.6%，不會直接致死）
+    else if (kind === 'tox') {                       // 區域四：中毒，可以疊到 5 層（每層每秒扣最大生命 0.35%，不會直接致死）；中毒時受到的治療 −35%
+      if (!(p.burnT > 0) || !p.toxN) { p.toxN = 0; if (!p.toxTxt || this.time - p.toxTxt > 6) { p.toxTxt = this.time; this.emit('t', p.x | 0, (p.y - 60) | 0, '中毒！治療減少', 3); } }
+      p.toxN = Math.min(5, p.toxN + 1); p.burn = Math.max(p.burnT > 0 ? p.burn : 0, p.st.maxHp * 0.0035 * p.toxN); p.burnT = Math.max(p.burnT || 0, 3);
+    }
+    else if (kind === 'hug') { if (!p.buffs.r4hug) this.emit('t', p.x | 0, (p.y - 60) | 0, '被抱住了！', 3); addBuff(p, 'r4hug', { t: 1.2, speed: -0.45 }); }      // 廢棄人偶：抱住緩速
+    else if (kind === 'pull') { p.plx = a; p.ply = b; addBuff(p, 'r4pull', { t: 0.12 }); }      // 沼澤之母：被往她身邊拖（player.js）
     else if (kind === 'belt') { p.beltD = a; p.beltS = b || 130; addBuff(p, 'r3belt', { t: 0.12 }); }      // 輸送帶：往前送（player.js）
     else if (kind === 'err') { this.emit('t', p.x | 0, (p.y - 60) | 0, '錯誤！攻擊下降', 3); addBuff(p, 'r1err', { t: 5, dmg: -0.3 }); }
   }
@@ -474,7 +486,7 @@ export class World {
   }
   heal(p, amount, src, overheal) {
     if (p.down || p.gone) return;
-    amount *= (src ? src.st.heal : 1) * (p.st.healIn || 1);
+    amount *= (src ? src.st.heal : 1) * (p.st.healIn || 1) * (p.toxN && p.burnT > 0 ? 0.65 : 1);      // 區域四的中毒：治療減少
     const before = p.hp;
     p.hp = Math.min(p.st.maxHp, p.hp + amount);
     const done = p.hp - before, extra = amount - done;

@@ -190,7 +190,7 @@ E('r2priest', { name: '凍結祭司', hp: 430, speed: 64, dmg: 12, r: 18, xp: 20
 E('r2summoner', { name: '冰霧召喚機', hp: 620, speed: 38, dmg: 12, r: 21, xp: 22, ai: 'r2summoner', kbRes: 0.9 });         // 持續吐出冰晶蟲
 // 首領
 E('r2foreman', { name: '冷凍主管', hp: 40000, speed: 60, dmg: 30, r: 50, xp: 600, ai: 'boss_r2foreman', kbRes: 1, boss: true, aura: '#6fd6ff', fxc: 4 });
-E('r2indexer', { name: '霜晶索引者', hp: 50000, speed: 56, dmg: 32, r: 46, xp: 700, ai: 'boss_r2indexer', kbRes: 1, boss: true, fly: true, aura: '#b9a6ff', fxc: 5 });
+E('r2indexer', { name: '霜晶索引者', hp: 44000, speed: 56, dmg: 32, r: 46, xp: 700, ai: 'boss_r2indexer', kbRes: 1, boss: true, fly: true, aura: '#b9a6ff', fxc: 5 });
 E('r2keeper', { name: '封存者', hp: 62000, speed: 66, dmg: 34, r: 46, xp: 800, ai: 'boss_r2keeper', kbRes: 1, boss: true, aura: '#dff4ff', fxc: 6 });
 E('r2statue', { name: '前代成員冰像', hp: 900, speed: 0, dmg: 0, r: 26, xp: 6, ai: 'r2statue', kbRes: 1, structure: true });   // 封存者召喚：打碎能救出前代成員、削弱封存者
 // ───── 正式版區域三：焚化熔爐（Lv21–30，火屬性：打到你會燃燒）─────
@@ -211,3 +211,23 @@ E('r3xbow', { name: '鍛造弩手', hp: 420, speed: 66, dmg: 14, r: 18, xp: 20, 
 E('r3press', { name: '液壓工頭', hp: 46000, speed: 54, dmg: 36, r: 52, xp: 900, ai: 'boss_r3press', kbRes: 1, boss: true, aura: '#ffb347', fxc: 7 });
 E('r3giant', { name: '鍛造巨人', hp: 72000, speed: 50, dmg: 38, r: 54, xp: 1000, ai: 'boss_r3giant', kbRes: 1, boss: true, aura: '#ff6a2a', fxc: 7 });
 E('r3dragon', { name: '焚化之龍', hp: 86000, speed: 70, dmg: 40, r: 50, xp: 1200, ai: 'boss_r3dragon', kbRes: 1, boss: true, fly: true, aura: '#ffd84a', fxc: 7 });
+// ───── 正式版區域四：汙染荒地（Lv31–40，毒屬性：打到你會中毒，中毒時受到的治療減少）─────
+// 小怪
+E('r4drone', { name: '汙染執法無人機', hp: 34, speed: 62, dmg: 7, r: 14, xp: 2, ai: 'r4spray', fly: true });                 // 繞著玩家飛，噴「淨化劑」在地上留毒
+E('r4bug', { name: '毒桶蟲', hp: 34, speed: 56, dmg: 7, r: 15, xp: 2, ai: 'chase', deathTox: 1, kbRes: 0.3 });              // 死掉時桶子破裂，漏出一灘毒
+E('r4ash', { name: '灰燼鬼', hp: 28, speed: 64, dmg: 7, r: 14, xp: 2, ai: 'chase', fly: true, reform: 1 });                  // 被打散後會在原地重新聚合一次
+E('r4frog', { name: '毒泡蛙', hp: 28, speed: 70, dmg: 7, r: 14, xp: 2, ai: 'r4hop', kbRes: 0.3 });                           // 一跳一跳靠近，吐出慢速毒泡
+E('r4gnat', { name: '腐蝕蚊群', hp: 7, speed: 140, dmg: 4, r: 10, xp: 1, ai: 'swarm', fly: true, touchHit: 'tox' });         // 一大團一起移動
+E('r4slime', { name: '垃圾史萊姆', hp: 52, speed: 48, dmg: 8, r: 17, xp: 3, ai: 'chase', split: 'r4slimelet', splitN: 2, kbRes: 0.4 });
+E('r4slimelet', { name: '小垃圾史萊姆', hp: 16, speed: 82, dmg: 5, r: 11, xp: 1, ai: 'chase' });
+E('r4rat', { name: '變異鼠', hp: 18, speed: 108, dmg: 5, r: 11, xp: 1, ai: 'r4pack', touchHit: 'tox' });                    // 一群一群從地上的洞湧出來
+E('r4tent', { name: '沼澤觸手', hp: 60, speed: 0, dmg: 9, r: 16, xp: 3, ai: 'r4slap', kbRes: 1 });                          // 從水裡伸出，固定位置拍打
+E('r4doll', { name: '廢棄人偶', hp: 48, speed: 44, dmg: 6, r: 15, xp: 3, ai: 'chase', touchHit: 'hug', kbRes: 0.5 });        // 抱住玩家：大幅緩速
+// 精英
+E('r4mother', { name: '腐屍母體', hp: 700, speed: 44, dmg: 14, r: 22, xp: 24, ai: 'r4mother', kbRes: 0.9 });                 // 召喚型：持續生出變異鼠
+E('r4truck', { name: '汙染執法車', hp: 620, speed: 70, dmg: 18, r: 22, xp: 22, ai: 'r4truck', kbRes: 0.95 });                // 執法型：衝撞，沿路灑毒
+E('r4bomber', { name: '毒桶炸彈兵', hp: 480, speed: 62, dmg: 14, r: 18, xp: 22, ai: 'r4bomber', kbRes: 0.7 });               // 爆破型：丟毒桶
+// 首領
+E('r4colossus', { name: '灰燼巨像', hp: 44000, speed: 56, dmg: 42, r: 54, xp: 1300, ai: 'boss_r4colossus', kbRes: 1, boss: true, aura: '#c9c9b8', fxc: 1 });
+E('r4swamp', { name: '沼澤之母', hp: 60000, speed: 40, dmg: 44, r: 58, xp: 1400, ai: 'boss_r4swamp', kbRes: 1, boss: true, aura: '#b06bff', fxc: 1 });
+E('r4purifier', { name: '淨化者', hp: 50000, speed: 66, dmg: 46, r: 48, xp: 1600, ai: 'boss_r4purifier', kbRes: 1, boss: true, aura: '#9dff3c', fxc: 1 });

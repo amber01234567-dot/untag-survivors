@@ -160,6 +160,12 @@ export const SETS = [
     s2: { st: { cd: 0.05, crit: 0.03 } }, s4: { fx: [{ on: 'crit', k: 'nova', chance: 0.2, cd: 1, r: 100, mul: 0.8, stun: 0.5, color: 1 }] }, names: ['索引員冰冠', '檔案員長袍', '歸檔員長褲', '資料庫拖鞋', '冰晶索引卡'] },
   { id: 'r2core', region: 2, map: 'core', name: '解凍者', two: '最大生命 +6%，治療與護盾 +8%', four: '受傷時獲得 6% 生命的護盾（6 秒一次）；生命低於 30% 時受到的傷害 -20%',
     s2: { st: { hp: 0.06, heal: 0.08 } }, s4: { f: { lowDr: 0.2 }, fx: [{ on: 'hurt', k: 'shield', cd: 6, pct: 0.06 }] }, names: ['前代圍巾帽', '解凍者大衣', '封存庫戰術褲', '冰原行軍靴', '冷凍艙封條吊飾'] },
+  { id: 'r4ash', region: 4, map: 'ash', name: '拾荒者', two: '移動速度 +5%，撿取範圍 +15%', four: '擊殺時 12% 機率揚起一團灰燼毒霧（3 秒），持續傷害並緩速敵人',
+    s2: { st: { speed: 0.05, magnet: 0.15 } }, s4: { fx: [{ on: 'kill', k: 'cloud', chance: 0.12, cd: 0.5, r: 100, dur: 3, mul: 0.5 }] }, names: ['拾荒者防塵面罩', '灰燼斗篷', '補丁工作褲', '廢輪胎涼鞋', '加油站鑰匙圈'] },
+  { id: 'r4swamp', region: 4, map: 'swamp', name: '沼澤行者', two: '最大生命 +6%，護甲 +1', four: '受傷時 20% 機率在腳下冒出一片毒沼（4 秒），緩速並腐蝕周圍的敵人',
+    s2: { st: { hp: 0.06, armor: 1 } }, s4: { fx: [{ on: 'hurt', k: 'cloud', chance: 0.2, cd: 2, r: 130, dur: 4, mul: 0.6 }] }, names: ['蘆葦草帽', '防水連身雨衣', '涉水長褲', '沼澤長筒靴', '青蛙骨吊飾'] },
+  { id: 'r4tower', region: 4, map: 'tower', name: '淨水工', two: '傷害 +5%，治療與護盾 +6%', four: '每 7 秒放出一圈淨化水環，傷害並緩速周圍的敵人；對首領與精英傷害 +8%',
+    s2: { st: { dmg: 0.05, heal: 0.06 } }, s4: { f: { bossDmg: 0.08 }, fx: [{ on: 'tick', k: 'nova', cd: 7, r: 170, mul: 1.4, color: 1 }] }, names: ['淨水工防毒面具', '防護工作服', '防水吊帶褲', '絕緣工作靴', '閥門鑰匙'] },
   { id: 'r3belt', region: 3, map: 'belt', name: '產線工人', two: '傷害 +5%，移動速度 +4%', four: '擊殺時 12% 機率引爆燃料，炸傷並燒傷周圍的敵人',
     s2: { st: { dmg: 0.05, speed: 0.04 } }, s4: { fx: [{ on: 'kill', k: 'nova', chance: 0.12, cd: 0.4, r: 110, mul: 1.5, burn: 1 }] }, names: ['產線安全帽', '燃料工連身服', '防火工作褲', '鋼頭工作靴', '產線識別證'] },
   { id: 'r3forge', region: 3, map: 'forge', name: '鍛造師', two: '護甲 +1，暴擊傷害 +10%', four: '暴擊時 20% 機率敲出火焰震波，燒傷並暈眩周圍的敵人 0.4 秒',
@@ -233,6 +239,13 @@ const R_LOOSE = {
     shoes: [['鋼頭安全鞋', 'armor'], ['輸送帶滑行鞋', 'haste'], ['隔熱靴', 'speed'], ['鐵釘戰靴', 'critDmg']],
     acc: [['燒剩的標籤', 'dmg'], ['火星蟲琥珀', 'crit'], ['熔爐通行牌', 'drop'], ['煤炭幸運符', 'luk']],
   },
+  4: {
+    head: [['防毒面具', 'eres'], ['拾荒頭巾', 'magnet'], ['護目防塵鏡', 'crit'], ['蚊帳斗笠', 'dodge']],
+    top: [['橡膠防護衣', 'dr'], ['廢料桶背架', 'dmg'], ['灰燼斗篷', 'hp'], ['補丁皮夾克', 'armor']],
+    pants: [['涉水褲', 'eres'], ['輪胎護膝', 'armor'], ['迷彩工作褲', 'dodge'], ['多口袋拾荒褲', 'xp']],
+    shoes: [['雨鞋', 'armor'], ['廢胎跑鞋', 'speed'], ['沼澤蹼鞋', 'haste'], ['鐵釘鞋底', 'critDmg']],
+    acc: [['生鏽的閥門', 'dmg'], ['毒蛙琥珀', 'crit'], ['加油站集點卡', 'drop'], ['四葉幸運草（變異）', 'luk']],
+  },
 };
 // 精英專屬（必定稀有以上）與首領專屬（必定史詩以上）：[id, 怪物 id, 部位, 名稱, 固定詞綴, 特效, 說明]
 const R_ELITE = [
@@ -283,6 +296,21 @@ const R_BOSS = [
   ['b_r3dragon_acc', 'R3-15', 'acc', '焚化之龍的逆鱗', { st: { dmg: 0.12 } }, [{ on: 'tick', k: 'nova', cd: 5, r: 180, mul: 1.6, burn: 1 }], '傷害 +12%；每 5 秒噴出一圈龍炎，燒傷周圍的敵人'],
   ['b_r3dragon_top', 'R3-15', 'top', '標籤鱗甲', { st: { hp: 0.12 }, f: { bossDmg: 0.1 } }, [], '最大生命 +12%，對首領與精英傷害 +10%'],
   ['b_r3dragon_head', 'R3-15', 'head', '餘燼之角', { st: { crit: 0.05, cd: 0.06 } }, [{ on: 'hurt', k: 'invuln', chance: 0.1, cd: 8, t: 1 }], '暴擊率 +5%，技能冷卻 -6%；受傷時 10% 機率 1 秒無敵（8 秒一次）'],
+  ['e_r4mother_top', 'r4mother', 'top', '母體育兒袋', { st: { hp: 0.08 } }, [{ on: 'kill', k: 'cloud', chance: 0.1, cd: 0.6, r: 90, dur: 3, mul: 0.5 }], '最大生命 +8%；擊殺時 10% 機率留下一團毒霧'],
+  ['e_r4mother_acc', 'r4mother', 'acc', '瓶蓋王冠', { b: { drop: 0.06 }, st: { magnet: 0.1 } }, [], '掉寶率 +6%，撿取範圍 +10%'],
+  ['e_r4truck_shoes', 'r4truck', 'shoes', '執法車輪胎靴', { st: { speed: 0.06 } }, [{ on: 'hurt', k: 'nova', chance: 0.12, cd: 1.5, r: 140, mul: 1.4, kb: 360 }], '移動速度 +6%；受傷時 12% 機率撞開周圍的敵人'],
+  ['e_r4truck_head', 'r4truck', 'head', '警示燈頭盔', { st: { armor: 1 }, f: { dr: 0.03 } }, [], '護甲 +1，受到的傷害 -3%'],
+  ['e_r4bomber_acc', 'r4bomber', 'acc', '漏水的毒桶', { st: { dmg: 0.05 } }, [{ on: 'tick', k: 'cloud', cd: 8, r: 130, dur: 4, mul: 0.6 }], '傷害 +5%；每 8 秒在腳下打翻一桶毒（4 秒）'],
+  ['e_r4bomber_top', 'r4bomber', 'top', '防化衣', { el: { eres: 0.1 }, f: { dr: 0.03 } }, [], '屬性抗性 +10%，受到的傷害 -3%'],
+  ['b_r4colossus_acc', 'R4-5', 'acc', '巨像的灰燼核心', { st: { dmg: 0.1 } }, [{ on: 'kill', k: 'stack', cd: 0, max: 10, t: 8, dmg: 0.02 }], '傷害 +10%；擊殺時傷害 +2%，最多疊 10 層（8 秒）'],
+  ['b_r4colossus_top', 'R4-5', 'top', '灰燼重鎧', { st: { hp: 0.1, armor: 2 } }, [], '最大生命 +10%，護甲 +2'],
+  ['b_r4colossus_shoes', 'R4-5', 'shoes', '灰燼散步鞋', { st: { speed: 0.06 } }, [{ on: 'hurt', k: 'invuln', chance: 0.1, cd: 10, t: 0.8 }], '移動速度 +6%；受傷時 10% 機率化成灰 0.8 秒無敵（10 秒一次）'],
+  ['b_r4swamp_acc', 'R4-10', 'acc', '沼澤之母的眼珠', { st: { crit: 0.05 } }, [{ on: 'crit', k: 'cloud', chance: 0.2, cd: 0.8, r: 100, dur: 3, mul: 0.6 }], '暴擊率 +5%；暴擊時 20% 機率噴出一團毒霧'],
+  ['b_r4swamp_pants', 'R4-10', 'pants', '苔蘚纏腿', { f: { dr: 0.05 }, st: { hp: 0.05 } }, [], '受到的傷害 -5%，最大生命 +5%'],
+  ['b_r4swamp_head', 'R4-10', 'head', '觸手髮飾', { st: { cd: 0.06 } }, [{ on: 'tick', k: 'meteor', cd: 6, r: 130, mul: 2.2, stun: 0.5 }], '技能冷卻 -6%；每 6 秒從地下拍出一根觸手，暈眩敵人 0.5 秒'],
+  ['b_r4purifier_acc', 'R4-15', 'acc', '淨化者的噴嘴', { st: { dmg: 0.12 } }, [{ on: 'tick', k: 'cloud', cd: 5, r: 170, dur: 3, mul: 0.7 }], '傷害 +12%；每 5 秒噴出一圈淨化劑，腐蝕周圍的敵人'],
+  ['b_r4purifier_top', 'R4-15', 'top', '全罩式防護衣', { st: { hp: 0.12 }, el: { eres: 0.1 }, f: { bossDmg: 0.1 } }, [], '最大生命 +12%，屬性抗性 +10%，對首領與精英傷害 +10%'],
+  ['b_r4purifier_head', 'R4-15', 'head', '綠色護目面罩', { st: { crit: 0.05, heal: 0.08 } }, [{ on: 'hurt', k: 'heal', chance: 0.12, cd: 6, pct: 0.08 }], '暴擊率 +5%，治療與護盾 +8%；受傷時 12% 機率回復 8% 生命（6 秒一次）'],
 ];
 export const BASES = [];
 for (const slot of ESLOT_IDS) LOOSE[slot].forEach(([name, fix], i) => BASES.push({ id: `l_${slot}${i}`, kind: 'loose', slot, name, fix }));
@@ -306,7 +334,7 @@ export function pickRegionBase(rng, region, map, elites) {
   return pool[Math.floor(rng() * pool.length)];
 }
 export const regionNoEl = regionDrop;
-const REGION_EL = { 2: 'ice', 3: 'fire' };
+const REGION_EL = { 2: 'ice', 3: 'fire', 4: 'poison' };
 
 // ── 裝備等級：跟著章節走（第 1 章約 2 級、第 27 章 40 級），困難 +2、地獄 +4 ──
 export const stageIlv = (chapter, diff) => Math.min(ILV_MAX, Math.round(2 + (chapter - 1) * 38 / 26) + (diff | 0) * 2);

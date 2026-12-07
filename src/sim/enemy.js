@@ -1471,6 +1471,189 @@ const AI = {
     } else if (m === 4) { ai.spin = 2.4 + ph * 0.4; ai.dir = ai.n % 2 ? 1 : -1; W.emit('t', e.x | 0, (e.y - e.r * 3) | 0, '標籤風暴！', 3); }
     else { for (let i = 0; i < 6 + ph * 2; i++) summon(W, e, 'r3spark', i * 0.8, 110); if (ph >= 2) summon(W, e, 'r3fpriest', ai.n, 230); else summon(W, e, 'r3dog', ai.n, 200); }
   },
+  // ───── 區域四：汙染荒地 ─────
+  // 汙染執法無人機：繞著玩家飛，每隔一陣子朝玩家噴一道「淨化劑」，落點留下一灘毒
+  r4spray(W, e, dt, sp) {
+    if (!e.tgt) return wander(W, e, dt, sp);
+    const ai = e.ai, p = e.tgt;
+    if (e.st === 1) { ai.w -= dt; if (ai.w <= 0) e.st = 0; return; }
+    strafe(W, e, dt, sp, p, 150, 260);
+    ai.cd = (ai.cd === undefined ? W.rng.range(1, 3) : ai.cd) - dt;
+    if (ai.cd > 0 || Math.hypot(p.x - e.x, p.y - e.y) > 280) return;
+    ai.cd = W.rng.range(3.2, 4.2); e.st = 1; ai.w = 0.9;
+    const a = Math.atan2(p.y - e.y, p.x - e.x);
+    spray(W, e.x, e.y, a, 150, 56, 0.55, 0.5, e.dmg * 0.22);
+    toxFloor(W, e.x + Math.cos(a) * 110, e.y + Math.sin(a) * 110, 46, 3, e.dmg * 0.18);
+  },
+  // 毒泡蛙：一跳一跳地靠近；每跳四下吐一顆慢速毒泡
+  r4hop(W, e, dt, sp) {
+    if (!e.tgt) return wander(W, e, dt, sp);
+    const ai = e.ai, p = e.tgt, a = Math.atan2(p.y - e.y, p.x - e.x);
+    e.face = Math.cos(a) > 0 ? 1 : -1;
+    ai.cd = (ai.cd === undefined ? W.rng.range(0.3, 1.4) : ai.cd) - dt;
+    if (ai.cd > 0) return;
+    ai.cd = 1.3; ai.n = (ai.n || 0) + 1;
+    if (ai.n % 4 === 0 && Math.hypot(p.x - e.x, p.y - e.y) < 300) { shootAt(W, e, 'b_bubble', a, 120, e.dmg * 0.45, { pHit: 'tox', r: 13, life: 4.5 }); }
+    e.kx = Math.cos(a) * sp * 4.2; e.ky = Math.sin(a) * sp * 4.2;
+  },
+  // 變異鼠：第一次行動時常常從同一個洞再鑽出 3～4 隻同伴，整群一起蛇行包過來
+  r4pack(W, e, dt, sp) {
+    const ai = e.ai;
+    if (!ai.c) {
+      ai.c = 1;
+      if (W.rng.next() < 0.15 && W.enemies.length < 290) for (let i = 0; i < 2 + (W.rng.next() < 0.5 ? 1 : 0); i++) { const x = e.x + W.rng.range(-30, 30), y = e.y + W.rng.range(-30, 30); if (solidAt(W.L, x, y)) continue; const o = spawnEnemy(W, e.def.id, x, y, { zone: e.zone }); o.ai.c = 1; o.horde = e.horde; }
+    }
+    AI.swarm(W, e, dt, sp);
+  },
+  // 沼澤觸手：固定不動；玩家走進範圍就在玩家腳下預警，從地裡拍下來
+  r4slap(W, e, dt) {
+    const ai = e.ai, p = e.tgt;
+    ai.cd = (ai.cd === undefined ? W.rng.range(0.5, 2) : ai.cd) - dt;
+    if (!p) return;
+    e.face = p.x > e.x ? 1 : -1;
+    if (ai.cd > 0 || Math.hypot(p.x - e.x, p.y - e.y) > 230) return;
+    ai.cd = 3;
+    tentacle(W, p.x, p.y, 62, 0.95, e.dmg * 1.1);
+  },
+  // 腐屍母體（精英）：慢慢逼近，每 4 秒生出一窩變異鼠；每第二次改成吐一圈毒泡、腳下留毒
+  r4mother(W, e, dt, sp) {
+    if (!e.tgt) return wander(W, e, dt, sp);
+    const ai = e.ai, p = e.tgt;
+    if (e.st === 1) { ai.w -= dt; if (ai.w <= 0) e.st = 0; return; }
+    seek(W, e, dt, sp, p.x, p.y);
+    ai.cd = (ai.cd === undefined ? 2 : ai.cd) - dt;
+    if (ai.cd > 0) return;
+    ai.cd = 4; ai.n = (ai.n || 0) + 1; e.st = 1; ai.w = 0.7;
+    if (ai.n % 2) { W.emit('t', e.x | 0, (e.y - e.r * 3) | 0, '孩子們！', 1); if (W.enemies.length < 270) for (let i = 0; i < 4; i++) summon(W, e, 'r4rat', i * TAU / 4 + ai.n, 60); }
+    else { ringShot(W, e, 'b_bubble', 10, 130, e.dmg * 0.45, ai.n * 0.3, 'tox'); toxFloor(W, e.x, e.y, 90, 4, e.dmg * 0.2); fxZone(W, 'bx_splash', e.x, e.y, 150, 0.6); }
+  },
+  // 汙染執法車（精英）：蓄力後直線衝撞，沿路灑下毒；撞完向四周噴一圈毒泡
+  r4truck(W, e, dt, sp) {
+    if (!e.tgt) return wander(W, e, dt, sp);
+    const ai = e.ai, p = e.tgt;
+    if (e.st === 2) { ai.trail = (ai.trail || 0) - dt; if (ai.trail <= 0) { ai.trail = 0.16; toxFloor(W, e.x, e.y, 44, 3.5, e.dmg * 0.16); } }
+    if (dashStep(W, e, dt, 880, () => { W.emit('sh', 4); fxZone(W, 'bx_splash', e.x, e.y, 140, 0.6); ringShot(W, e, 'b_bubble', 8, 150, e.dmg * 0.4, W.rng.range(0, 1), 'tox'); })) return;
+    seek(W, e, dt, sp, p.x, p.y);
+    ai.cd = (ai.cd === undefined ? 2 : ai.cd) - dt;
+    if (ai.cd > 0 || Math.hypot(p.x - e.x, p.y - e.y) > 560) return;
+    ai.cd = 3.6; W.emit('t', e.x | 0, (e.y - e.r * 3) | 0, '執法！', 1); startDash(W, e, 0.75, 520);
+  },
+  // 毒桶炸彈兵（精英）：保持距離，朝玩家丟毒桶；每第三次一次丟三桶
+  r4bomber(W, e, dt, sp) {
+    if (!e.tgt) return wander(W, e, dt, sp);
+    const ai = e.ai, p = e.tgt;
+    if (e.st === 1) { ai.w -= dt; if (ai.w <= 0) e.st = 0; return; }
+    strafe(W, e, dt, sp, p, 260, 400);
+    ai.cd = (ai.cd === undefined ? 2 : ai.cd) - dt;
+    if (ai.cd > 0) return;
+    ai.cd = 3.3; ai.n = (ai.n || 0) + 1; e.st = 1; ai.w = 0.5;
+    W.emit('t', e.x | 0, (e.y - e.r * 3) | 0, ai.n % 3 ? '毒桶！' : '一次三桶！', 1);
+    if (ai.n % 3 === 0) for (let i = 0; i < 3; i++) barrel(W, e, p.x + (i ? W.rng.range(-120, 120) : 0), p.y + (i ? W.rng.range(-120, 120) : 0), 90, 1.2 + i * 0.15, e.dmg * 0.9);
+    else barrel(W, e, p.x, p.y, 110, 1.25, e.dmg * 1.1);
+  },
+  // ── 首領：灰燼巨像（灰燼平原）──
+  //   灰燼巨拳（每位玩家頭上砸下）、散成灰雲（高速追上，到了再重組炸開）、灰燼風暴（飄動的毒霧＋旋轉灰燼彈）、叫灰燼鬼。半血後招式加量
+  boss_r4colossus(W, e, dt, sp) {
+    const ai = e.ai, p2 = e.hp < e.maxHp * 0.5;
+    if (!e.tgt) return;
+    const p = e.tgt;
+    runQ(ai, dt);
+    if (p2 && !ai.p2) { ai.p2 = 1; ai.cd = 1.6; W.emit('bn', '灰燼風暴', 'ASH STORM', 3); W.emit('sh', 12); fxZone(W, 'bx_ashpuff', e.x, e.y, 460, 1.0); ringShot(W, e, 'b_ash', 22, 200, e.dmg * 0.45, 0, 'tox'); for (let i = 0; i < 4; i++) smog(W, e.x + Math.cos(i * 1.57) * 380, e.y + Math.sin(i * 1.57) * 380, 120, 14, Math.cos(i * 1.57 + 1.57) * 40, Math.sin(i * 1.57 + 1.57) * 40, e.dmg * 0.18, 1); }
+    if (ai.cloud > 0) {                                   // 灰雲狀態：移動很快、身後留下毒霧；時間到在原地重組炸開
+      ai.cloud -= dt; ai.ct = (ai.ct || 0) - dt;
+      seek(W, e, dt, sp * 3.2, p.x, p.y);
+      if (ai.ct <= 0) { ai.ct = 0.3; fxZone(W, 'bx_ashpuff', e.x, e.y, 120, 0.9); }
+      if (ai.cloud <= 0) { e.st = 1; ai.w = 1.2; W.emit('t', e.x | 0, (e.y - e.r * 3) | 0, '重組！', 3); bwarn(W, e.x, e.y, p2 ? 270 : 230, 0.8, e.dmg * 1.6, 1, 11); ai.q.push({ t: 0.8, fn: () => ringShot(W, e, 'b_ash', p2 ? 18 : 12, 210, e.dmg * 0.45, ai.n * 0.2, 'tox') }); }
+      return;
+    }
+    if (e.st === 1) { ai.w -= dt; if (ai.w <= 0) e.st = 0; return; }
+    seek(W, e, dt, sp * (p2 ? 1.15 : 1), p.x, p.y);
+    ai.cd = (ai.cd === undefined ? 2.4 : ai.cd) - dt;
+    if (ai.cd > 0) return;
+    ai.cd = p2 ? 2.9 : 3.6; ai.n = (ai.n || 0) + 1;
+    const m = ai.n % 4;
+    if (m === 1) {                                        // 灰燼巨拳：每位玩家頭上砸下（二階段連三下）
+      W.emit('t', e.x | 0, (e.y - e.r * 3) | 0, '灰燼巨拳！', 3);
+      for (let k = 0; k < (p2 ? 3 : 2); k++) ai.q.push({ t: k ? 0.55 : 0, fn: () => { for (const q of W.alive()) fist(W, q.x + (k ? W.rng.range(-60, 60) : 0), q.y + (k ? W.rng.range(-60, 60) : 0), 120, 1.1, e.dmg * 1.5); } });
+    } else if (m === 2) { ai.cloud = p2 ? 2.6 : 2.0; W.emit('t', e.x | 0, (e.y - e.r * 3) | 0, '身體散開了……', 3); fxZone(W, 'bx_ashpuff', e.x, e.y, 260, 1.0); }
+    else if (m === 3) {                                   // 灰燼風暴：飄過場地的毒霧＋旋轉的灰燼彈
+      W.emit('t', e.x | 0, (e.y - e.r * 3) | 0, '灰燼風暴！', 3);
+      for (const q of W.alive()) for (let i = 0; i < (p2 ? 3 : 2); i++) { const a = W.rng.range(0, TAU), d = W.rng.range(260, 380); smog(W, q.x + Math.cos(a) * d, q.y + Math.sin(a) * d, 100, 9, -Math.cos(a) * 55, -Math.sin(a) * 55, e.dmg * 0.18); }
+      for (let k = 0; k < 4; k++) ai.q.push({ t: k ? 0.35 : 0.3, fn: () => ringShot(W, e, 'b_ash', 9, 190, e.dmg * 0.42, ai.n + k * 0.35, 'tox') });
+    } else { W.emit('t', e.x | 0, (e.y - e.r * 3) | 0, '從灰裡站起來吧。', 3); for (let i = 0; i < (p2 ? 7 : 5); i++) summon(W, e, 'r4ash', i * TAU / (p2 ? 7 : 5) + ai.n, 160); if (p2) summon(W, e, 'r4bomber', ai.n, 240); }
+  },
+  // ── 首領：沼澤之母（腐蝕沼澤）──
+  //   觸手從玩家腳下連續拍出、拖進沼澤（把玩家往身邊拉再咬下去）、毒泡彈幕、地上冒出毒沼、叫青蛙與觸手。半血後招式加量
+  boss_r4swamp(W, e, dt, sp) {
+    const ai = e.ai, p2 = e.hp < e.maxHp * 0.5;
+    if (!e.tgt) return;
+    const p = e.tgt;
+    runQ(ai, dt);
+    if (p2 && !ai.p2) { ai.p2 = 1; ai.cd = 1.6; W.emit('bn', '沼澤翻騰', 'THE BOG RISES', 3); W.emit('sh', 12); fxZone(W, 'bx_splash', e.x, e.y, 420, 0.9); for (let i = 0; i < 6; i++) { const a = i * TAU / 6 + 0.5; bogPool(W, e.x + Math.cos(a) * 340, e.y + Math.sin(a) * 340, 100, e.dmg * 0.14, 40); } }
+    if (ai.pull > 0) {                                    // 拖進沼澤：附近的玩家被往身邊拉，結束時咬下去
+      ai.pull -= dt;
+      for (const q of W.alive()) { const dx = e.x - q.x, dy = e.y - q.y, d = Math.hypot(dx, dy) || 1; if (d < 820 && d > e.r + 30) W.playerDebuff(q, 'pull', dx / d * (p2 ? 135 : 115), dy / d * (p2 ? 135 : 115)); }
+      if (ai.pull <= 0) { e.st = 1; ai.w = 1.0; bwarn(W, e.x, e.y, p2 ? 250 : 210, 0.01, e.dmg * 1.7, 1, 12); fxZone(W, 'bx_splash', e.x, e.y, 300, 0.7); }
+      return;
+    }
+    if (e.st === 1) { ai.w -= dt; if (ai.w <= 0) e.st = 0; return; }
+    seek(W, e, dt, sp * (p2 ? 1.15 : 1), p.x, p.y);
+    ai.cd = (ai.cd === undefined ? 2.4 : ai.cd) - dt;
+    if (ai.cd > 0) return;
+    ai.cd = p2 ? 3.0 : 3.7; ai.n = (ai.n || 0) + 1;
+    const m = ai.n % 4;
+    if (m === 1) {                                        // 觸手：在每位玩家腳下連拍三次（二階段四次，且首領身邊一圈也會冒出來）
+      W.emit('t', e.x | 0, (e.y - e.r * 3) | 0, '觸手！', 3);
+      for (let k = 0; k < (p2 ? 4 : 3); k++) ai.q.push({ t: k ? 0.5 : 0, fn: () => { for (const q of W.alive()) tentacle(W, q.x + (k ? W.rng.range(-40, 40) : 0), q.y + (k ? W.rng.range(-40, 40) : 0), 85, 1.0, e.dmg * 1.3); } });
+      if (p2) for (let i = 0; i < 8; i++) { const a = i * TAU / 8 + ai.n; tentacle(W, e.x + Math.cos(a) * 230, e.y + Math.sin(a) * 230, 85, 1.2, e.dmg * 1.3); }
+    } else if (m === 2) {                                 // 拖進沼澤（拉 2.2 秒；身邊先出現咬合預警）
+      ai.pull = 2.2; W.emit('t', e.x | 0, (e.y - e.r * 3) | 0, '過來……沉下去吧。', 3);
+      W.addZone({ kind: 'bx_warn', team: 1, x: e.x, y: e.y, r: p2 ? 250 : 210, delay: 99, dur: 2.2, tick: 9, dmg: 0, aux: 1, upd(W2, z) { z.x = e.x; z.y = e.y; } });
+    } else if (m === 3) {                                 // 毒泡彈幕：三波扇形毒泡，地上冒出毒沼
+      W.emit('t', e.x | 0, (e.y - e.r * 3) | 0, '毒泡！', 3);
+      for (let k = 0; k < 3; k++) ai.q.push({ t: k ? 0.45 : 0.2, fn: () => { const a = Math.atan2(p.y - e.y, p.x - e.x); for (let i = -3; i <= 3; i++) shootAt(W, e, 'b_bubble', a + i * 0.2 + (k % 2) * 0.1, 150, e.dmg * 0.48, { pHit: 'tox', r: 14, life: 5 }); } });
+      for (const q of W.alive()) bogPool(W, q.x + W.rng.range(-90, 90), q.y + W.rng.range(-90, 90), 80, e.dmg * 0.14, 12);
+    } else { W.emit('t', e.x | 0, (e.y - e.r * 3) | 0, '孩子們，起來。', 3); for (let i = 0; i < (p2 ? 6 : 4); i++) summon(W, e, 'r4frog', i * 1.2, 150); for (let i = 0; i < (p2 ? 3 : 2); i++) summon(W, e, 'r4tent', i * 2.1 + ai.n, 260); }
+  },
+  // ── 首領：淨化者（汙水處理塔，區域四最終首領，三階段）──
+  //   噴灑掃射、淨化環（毒區由外往內一圈圈縮，留一個缺口）、毒桶連投、灑毒衝刺、叫無人機與執法車。60% / 30% 換階段：整片地面變毒、只剩幾塊安全區
+  boss_r4purifier(W, e, dt, sp) {
+    const ai = e.ai, hpP = e.hp / e.maxHp, ph = hpP < 0.3 ? 3 : hpP < 0.6 ? 2 : 1;
+    if (!e.tgt) return;
+    const p = e.tgt, d = Math.hypot(p.x - e.x, p.y - e.y) || 1;
+    runQ(ai, dt);
+    if (ph !== (ai.ph || 1)) {
+      ai.ph = ph; ai.cd = 2.4; W.emit('sh', 14); W.emit('bn', ph === 2 ? '全面淨化' : '最終淨化', 'PHASE ' + ph, 3);
+      bwarn(W, e.x, e.y, 300, 1.1, e.dmg * 1.5, 1, 14);
+      ai.q.push({ t: 1.1, fn: () => { fxZone(W, 'bx_splash', e.x, e.y, 560, 0.9); ringShot(W, e, 'b_bubble', 20, 170, e.dmg * 0.45, 0, 'tox'); for (let i = 0; i < 10; i++) { const a = i * TAU / 10 + ph, r = 230 + (i % 2) * 230; toxFloor(W, e.x + Math.cos(a) * r, e.y + Math.sin(a) * r, 120, 7 + ph * 2, e.dmg * 0.2); } } });
+    }
+    if (ai.sw > 0) {                                      // 噴灑掃射：大範圍毒霧由一側掃到另一側
+      ai.sw -= dt; ai.bt = (ai.bt || 0) - dt;
+      const k = 1 - ai.sw / ai.swL, a = ai.ba + (k - 0.5) * 1.9 * ai.bd;
+      if (ai.bt <= 0) { ai.bt = 0.09; shootAt(W, e, 'b_spray', a + W.rng.range(-0.07, 0.07), 300, e.dmg * 0.42, { pHit: 'tox', r: 13, life: 1.6 }); if (W.rng.next() < 0.18) toxFloor(W, e.x + Math.cos(a) * W.rng.range(150, 380), e.y + Math.sin(a) * W.rng.range(150, 380), 52, 4, e.dmg * 0.18); }
+      e.face = Math.cos(a) > 0 ? 1 : -1;
+      return;
+    }
+    if (e.st === 2) { ai.trail = (ai.trail || 0) - dt; if (ai.trail <= 0) { ai.trail = 0.14; toxFloor(W, e.x, e.y, 58, 4, e.dmg * 0.2); } }
+    if (dashStep(W, e, dt, 1100, () => { W.emit('sh', 8); fxZone(W, 'bx_splash', e.x, e.y, 220, 0.6); ringShot(W, e, 'b_bubble', 10, 170, e.dmg * 0.42, ai.n * 0.2, 'tox'); if (ai.chain > 0) { ai.chain--; startDash(W, e, 0.45); } })) return;
+    if (e.st === 1) { if (ai.w > 0 && !ai.dashing) { ai.w -= dt; if (ai.w <= 0) e.st = 0; } return; }
+    if (d > 340) seek(W, e, dt, sp * (1 + (ph - 1) * 0.1), p.x, p.y); else if (d < 180) moveBody(W.L, e, (e.x - p.x) / d * sp * 0.5 * dt, (e.y - p.y) / d * sp * 0.5 * dt, e.r * 0.6);
+    e.face = p.x > e.x ? 1 : -1;
+    ai.cd = (ai.cd === undefined ? 2.4 : ai.cd) - dt;
+    if (ai.cd > 0) return;
+    ai.cd = ph === 3 ? 2.5 : ph === 2 ? 3.0 : 3.5; ai.n = (ai.n || 0) + 1;
+    const m = ai.n % 5;
+    if (m === 1) { ai.swL = ai.sw = 1.6 + ph * 0.4; ai.ba = Math.atan2(p.y - e.y, p.x - e.x); ai.bd = ai.n % 2 ? 1 : -1; W.emit('t', e.x | 0, (e.y - e.r * 3) | 0, '淨化噴灑！', 3); }
+    else if (m === 2) {                                   // 淨化環：以首領為中心，毒環一圈一圈由外往內縮，每圈留一個缺口
+      W.emit('t', e.x | 0, (e.y - e.r * 3) | 0, '淨化環！', 3);
+      const cx = e.x, cy = e.y;
+      for (let k = 0; k < 2 + ph; k++) ai.q.push({ t: k ? 0.9 : 0.1, fn: () => purgeRing(W, cx, cy, 520 - k * 110, 70, W.rng.range(0, TAU), 1.3, e.dmg * 1.2) });
+    } else if (m === 3) {                                 // 毒桶連投：每位玩家身邊接連落下毒桶
+      W.emit('t', e.x | 0, (e.y - e.r * 3) | 0, '廢料投放！', 3);
+      for (let k = 0; k < 2 + ph; k++) ai.q.push({ t: k ? 0.4 : 0, fn: () => { for (const q of W.alive()) barrel(W, e, q.x + W.rng.range(-130, 130), q.y + W.rng.range(-130, 130), 95, 1.15, e.dmg * 1.2); } });
+    } else if (m === 4) { ai.chain = ph - 1; startDash(W, e, 0.75); W.emit('t', e.x | 0, (e.y - e.r * 3) | 0, '消毒衝刺！', 3); }
+    else { W.emit('t', e.x | 0, (e.y - e.r * 3) | 0, '清除汙染源。', 3); for (let i = 0; i < 3 + ph * 2; i++) summon(W, e, 'r4drone', i * 0.9, 140); if (ph >= 2) summon(W, e, 'r4truck', ai.n, 240); else summon(W, e, 'r4bug', ai.n, 180); }
+  },
 };
 
 // 沙蟲女王：潛入沙中，在某位玩家腳下預警後破土
@@ -1547,6 +1730,58 @@ function strafe(W, e, dt, sp, p, near, far) {
   else if (d < near) { const s = e.id % 2 ? 1 : -1; moveBody(W.L, e, (-(p.y - e.y) / d * s * 0.8 - (p.x - e.x) / d * 0.35) * sp * dt, ((p.x - e.x) / d * s * 0.8 - (p.y - e.y) / d * 0.35) * sp * dt, e.r * 0.6); }
   else { const s = e.id % 2 ? 1 : -1; moveBody(W.L, e, -(p.y - e.y) / d * s * 0.5 * sp * dt, (p.x - e.x) / d * s * 0.5 * sp * dt, e.r * 0.6); }
   e.face = p.x > e.x ? 1 : -1;
+}
+// ── 區域四的共用招式 ──
+// 毒地：短暫預警後冒出一灘毒，站在上面每 0.5 秒受傷並中毒（場上區域太多時就不再生成）
+export function toxFloor(W, x, y, r, dur, dmg) {
+  if (W.zones.length > 260 || solidAt(W.L, x, y)) return null;
+  return W.addZone({ kind: 'bx_tox', team: 1, x, y, r, delay: 0.35, dur: dur + 0.35, tick: 0.5, dmg, pHit: 'tox' });
+}
+// 毒沼：較大、會讓人走不動的沼澤（地圖機關用 dur 很長；首領也會冒出短暫的）
+export function bogPool(W, x, y, r, dmg, dur) {
+  if (W.zones.length > 260 || solidAt(W.L, x, y)) return null;
+  return W.addZone({ kind: 'bx_bog', team: 1, x, y, r, delay: dur > 1e5 ? 0 : 0.5, dur: dur || 1e6, tick: 0.5, dmg, pHit: 'tox', slowP: 0.35 });
+}
+// 毒霧：會慢慢飄動的一團霧；wrap = 1 時碰到地圖邊緣會反彈（地圖機關，一直存在）
+export function smog(W, x, y, r, dur, vx, vy, dmg, wrap) {
+  if (W.zones.length > 260) return null;
+  return W.addZone({ kind: 'bx_smog', team: 1, x, y, r, delay: 0.6, dur, tick: 0.5, dmg, pHit: 'tox', upd(W2, z, dt) {
+    z.x += vx * dt; z.y += vy * dt;
+    if (z.t >= z.delay) { z.tk -= dt; if (z.tk <= 0) { z.tk += z.tick; W2.zoneTick(z); } }      // 有 upd 的區域不會自動結算傷害，這裡自己算
+    if (wrap) { if (z.x < 80 || z.x > W2.L.pxW - 80) { vx = -vx; z.x = Math.max(80, Math.min(W2.L.pxW - 80, z.x)); } if (z.y < 80 || z.y > W2.L.pxH - 80) { vy = -vy; z.y = Math.max(80, Math.min(W2.L.pxH - 80, z.y)); } }
+  } });
+}
+// 噴灑：短距離的毒霧錐
+function spray(W, x, y, a, len, w, delay, dur, dmg) { if (W.zones.length > 260) return null; return W.addZone({ kind: 'bx_spray', team: 1, x, y, a, len, w, delay, dur: delay + dur, tick: 0.35, dmg, pHit: 'tox', aux: 1 }); }
+// 毒桶：丟出去（預警圈）落地破裂，留下一灘毒
+function barrel(W, e, x, y, r, delay, dmg) {
+  if (solidAt(W.L, x, y)) return null;
+  return W.addZone({ kind: 'bx_barrel', team: 1, x, y, r, delay, dur: delay + 0.3, tick: 9, dmg, once: true, pHit: 'tox', aux: 1, sx: e.x, sy: e.y,
+    onStart: (W2) => { W2.emit('sh', Math.min(8, 3 + r / 30)); fxZone(W2, 'bx_splash', x, y, r * 1.5, 0.6); toxFloor(W2, x, y, r * 0.8, 4.5, dmg * 0.18); } });
+}
+// 觸手：腳下預警後從地裡竄出拍下
+function tentacle(W, x, y, r, delay, dmg) {
+  if (solidAt(W.L, x, y) || W.zones.length > 260) return null;
+  return W.addZone({ kind: 'bx_tent', team: 1, x, y, r, delay, dur: delay + 0.8, tick: 9, dmg, once: true, pHit: 'tox', aux: 1,
+    onStart: (W2) => { W2.emit('sh', 4); fxZone(W2, 'bx_splash', x, y, r * 1.3, 0.5); } });
+}
+// 灰燼巨拳：從天而降砸在地上，炸出灰雲
+function fist(W, x, y, r, delay, dmg) {
+  if (solidAt(W.L, x, y)) return null;
+  return W.addZone({ kind: 'bx_afist', team: 1, x, y, r, delay, dur: delay + 0.9, tick: 9, dmg, once: true, aux: 1,
+    onStart: (W2) => { W2.emit('sh', 8); fxZone(W2, 'bx_crack', x, y, r * 0.9, 2.2); fxZone(W2, 'bx_ashpuff', x, y, r * 1.4, 0.9); } });
+}
+// 淨化環：圓環形的毒區（r 內緣到 r + w 外緣），gap 方向留一個缺口可以躲
+function purgeRing(W, x, y, r, w, gap, delay, dmg) {
+  return W.addZone({ kind: 'bx_ring', team: 1, x, y, r: r + w, w, a: gap, delay, dur: delay + 0.5, tick: 9, dmg: 0, aux: 1,
+    upd: (W2, z) => {
+      if (z.started || z.t < z.delay) return;
+      z.started = true; W2.emit('sh', 6);
+      for (const p of W2.alive()) {
+        const d = Math.hypot(p.x - x, p.y - y), da = Math.abs(((Math.atan2(p.y - y, p.x - x) - gap) % TAU + TAU * 1.5) % TAU - Math.PI);
+        if (d >= r - 14 && d <= r + w + 14 && da > 0.42) { W2.damagePlayer(p, dmg); W2.playerDebuff(p, 'tox'); W2.playerDebuff(p, 'tox'); }
+      }
+    } });
 }
 export function warn(W, x, y, r, delay, dmg) { return W.addZone({ kind: 'e_warn', team: 1, x, y, r, delay, dur: delay + 0.2, tick: 9, dmg, once: true }); }
 function summon(W, e, id, a, d) { const x = e.x + Math.cos(a) * d, y = e.y + Math.sin(a) * d; if (!solidAt(W.L, x, y) && W.enemies.length < 260) spawnEnemy(W, id, x, y, { zone: e.zone, noDrop: false }); }

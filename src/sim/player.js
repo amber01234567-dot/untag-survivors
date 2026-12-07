@@ -138,7 +138,7 @@ export function updatePlayer(W, p, dt) {
   if (p.rootCd > 0) p.rootCd -= dt;
   if (p.shockCd > 0) p.shockCd -= dt;
   if (p.es && p.es.fx.length) gearTick(W, p);      // 裝備的定時特效
-  if (p.burnT > 0) { p.burnT -= dt; if (p.hp > 1) { p.hp = Math.max(1, p.hp - p.burn * dt); p.hurt = Math.max(p.hurt, 0.05); } }      // 燃燒 / 中毒：不會直接致死
+  if (p.burnT > 0) { p.burnT -= dt; if (p.burnT <= 0) p.toxN = 0; if (p.hp > 1) { p.hp = Math.max(1, p.hp - p.burn * dt); p.hurt = Math.max(p.hurt, 0.05); } }      // 燃燒 / 中毒：不會直接致死
   p.invuln -= dt; p.hurt -= dt; if (p.stealth > 0) p.stealth -= dt;
   let regen = p.st.regen;
   // 其餘御守的定時效果
@@ -194,6 +194,7 @@ export function updatePlayer(W, p, dt) {
     moveBody(L, p, mx * sp * dt, my * sp * dt, 11);
   }
   if (W.wind && W.wind.st === 2 && !p.jump && !p.dash && !p.buffs.chime) moveBody(L, p, W.wind.vx * dt, W.wind.vy * dt, 11);      // 陣風推人
+  if (p.buffs.r4pull && !p.jump && !p.dash) moveBody(L, p, (p.plx || 0) * dt, (p.ply || 0) * dt, 11);      // 被沼澤之母拖過去
   if (p.buffs.r3belt && !p.jump && !p.dash) { const d = p.beltD | 0, v = p.beltS || 130; moveBody(L, p, (d === 0 ? 1 : d === 2 ? -1 : 0) * v * dt, (d === 1 ? 1 : d === 3 ? -1 : 0) * v * dt, 11); }      // 輸送帶：0 右 1 下 2 左 3 上
 
   // 自動瞄準最近的敵人
