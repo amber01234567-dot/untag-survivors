@@ -6,7 +6,7 @@ import { buffBits, bHaste } from '../sim/player.js';
 import { SKINS } from '../sim/const.js';
 import { EL_IDS } from '../data/gear.js';
 
-export const PROTO = 18;
+export const PROTO = 19;
 const STATES = ['play', 'levelup', 'won', 'lost'];
 const PF = ['id', 'x', 'y', 'face', 'aim', 'hp', 'maxHp', 'shield', 'fl', 'rev', 'atkN', 'atkA', 'cdP', 'ult', 'buffs', 'jz', 'ack', 'castN', 'spd', 'skin', 'set', 'sx', 'ch', 'cos'];
 
@@ -29,7 +29,7 @@ export function snapOf(W) {
       set: p.gs && p.gs.set ? EL_IDS.indexOf(p.gs.set) + 1 : 0,
       cos: p.bonus.cos ? SKIN_IDS.indexOf(p.bonus.cos) + 1 : 0,      // 獨立造型（0 = 沒穿）
       ch: p.bonus.charm ? CHARM_IDS.indexOf(p.bonus.charm[0]) + 1 : 0,      // 御守（0 = 沒帶）
-      sx: (p.buffs.el_slow ? 1 : 0) | (p.burnT > 0 ? (W.el === 'poison' ? 4 : 2) : 0) | (p.buffs.el_shock ? 8 : 0),      // 屬性狀態：1 緩速 2 燃燒 4 中毒 8 麻痺
+      sx: (p.buffs.el_slow ? 1 : 0) | (p.burnT > 0 ? (W.el === 'poison' ? 4 : 2) : 0) | (p.buffs.el_shock ? 8 : 0) | (p.buffs.r2ice ? 16 : 0),      // 屬性狀態：1 緩速 2 燃燒 4 中毒 8 麻痺 16 冰面打滑
     });
   }
   for (const e of W.enemies) {
@@ -37,7 +37,7 @@ export function snapOf(W) {
     s.en.push({ id: e.id, d: e.def.idx, x: e.x, y: e.y, hp: Math.max(0, Math.min(1, e.hp / e.maxHp)),
       fl: (e.elite ? 1 : 0) | (e.flash > 0 ? 2 : 0) | (e.slowT > 0 ? 4 : 0) | (e.stunT > 0 ? 8 : 0) | (e.dotT > 0 ? 16 : 0) | (e.face < 0 ? 32 : 0) | (e.spawnT > 0 ? 64 : 0) | (e.mark > 0 || e.cmark > 0 ? 128 : 0),
       st: e.st,
-      sx: (e.dotT > 0 ? (e.dotEl === 2 ? 2 : e.dotEl === 3 ? 32 : 1) : 0) | (e.frzT > 0 && e.stunT > 0 ? 4 : 0) | (e.shkT > 0 ? 8 : 0) | (e.corr > 0 ? 16 : 0) });      // 狀態：1 燃燒 2 中毒 4 凍結 8 觸電 16 腐蝕 32 流血
+      sx: (e.dotT > 0 ? (e.dotEl === 2 ? 2 : e.dotEl === 3 ? 32 : 1) : 0) | (e.frzT > 0 && e.stunT > 0 ? 4 : 0) | (e.shkT > 0 ? 8 : 0) | (e.corr > 0 ? 16 : 0) | (e.iceSh > 0 || e.guardN ? 64 : 0) | (e.big ? 128 : 0) });      // 狀態：1 燃燒 2 中毒 4 凍結 8 觸電 16 腐蝕 32 流血
   }
   for (const p of W.projs) if (!p.dead) s.pr.push({ id: p.id, k: p.k, x: p.x, y: p.y, a: p.a, aux: p.aux | 0, tm: p.team });
   for (const z of W.zones) {

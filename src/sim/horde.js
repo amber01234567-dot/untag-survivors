@@ -24,10 +24,11 @@ export function buildHorde(stage, seed) {
   // ── 室內建築（右下角）：先保留範圍，街區不蓋在這裡 ──
   // 地圖型態：alley 後巷（預設）／arena 格鬥城（室內建築大很多）／plaza 塔前廣場（中央大廣場，塔在上方）
   const mk = stage.mapKind || 'alley';
-  const B = mk === 'arena' ? { x0: Math.round(W * 0.42), y0: Math.round(H * 0.38), x1: W - 6, y1: H - 6 } : mk === 'plaza' ? { x0: Math.round(W * 0.3), y0: 6, x1: Math.round(W * 0.72), y1: Math.round(H * 0.36) } : { x0: Math.round(W * 0.6), y0: Math.round(H * 0.55), x1: W - 6, y1: H - 6 };
+  const lk = { cold: 'alley', vault: 'arena', core: 'plaza' }[mk] || mk;      // 區域二的地圖沿用區域一的三種配置（貼圖另外換）
+  const B = lk === 'arena' ? { x0: Math.round(W * 0.42), y0: Math.round(H * 0.38), x1: W - 6, y1: H - 6 } : lk === 'plaza' ? { x0: Math.round(W * 0.3), y0: 6, x1: Math.round(W * 0.72), y1: Math.round(H * 0.36) } : { x0: Math.round(W * 0.6), y0: Math.round(H * 0.55), x1: W - 6, y1: H - 6 };
   const inBuilding = (x0, y0, x1, y1) => x1 > B.x0 - 6 && y1 > B.y0 - 6 && x0 < B.x1 + 6 && y0 < B.y1 + 6;
   // ── 中央廣場與出生點 ──
-  const cx = mk === 'plaza' ? Math.round(W * 0.5) : mk === 'arena' ? Math.round(W * 0.22) : Math.round(W * 0.36), cy = mk === 'plaza' ? Math.round(H * 0.66) : mk === 'arena' ? Math.round(H * 0.3) : Math.round(H * 0.42), PR = mk === 'plaza' ? [Math.round(W * 0.2), Math.round(H * 0.15)] : [Math.min(13, Math.round(W * 0.12)), Math.min(10, Math.round(H * 0.12))];
+  const cx = lk === 'plaza' ? Math.round(W * 0.5) : lk === 'arena' ? Math.round(W * 0.22) : Math.round(W * 0.36), cy = lk === 'plaza' ? Math.round(H * 0.66) : lk === 'arena' ? Math.round(H * 0.3) : Math.round(H * 0.42), PR = lk === 'plaza' ? [Math.round(W * 0.2), Math.round(H * 0.15)] : [Math.min(13, Math.round(W * 0.12)), Math.min(10, Math.round(H * 0.12))];
   const inPlaza = (x0, y0, x1, y1) => x1 > cx - PR[0] && x0 < cx + PR[0] && y1 > cy - PR[1] && y0 < cy + PR[1];
 
   // ── 街區：一格一格的建築物（牆），中間是 8～11 格寬的街道 ──
@@ -73,7 +74,7 @@ export function buildHorde(stage, seed) {
     const bw = x1 - x0, bh = y1 - y0;
     for (const f of [0.25, 0.7]) { const dx = Math.round(x0 + bw * f); fill(dx - 3, y0, dx + 4, y0 + 2, T_FLOOR); }
     for (const f of [0.3, 0.75]) { const dy = Math.round(y0 + bh * f); fill(x0, dy - 3, x0 + 2, dy + 4, T_FLOOR); }
-    if (mk === 'plaza') for (const f of [0.3, 0.7]) { const dx = Math.round(x0 + bw * f); fill(dx - 4, y1 - 2, dx + 4, y1, T_FLOOR); }      // 塔的正門朝向廣場
+    if (lk === 'plaza') for (const f of [0.3, 0.7]) { const dx = Math.round(x0 + bw * f); fill(dx - 4, y1 - 2, dx + 4, y1, T_FLOOR); }      // 塔的正門朝向廣場
     // 內部：上半是房間（店面 / 倉庫），中間一條 8 格寬的主走廊，下半是柱子停車場
     const hy = Math.round(y0 + bh * 0.45);                // 主走廊上緣
     fill(x0 + 2, hy, x1 - 2, hy + 2, T_WALL);             // 房間區與走廊之間的牆

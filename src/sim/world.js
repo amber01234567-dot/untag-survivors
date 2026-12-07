@@ -6,7 +6,7 @@ import { buildLevel, moveBody, blocksShot, solidAt, FlowField } from './levelgen
 import { DIFFS } from '../data/chapters.js';
 import { ENEMIES } from '../data/enemies.js';
 import { makePlayer, updatePlayer, rollOptions, applyOption, bDmg, addBuff, recalc } from './player.js';
-import { spawnEnemy, updateEnemy, warn } from './enemy.js';
+import { spawnEnemy, updateEnemy, warn, iceFloor } from './enemy.js';
 import { StageCtl } from './stagectl.js';
 import { HordeCtl } from './horde.js';
 import { ACC, FOE, CHAPTER_EL, advMul, BEATS } from '../data/gear.js';
@@ -299,6 +299,9 @@ export class World {
     if (e.cmark > 0) amount *= 1 + e.cmarkV;      // 鎖定守的標記
     if (e.corr > 0) amount *= 1 + e.corrV;
     if (e.def.armor) amount *= 1 - e.def.armor * (e.ai.guardBreak > 0 ? 0 : 1);      // 護甲（破防時失效）
+    if (e.def.shell && p && Math.abs(p.x - e.x) > Math.abs(p.y - e.y)) { amount *= 1 - e.def.shell; if (!(o && o.quiet) && this.rng.next() < 0.12) this.emit('t', e.x | 0, (e.y - e.r * 2.6) | 0, '甲殼', 1); }      // 貨櫃殼：從左右打吃不痛，從上下（側面）打才痛
+    if (e.iceSh > 0) amount *= 0.4;                // 凍結祭司的冰盾
+    if (e.guardN) amount *= 1 - Math.min(0.6, e.guardN * 0.2);      // 封存者：冰像在場時受到的傷害降低
     if (e.def.front && p && (p.x - e.x) * e.face > 0) { amount *= 1 - e.def.front; if (!(o && o.quiet) && this.rng.next() < 0.15) this.emit('t', e.x | 0, (e.y - e.r * 2.6) | 0, '格擋', 1); }      // 正面盾
     e.hp -= amount; e.flash = 0.1;
     if (e.def.boss && e.hp > 0) {            // 首領每掉 25% 血噴出補給，讓長時間的首領戰撐得下去
@@ -343,6 +346,11 @@ export class World {
       else if (r < 0.038) this.drop('h', e.x, e.y, 20);
       else if (r < 0.041) this.drop('m', e.x, e.y, 0);
       if (e.elite || def.boss) { this.drop('x', e.x, e.y, 0); for (let i = 0; i < (def.boss ? 12 : 4); i++) this.drop('c', e.x + this.rng.range(-40, 40), e.y + this.rng.range(-40, 40), 2 + Math.floor((this.stage.dens || this.stage.diff) * 2)); }
+    }
+    if (def.deathIce && !silent) iceFloor(this, e.x, e.y, 52, 3.5);
+    if (def.id === 'r2statue') {                    // 打碎冰像：救出前代成員，封存者受到重創
+      this.emit('t', e.x | 0, (e.y - 50) | 0, '救出了前代成員！', 2); this.emit('sh', 6);
+      for (const b of this.enemies) if (b.def.id === 'r2keeper' && !b.dead) { const d = b.maxHp * 0.05; b.hp = Math.max(1, b.hp - d); b.flash = 0.2; b.stunT = Math.max(b.stunT, 0.8); this.emit('d', b.x | 0, (b.y - b.r) | 0, Math.round(d), 1); }
     }
     if (def.split && !silent) for (let i = 0; i < def.splitN; i++) { const c = spawnEnemy(this, def.split, e.x + this.rng.range(-14, 14), e.y + this.rng.range(-14, 14), { zone: e.zone, instant: true }); c.kx = this.rng.range(-200, 200); c.ky = this.rng.range(-200, 200); }
     this.ctl.onKill(e);
@@ -392,6 +400,7 @@ export class World {
     if (p.down || p.gone) return;
     if (kind === 'mark') { if (!p.buffs.r1mark) this.emit('t', p.x | 0, (p.y - 60) | 0, '被標記！', 3); addBuff(p, 'r1mark', { t: 3, vuln: 0.2 }); }
     else if (kind === 'slow') addBuff(p, 'r1slow', { t: 1.6, speed: -0.3 });
+    else if (kind === 'ice') { if (!p.buffs.r2ice) { const l = Math.max(1, Math.hypot(p.in.mx, p.in.my)), sp = p.moving ? p.st.speed : 0; p.svx = p.in.mx / l * sp; p.svy = p.in.my / l * sp; } addBuff(p, 'r2ice', { t: 0.25 }); }      // 冰面：打滑（player.js 的移動改成有慣性）
     else if (kind === 'err') { this.emit('t', p.x | 0, (p.y - 60) | 0, '錯誤！攻擊下降', 3); addBuff(p, 'r1err', { t: 5, dmg: -0.3 }); }
   }
   // 被屬性怪打到的負面效果（同屬性防具會縮短 / 減弱）

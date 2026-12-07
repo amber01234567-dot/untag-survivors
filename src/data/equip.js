@@ -154,6 +154,12 @@ export const SETS = [
     s2: { st: { hp: 0.08, armor: 1 } }, s4: { fx: [{ on: 'kill', k: 'stack', cd: 0, max: 10, t: 8, dmg: 0.02 }] }, names: ['拳手頭套', '拳擊背心', '拳手短褲', '拳擊鞋', '冠軍拳套吊墜'] },
   { id: 'r1plaza', region: 1, map: 'plaza', name: '反審查', two: '技能冷卻 -5%', four: '每 9 秒放出一圈廣播衝擊波，暈眩身邊的敵人 0.6 秒',
     s2: { st: { cd: 0.05 } }, s4: { fx: [{ on: 'tick', k: 'nova', cd: 9, r: 170, mul: 1, stun: 0.6, color: 2 }] }, names: ['廣播耳罩', '反審查風衣', '條碼迷彩褲', '霓虹滑板鞋', '撕下的標籤吊飾'] },
+  { id: 'r2cold', region: 2, map: 'cold', name: '冷凍搬運工', two: '最大生命 +8%，受到的傷害 -3%', four: '每 8 秒放出一圈寒氣，凍結身邊的敵人 1 秒',
+    s2: { st: { hp: 0.08 }, f: { dr: 0.03 } }, s4: { fx: [{ on: 'tick', k: 'nova', cd: 8, r: 150, mul: 0.6, stun: 1, color: 1 }] }, names: ['冷凍工毛帽', '搬運工羽絨衣', '保冷工作褲', '冷凍庫防滑靴', '叉車鑰匙圈'] },
+  { id: 'r2vault', region: 2, map: 'vault', name: '冰晶檔案', two: '技能冷卻 -5%，暴擊率 +3%', four: '暴擊時 20% 機率凍結周圍的敵人 0.5 秒',
+    s2: { st: { cd: 0.05, crit: 0.03 } }, s4: { fx: [{ on: 'crit', k: 'nova', chance: 0.2, cd: 1, r: 100, mul: 0.8, stun: 0.5, color: 1 }] }, names: ['索引員冰冠', '檔案員長袍', '歸檔員長褲', '資料庫拖鞋', '冰晶索引卡'] },
+  { id: 'r2core', region: 2, map: 'core', name: '解凍者', two: '最大生命 +6%，治療與護盾 +8%', four: '受傷時獲得 6% 生命的護盾（6 秒一次）；生命低於 30% 時受到的傷害 -20%',
+    s2: { st: { hp: 0.06, heal: 0.08 } }, s4: { f: { lowDr: 0.2 }, fx: [{ on: 'hurt', k: 'shield', cd: 6, pct: 0.06 }] }, names: ['前代圍巾帽', '解凍者大衣', '封存庫戰術褲', '冰原行軍靴', '冷凍艙封條吊飾'] },
 ];
 export const SET = Object.fromEntries(SETS.map((s) => [s.id, s]));
 
@@ -207,6 +213,13 @@ const R_LOOSE = {
     shoes: [['外送員球鞋', 'speed'], ['停車場拖鞋', 'luk'], ['霓虹發光鞋', 'haste'], ['鐵釘戰靴', 'critDmg']],
     acc: [['撕下的錯誤標籤', 'dmg'], ['籌碼耳環', 'coin'], ['便利商店會員卡', 'drop'], ['無人機零件吊飾', 'cd']],
   },
+  2: {
+    head: [['冷凍工安全帽', 'armor'], ['霜凍護目鏡', 'crit'], ['毛絨耳罩', 'hp'], ['出風口面罩', 'cd']],
+    top: [['保冷羽絨衣', 'hp'], ['冷凍庫工作服', 'dr'], ['碎冰狼毛披肩', 'speed'], ['結霜伺服器背心', 'area']],
+    pants: [['防寒工作褲', 'armor'], ['雪地迷彩褲', 'dodge'], ['冰甲護膝褲', 'eres'], ['索引員工作褲', 'xp']],
+    shoes: [['冰爪靴', 'speed'], ['雪球鞋', 'haste'], ['防滑雪靴', 'luk'], ['碎冰鞋', 'critDmg']],
+    acc: [['冷凍庫通行證', 'drop'], ['冰晶蟲琥珀', 'crit'], ['前代 UNTAG 徽章', 'dmg'], ['結霜檔案夾吊飾', 'cd']],
+  },
 };
 // 精英專屬（必定稀有以上）與首領專屬（必定史詩以上）：[id, 怪物 id, 部位, 名稱, 固定詞綴, 特效, 說明]
 const R_ELITE = [
@@ -216,6 +229,12 @@ const R_ELITE = [
   ['e_r1bruiser_pants', 'r1bruiser', 'pants', '打手拳擊褲', { f: { dr: 0.05 } }, [], '受到的傷害 -5%'],
   ['e_r1sniper_head', 'r1sniper', 'head', '狙擊手護目鏡', { st: { crit: 0.05 }, f: { farDmg: 0.1 } }, [], '暴擊率 +5%，對遠處的敵人傷害 +10%'],
   ['e_r1sniper_top', 'r1sniper', 'top', '狙擊手迷彩斗篷', { f: { dodge: 0.03, bossDmg: 0.08 } }, [], '閃避 +3%，對首領與精英傷害 +8%'],
+  ['e_r2guard_top', 'r2guard', 'top', '冰甲守衛胸甲', { st: { armor: 1 }, f: { dr: 0.04 } }, [{ on: 'hurt', k: 'shield', cd: 7, pct: 0.05 }], '護甲 +1，受到的傷害 -4%；受傷時獲得 5% 生命的護盾（7 秒一次）'],
+  ['e_r2guard_shoes', 'r2guard', 'shoes', '冰甲戰靴', { st: { hp: 0.06 } }, [{ on: 'hurt', k: 'nova', chance: 0.15, cd: 1.5, r: 120, mul: 1, stun: 0.6, color: 1 }], '最大生命 +6%；受傷時 15% 機率冒出冰刺，凍結周圍的敵人 0.6 秒'],
+  ['e_r2priest_head', 'r2priest', 'head', '凍結祭司兜帽', { st: { cd: 0.06 } }, [{ on: 'tick', k: 'shield', cd: 12, pct: 0.08 }], '技能冷卻 -6%；每 12 秒獲得 8% 生命的冰盾'],
+  ['e_r2priest_acc', 'r2priest', 'acc', '冰晶法杖吊飾', { st: { crit: 0.03 } }, [{ on: 'crit', k: 'nova', chance: 0.2, cd: 1, r: 100, mul: 1, stun: 0.5, color: 1 }], '暴擊率 +3%；暴擊時 20% 機率凍結周圍的敵人 0.5 秒'],
+  ['e_r2summoner_pants', 'r2summoner', 'pants', '冰霧排氣褲', {}, [{ on: 'kill', k: 'nova', chance: 0.1, cd: 0.6, r: 90, mul: 1, stun: 0.4, color: 1 }], '擊殺時 10% 機率爆出冰霧，凍結周圍的敵人 0.4 秒'],
+  ['e_r2summoner_acc', 'r2summoner', 'acc', '召喚機溫控晶片', { st: { area: 0.06 }, b: { magnet: 0.3 } }, [], '攻擊範圍 +6%，拾取範圍 +30%'],
 ];
 const R_BOSS = [
   ['b_r1sweeper_top', 'R1-5', 'top', '清道夫吸塵背包', { b: { magnet: 0.4 } }, [{ on: 'tick', k: 'nova', cd: 8, r: 150, mul: 1.3, color: 1 }], '拾取範圍 +40%；每 8 秒噴出一圈垃圾打周圍的敵人'],
@@ -227,6 +246,15 @@ const R_BOSS = [
   ['b_r1judge_acc', 'R1-15', 'acc', '審查官的印章', { f: { bossDmg: 0.08 } }, [{ on: 'crit', k: 'meteor', chance: 0.3, cd: 0.6, r: 130, mul: 3, stun: 0.5 }], '對首領與精英傷害 +8%；暴擊時 30% 機率蓋下巨大印章，暈眩敵人'],
   ['b_r1judge_top', 'R1-15', 'top', '審查官法袍', { st: { hp: 0.12 }, f: { dr: 0.06 } }, [], '最大生命 +12%，受到的傷害 -6%'],
   ['b_r1judge_head', 'R1-15', 'head', '駁回之冠', { st: { cd: 0.08 } }, [{ on: 'kill', k: 'cdr', chance: 0.1, cd: 0.3, sec: 1 }], '技能冷卻 -8%；擊殺時 10% 機率技能冷卻 -1 秒'],
+  ['b_r2foreman_top', 'R2-5', 'top', '主管保冷大衣', { st: { hp: 0.1 }, f: { dr: 0.05 } }, [], '最大生命 +10%，受到的傷害 -5%'],
+  ['b_r2foreman_shoes', 'R2-5', 'shoes', '叉車履帶靴', { st: { speed: 0.06 } }, [{ on: 'tick', k: 'nova', cd: 7, r: 150, mul: 1.2, stun: 0.5, color: 1 }], '移動速度 +6%；每 7 秒震出一圈寒氣，凍結周圍的敵人 0.5 秒'],
+  ['b_r2foreman_acc', 'R2-5', 'acc', '貨櫃鑰匙', { b: { coin: 0.1, drop: 0.08 } }, [{ on: 'kill', k: 'meteor', chance: 0.08, cd: 1, r: 120, mul: 2.5 }], '金幣 +10%，掉寶率 +8%；擊殺時 8% 機率砸下一個貨櫃'],
+  ['b_r2indexer_head', 'R2-10', 'head', '索引者冰晶冠', { st: { cd: 0.08 } }, [{ on: 'kill', k: 'cdr', chance: 0.08, cd: 0.3, sec: 1 }], '技能冷卻 -8%；擊殺時 8% 機率技能冷卻 -1 秒'],
+  ['b_r2indexer_acc', 'R2-10', 'acc', '千手檔案夾', { st: { crit: 0.05 } }, [{ on: 'crit', k: 'chain', chance: 0.2, cd: 0.4, n: 4, mul: 0.5 }], '暴擊率 +5%；暴擊時 20% 機率放出在敵人之間彈跳 4 次的連鎖攻擊'],
+  ['b_r2indexer_top', 'R2-10', 'top', '歸檔員霜袍', { st: { area: 0.06 }, f: { bossDmg: 0.08 } }, [], '攻擊範圍 +6%，對首領與精英傷害 +8%'],
+  ['b_r2keeper_acc', 'R2-15', 'acc', '封存者冰拳', { st: { dmg: 0.1 } }, [{ on: 'crit', k: 'meteor', chance: 0.25, cd: 0.6, r: 120, mul: 2.8, stun: 0.6 }], '傷害 +10%；暴擊時 25% 機率砸下冰拳，暈眩敵人 0.6 秒'],
+  ['b_r2keeper_top', 'R2-15', 'top', '前代反抗軍大衣', { st: { hp: 0.12 }, f: { lowDr: 0.25 } }, [], '最大生命 +12%；生命低於 30% 時受到的傷害 -25%'],
+  ['b_r2keeper_head', 'R2-15', 'head', '前代隊長護目鏡', { st: { crit: 0.05, critDmg: 0.15 } }, [{ on: 'hurt', k: 'invuln', chance: 0.1, cd: 8, t: 1 }], '暴擊率 +5%，暴擊傷害 +15%；受傷時 10% 機率 1 秒無敵（8 秒一次）'],
 ];
 export const BASES = [];
 for (const slot of ESLOT_IDS) LOOSE[slot].forEach(([name, fix], i) => BASES.push({ id: `l_${slot}${i}`, kind: 'loose', slot, name, fix }));
@@ -250,6 +278,7 @@ export function pickRegionBase(rng, region, map, elites) {
   return pool[Math.floor(rng() * pool.length)];
 }
 export const regionNoEl = regionDrop;
+const REGION_EL = { 2: 'ice' };
 
 // ── 裝備等級：跟著章節走（第 1 章約 2 級、第 27 章 40 級），困難 +2、地獄 +4 ──
 export const stageIlv = (chapter, diff) => Math.min(ILV_MAX, Math.round(2 + (chapter - 1) * 38 / 26) + (diff | 0) * 2);
@@ -292,7 +321,8 @@ export function makeItem(rng, o) {
   if (base.kind === 'unique') r = Math.max(base.floor !== undefined ? base.floor : 3, r);
   const lv = o.ilv || stageIlv(o.chapter || 1, o.diff || 0);
   // 飾品屬性：底材指定的屬性；正式版下城區（無屬性區域）掉的飾品沒有屬性；其他隨機
-  const el = base.slot !== 'acc' ? '' : base.el ? base.el : (o.region && regionNoEl(o.region)) || base.region === 1 ? '' : EL_IDS[Math.floor(rng() * EL_IDS.length)];
+  const rel = REGION_EL[o.region || base.region];      // 有屬性的區域：飾品一半是該區的屬性
+  const el = base.slot !== 'acc' ? '' : base.el ? base.el : (o.region && regionNoEl(o.region)) || base.region === 1 ? '' : rel && rng() < 0.5 ? rel : EL_IDS[Math.floor(rng() * EL_IDS.length)];
   return [base.id, lv, r, 0, rollAffixes(rng, base, r), el];
 }
 export const itemValid = (it) => Array.isArray(it) && BASE[it[0]] && it[1] >= 1 && it[2] >= 0 && it[2] < RARITY.length;

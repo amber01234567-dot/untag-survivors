@@ -174,3 +174,22 @@ E('r1sniper', { name: '霓虹狙擊手', hp: 300, speed: 78, dmg: 15, r: 16, xp:
 E('r1sweeper', { name: '清道夫', hp: 19000, speed: 62, dmg: 20, r: 46, xp: 300, ai: 'boss_r1sweeper', kbRes: 1, boss: true, aura: '#9dff3c', fxc: 1 });
 E('r1cageking', { name: '籠中王', hp: 26000, speed: 74, dmg: 24, r: 44, xp: 400, ai: 'boss_r1cageking', kbRes: 1, boss: true, aura: '#ffc53d', fxc: 2 });
 E('r1judge', { name: '審查官', hp: 34000, speed: 60, dmg: 26, r: 48, xp: 500, ai: 'boss_r1judge', kbRes: 1, boss: true, aura: '#ff2d86', fxc: 3 });
+// ───── 正式版區域二：冷凍封存庫（Lv11–20，冰屬性：打到你會緩速）─────
+// 小怪
+E('r2drone', { name: '冷凍無人機', hp: 11, speed: 108, dmg: 4, r: 12, xp: 1, ai: 'swarm', fly: true, touchHit: 'slow' });      // 貼身噴冷氣：撞到會緩速
+E('r2worker', { name: '霜凍工人', hp: 36, speed: 50, dmg: 8, r: 15, xp: 2, ai: 'r2row', kbRes: 0.6, front: 0.5 });          // 推著冷凍推車：正面吃一半
+E('r2snowbot', { name: '雪球機器人', hp: 30, speed: 62, dmg: 7, r: 13, xp: 2, ai: 'r2roll', kbRes: 0.4 });                  // 滾動衝撞，越滾越大
+E('r2crab', { name: '冰甲貨櫃蟹', hp: 74, speed: 44, dmg: 10, r: 17, xp: 4, ai: 'chase', kbRes: 0.75, shell: 0.65 });     // 背著貨櫃：左右兩側被打只吃 35%，從上下（側面）才打得痛
+E('r2mite', { name: '冰晶蟲', hp: 7, speed: 138, dmg: 4, r: 9, xp: 1, ai: 'swarm', deathIce: 1 });                         // 死掉留下一小片冰面
+E('r2ac', { name: '冷氣精', hp: 22, speed: 78, dmg: 7, r: 13, xp: 2, ai: 'blink', fly: true });
+E('r2wolf', { name: '碎冰狼', hp: 28, speed: 122, dmg: 8, r: 13, xp: 2, ai: 'r2flank' });                                   // 成群從兩側包抄
+E('r2snowman', { name: '條碼雪人', hp: 60, speed: 0, dmg: 9, r: 16, xp: 4, ai: 'lobber', kbRes: 1, shotCd: 3.6, shotRange: 440 });     // 原地不動的雪球砲台
+// 精英
+E('r2guard', { name: '冰甲守衛', hp: 720, speed: 58, dmg: 18, r: 22, xp: 22, ai: 'r2guard', kbRes: 0.9, armor: 0.45 });
+E('r2priest', { name: '凍結祭司', hp: 430, speed: 64, dmg: 12, r: 18, xp: 20, ai: 'r2priest', kbRes: 0.6 });               // 替附近的怪上冰盾
+E('r2summoner', { name: '冰霧召喚機', hp: 620, speed: 38, dmg: 12, r: 21, xp: 22, ai: 'r2summoner', kbRes: 0.9 });         // 持續吐出冰晶蟲
+// 首領
+E('r2foreman', { name: '冷凍主管', hp: 40000, speed: 60, dmg: 30, r: 50, xp: 600, ai: 'boss_r2foreman', kbRes: 1, boss: true, aura: '#6fd6ff', fxc: 4 });
+E('r2indexer', { name: '霜晶索引者', hp: 50000, speed: 56, dmg: 32, r: 46, xp: 700, ai: 'boss_r2indexer', kbRes: 1, boss: true, fly: true, aura: '#b9a6ff', fxc: 5 });
+E('r2keeper', { name: '封存者', hp: 62000, speed: 66, dmg: 34, r: 46, xp: 800, ai: 'boss_r2keeper', kbRes: 1, boss: true, aura: '#dff4ff', fxc: 6 });
+E('r2statue', { name: '前代成員冰像', hp: 900, speed: 0, dmg: 0, r: 26, xp: 6, ai: 'r2statue', kbRes: 1, structure: true });   // 封存者召喚：打碎能救出前代成員、削弱封存者

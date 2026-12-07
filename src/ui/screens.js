@@ -102,7 +102,7 @@ export class Screens {
         case 'training': if (!IS_TEST) break; ses.startSolo(); ses.select(TRAINING_ID, 0); ses.launch(); break;
         case 'horde': if (!IS_TEST) break; ses.startSolo(); ses.select(HORDE_ID, 0); ses.launch(); break;
         case 'world': if (!IS_TEST) break; this.il = null; this.show('world'); break;
-        case 'wreg': { const w = WORLD.find((x) => x.id === +v); if (!w) break; if (!w.ready) { this.app.toast(`${regionKnown(w.id) ? w.name : '這個區域'}還在系統的黑霧裡（製作中）`); break; } this.rsel = null; this.show('region'); break; }
+        case 'wreg': { const w = WORLD.find((x) => x.id === +v); if (!w) break; if (!w.ready) { this.app.toast(`${regionKnown(w.id) ? w.name : '這個區域'}還在系統的黑霧裡（製作中）`); break; } this.rreg = w.id; this.rsel = null; this.show('region'); break; }
         case 'region': if (!IS_TEST) break; this.rsel = null; this.show('region'); break;
         case 'ilnext': if (!this.il) break; if (++this.il.i >= INTERLUDES[this.il.key].lines.length) this.endIl(); else this.refresh(); break;
         case 'ilskip': if (this.il) this.endIl(); break;
@@ -552,16 +552,17 @@ export class Screens {
   // 打完一場正式版關卡：回到區域頁；第一次通關而且有通關劇情，直接打開那一關的通關劇情
   afterV3() {
     const r = save.lastRes; save.lastRes = null;
+    if (r && STAGES[r.stage] && STAGES[r.stage].region) this.rreg = STAGES[r.stage].region;
     if (r && r.won && r.firstClear && STAGES[r.stage] && STAGES[r.stage].clearStory) { this.rsel = r.stage; this.rclear = true; } else this.rsel = null;
     this.show('region');
   }
   // ───────── 正式版：區域選關（測試中）─────────
   region() {
-    const R = REGIONS[0], cl = save.data.cleared || {}, sel = this.rsel && STAGES[this.rsel], d = this.rdiff || 0;
+    const R = REGIONS.find((x) => x.id === (this.rreg || 1)) || REGIONS[0], cl = save.data.cleared || {}, sel = this.rsel && STAGES[this.rsel], d = this.rdiff || 0;
     const ICON = { survive: '守', hunt: '討', boss: '王' };
     // 選關地圖：區域插圖上畫一條路線串起 15 個關卡平台；打過的路段點亮，下一關有箭頭
     const all = R.maps.flatMap((M, mi) => M.stages.map((S, k) => ({ S, M, mi, k }))), N = regionNodes(R);
-    const nextI = all.findIndex((o) => !cl[o.S.id]), open = (i) => this.rAll || nextI < 0 || i <= nextI;      // 依序解鎖：打過上一關才能打下一關
+    const nextI = all.findIndex((o) => !cl[o.S.id]), open = (i) => this.rOpen(all[i].S.id);      // 依序解鎖：打過上一關才能打下一關（跨區也一樣：區域二第一關要先打倒審查官）
     const pts = (from, to) => N.slice(from, to + 1).map(([x, y]) => `${x},${(y * 0.5625).toFixed(2)}`).join(' ');
     const lit = nextI < 0 ? all.length - 1 : nextI;
     const path = `<svg class="rpath" viewBox="0 0 100 56.25" preserveAspectRatio="none"><polyline class="rp-dim" points="${pts(0, all.length - 1)}"/>${lit > 0 ? `<polyline class="rp-lit" points="${pts(0, lit)}"/>` : ''}</svg>`;
@@ -585,7 +586,7 @@ export class Screens {
       </div></div>`;
     }
     return `<div class="page region">
-      <div class="topbar"><button class="btn small ghost" data-a="back">← 返回</button><div class="title">區域一　${R.name}</div><div class="dim" style="font-size:12px">${esc(R.intro)}</div><div class="sp"></div>${IS_TEST ? `<button class="btn small testbtn" data-a="rall">${this.rAll ? '測試：恢復依序解鎖' : '測試：全部解鎖'}</button>` : ''}<button class="btn small ghost" data-a="loadout">角色</button></div>
+      <div class="topbar"><button class="btn small ghost" data-a="back">← 返回</button><div class="title">區域${'一二三四五六七八九十'[R.id - 1]}　${R.name}</div><div class="dim" style="font-size:12px">${esc(R.intro)}</div><div class="sp"></div>${IS_TEST ? `<button class="btn small testbtn" data-a="rall">${this.rAll ? '測試：恢復依序解鎖' : '測試：全部解鎖'}</button>` : ''}<button class="btn small ghost" data-a="loadout">角色</button></div>
       ${maps}${detail}</div>`;
   }
   help() {

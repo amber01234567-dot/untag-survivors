@@ -206,7 +206,7 @@ export class Renderer {
   // ───────── 敵人 ─────────
   enemy(g, e, t) {
     const def = ENEMY_LIST[e.d], el = e.fl & 1, spawning = e.fl & 64;
-    const sp = enemySprite(e.d, Math.floor(t * (def.boss ? 4 : 7) + e.id) & 3, !!(e.fl & 2)), sc = el ? 1.45 : 1;
+    const sp = enemySprite(e.d, Math.floor(t * (def.boss ? 4 : 7) + e.id) & 3, !!(e.fl & 2)), sc = (el ? 1.45 : 1) * (e.sx & 128 ? 1.45 : 1);      // sx 128：雪球機器人滾大了
     if (def.aura) this.bossAura(g, e, def, t, 0);
     g.fillStyle = 'rgba(0,0,0,.35)'; g.beginPath(); g.ellipse(e.x, e.y, def.r * sc * 1.05, def.r * sc * 0.4, 0, 0, TAU); g.fill();
     if (el) { g.strokeStyle = '#ffb52f'; g.lineWidth = 2.5; g.globalAlpha = 0.6 + Math.sin(t * 6) * 0.25; g.beginPath(); g.ellipse(e.x, e.y, def.r * 2.1, def.r * 0.85, 0, 0, TAU); g.stroke(); g.globalAlpha = 1; }
@@ -218,7 +218,14 @@ export class Renderer {
     else g.drawImage(sp.c, e.x - sp.ox * sc, e.y + fy - sp.oy * sc, sp.w * sc, sp.h * sc);
     g.globalAlpha = 1;
     if (e.fl & 4) { g.fillStyle = 'rgba(140,210,255,.35)'; g.beginPath(); g.ellipse(e.x, e.y - 2, def.r * sc, def.r * sc * 0.4, 0, 0, TAU); g.fill(); }
-    if (e.sx) this.statusFx(g, e.x, e.y + fy, def.r * sc, (sp.oy || def.r * 2) * sc, e.sx, t, e.id);
+    if (e.sx & 63) this.statusFx(g, e.x, e.y + fy, def.r * sc, (sp.oy || def.r * 2) * sc, e.sx & 63, t, e.id);
+    if (e.sx & 64) {                               // 冰盾（凍結祭司）／封存者的冰像護盾：淡藍色六角冰殼
+      const R = def.r * sc * 1.35, cy = e.y + fy - (sp.oy || def.r * 2) * sc * 0.45;
+      g.save(); g.globalCompositeOperation = 'lighter'; g.globalAlpha = 0.55 + 0.15 * Math.sin(t * 5 + e.id);
+      g.fillStyle = 'rgba(120,210,255,.18)'; g.strokeStyle = 'rgba(190,240,255,.9)'; g.lineWidth = 2;
+      g.beginPath(); for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3 + t * 0.6; g[i ? 'lineTo' : 'moveTo'](e.x + Math.cos(a) * R, cy + Math.sin(a) * R * 1.1); } g.closePath(); g.fill(); g.stroke();
+      g.restore();
+    }
     if (def.aura) this.bossAura(g, e, def, t, 1);
   }
   // 首領氣場：腳下發光的法陣與旋轉刻度（底層）；往上飄的光粒、蓄力時的光暈、半血後身上竄的電光（上層）

@@ -12,7 +12,7 @@ import { openHost, connect, makeCode, NET_KIND } from './transport.js';
 import { save, DEV } from '../core/save.js';
 import { CHAPTER_EL, TEST_EL } from '../data/gear.js';
 // 關卡屬性：系列三每章一種；測試模式下讓現有第 1–6 章暫時帶屬性
-const stageEl = (id) => { const ch = STAGES[id].chapter; return CHAPTER_EL[ch] || (DEV ? TEST_EL[ch] : null) || null; };
+const stageEl = (id) => { if (STAGES[id].v3) return STAGES[id].el || null; const ch = STAGES[id].chapter; return CHAPTER_EL[ch] || (DEV ? TEST_EL[ch] : null) || null; };
 
 const now = () => performance.now() / 1000;
 const AWAY_MS = 300000;        // 玩家暫離 / 斷線後，位置保留多久
@@ -401,7 +401,12 @@ export class ClientRuntime {
         let { mx, my } = this.in; const l = Math.hypot(mx, my);
         if (l > 1) { mx /= l; my /= l; }
         const bx = pr.x, by = pr.y, wd = last.L && last.L.w;
-        if (l > 0.1 && !(me.fl & 128)) moveBody(this.view.L, pr, mx * me.spd * SIM_DT, my * me.spd * SIM_DT, 11);      // 128 = 被蜘蛛絲定住
+        if (me.sx & 16) {                       // 冰面打滑：和主機一樣用慣性移動
+          const sp = me.spd * 1.1, k = Math.min(1, SIM_DT * 2.4), tx = l > 0.1 ? mx * sp : 0, ty = l > 0.1 ? my * sp : 0;
+          pr.svx = (pr.svx || 0) + (tx - (pr.svx || 0)) * k; pr.svy = (pr.svy || 0) + (ty - (pr.svy || 0)) * k;
+          if (!(me.fl & 128)) moveBody(this.view.L, pr, pr.svx * SIM_DT, pr.svy * SIM_DT, 11);
+        } else { pr.svx = l > 0.1 ? mx * me.spd : 0; pr.svy = l > 0.1 ? my * me.spd : 0;
+          if (l > 0.1 && !(me.fl & 128)) moveBody(this.view.L, pr, mx * me.spd * SIM_DT, my * me.spd * SIM_DT, 11); }      // 128 = 被蜘蛛絲定住
         if (wd && wd[2] === 2 && !(me.fl & 64)) moveBody(this.view.L, pr, wd[0] * SIM_DT, wd[1] * SIM_DT, 11);      // 陣風也要一起預測，畫面才不會抖
         dx = pr.x - bx; dy = pr.y - by;
       }

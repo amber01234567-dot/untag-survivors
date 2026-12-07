@@ -51,6 +51,48 @@ export const REGIONS = [
       },
     ],
   },
+  {
+    id: 2, name: '冷凍封存庫', sub: 'COLD STORAGE', lv: [11, 20], el: 'ice', art: 'rm_r2',
+    intro: '求救訊號來自城外的冷凍封存庫。系統把「過期」的東西都冰在這裡——包括前一代的 UNTAG。',
+    maps: [
+      {
+        id: 'cold', name: '冷凍倉儲', sub: 'COLD WAREHOUSE', lv: [11, 13], theme: 'harbor', mapKind: 'cold', mapSeed: 44004,
+        pool: [['r2worker', 3], ['r2mite', 4], ['r2drone', 3, 20], ['r2snowbot', 1.2, 50], ['r2crab', 1.2, 90], ['r2snowman', 0.8, 120]],
+        swarm: [['r2mite', 4], ['r2worker', 2], ['r2drone', 2]], elites: [['r2guard', 2], ['r2summoner', 1]], mini: 'r2guard', boss: 'r2foreman',
+        stages: [
+          { goal: 'survive', name: '貨櫃碼頭雪地', lv: 11, story: [['夜梟', '訊號就在碼頭後面那排倉庫裡。'], ['老劉', '好冷……這裡的雪是假的，是冷凍機噴出來的。'], ['夜梟', '燈點起來了，我照著路。你們先撐住，等狗企破解大門。']] },
+          { goal: 'survive', name: '冷凍倉庫入口', lv: 11, story: [['狗企', '門鎖接上了，解碼要四分半。'], ['老劉', '工人推著推車排成一排過來了……他們身上都貼著「搬運」。'], ['夜梟', '被貼了標籤就只會搬，連冷都不知道。別讓他們推到狗企身邊。']] },
+          { goal: 'hunt', name: '貨架迷宮', lv: 12, story: [['ALLEN', '貨架之間有冰甲守衛巡邏，還有一台一直吐冰蟲的機器。'], ['老劉', '守衛的盾很硬，等他撞完再打。'], ['ALLEN', '一一超渡。']] },
+          { goal: 'survive', name: '急凍庫', lv: 12, story: [['狗企', '急凍庫的溫度在往下掉，我得手動關掉冷凝機。'], ['夜梟', '地上結冰了，小心別滑出去。'], ['老劉', '四分半，又是四分半。']] },
+          { goal: 'boss', name: '冷凍主管', lv: 13, story: [['狗企', '倉庫的總管來了——一整台叉車。'], ['冷凍主管', '未入庫物品四件。叉起，冷凍，上架。'], ['老劉', '它會丟貨櫃，看地上的影子閃開！']], clear: [['冷凍主管', '……搬運完畢。我……可以下班了嗎？'], ['夜梟', '可以。你的標籤已經撕掉了。'], ['狗企', '訊號從更裡面傳來——冰晶資料庫。']] },
+        ],
+      },
+      {
+        id: 'vault', name: '冰晶資料庫', sub: 'CRYSTAL ARCHIVE', lv: [14, 16], theme: 'icemine', mapKind: 'vault', mapSeed: 55005,
+        pool: [['r2mite', 4], ['r2ac', 3], ['r2drone', 3], ['r2wolf', 2, 40], ['r2snowman', 1, 80], ['r2crab', 1.2, 120]],
+        swarm: [['r2mite', 4], ['r2ac', 3], ['r2wolf', 2]], elites: [['r2priest', 2], ['r2summoner', 1]], mini: 'r2priest', boss: 'r2indexer',
+        stages: [
+          { goal: 'survive', name: '凍結中庭', lv: 14, story: [['ALLEN', '這裡存的不是東西，是人的「檔案」。'], ['夜梟', '每一份檔案都被冰起來了，連名字都結了霜。'], ['老劉', '冷氣出風口在冒東西出來，先守住中庭。']] },
+          { goal: 'hunt', name: '機房冰柱迷宮', lv: 14, story: [['狗企', '凍結祭司在替怪物上冰盾，不先打掉他，什麼都打不動。'], ['ALLEN', '盾是冰做的，心也是。'], ['老劉', '找到祭司，先砍他。']] },
+          { goal: 'survive', name: '冷卻塔', lv: 15, story: [['狗企', '冷卻塔在幫整座資料庫降溫，我要把它的程式改掉。'], ['夜梟', '碎冰狼會從兩邊包過來，背對背站。'], ['狗企', '四分半！']] },
+          { goal: 'hunt', name: '檔案歸檔區', lv: 15, story: [['ALLEN', '歸檔區裡有前代成員的名冊。'], ['夜梟', '名冊被精英拿著四處巡邏……全部找出來。'], ['老劉', '名冊上有我認識的名字。']] },
+          { goal: 'boss', name: '霜晶索引者', lv: 16, story: [['霜晶索引者', '查無此人。查無此人。查無此人。'], ['ALLEN', '你把每個人都歸了檔，卻忘了他們是誰。'], ['霜晶索引者', '一切都必須被索引。包括你們。']], clear: [['霜晶索引者', '……索引中斷。原來我記住的，全是別人的名字。'], ['夜梟', '名冊上的位置都指向同一個地方：封存核心。'], ['老劉', '他們都在那裡。走。']] },
+        ],
+      },
+      {
+        id: 'core', name: '封存核心', sub: 'SEALING CORE', lv: [17, 20], theme: 'icepalace', mapKind: 'core', mapSeed: 66006,
+        pool: [['r2wolf', 4], ['r2mite', 3], ['r2ac', 2], ['r2worker', 2, 40], ['r2snowbot', 1.5, 60], ['r2crab', 1.2, 90], ['r2snowman', 1, 120]],
+        swarm: [['r2wolf', 4], ['r2mite', 3], ['r2snowbot', 2]], elites: [['r2guard', 1], ['r2priest', 1], ['r2summoner', 1]], mini: 'r2summoner', boss: 'r2keeper',
+        stages: [
+          { goal: 'survive', name: '冰原外圍', lv: 17, story: [['夜梟', '核心外面是一整片冰原，風大到燈都快熄了。'], ['老劉', '燈在，人就在。你自己說的。'], ['夜梟', '……嗯。撐到狗企把外牆打開。']] },
+          { goal: 'hunt', name: '封印閘門', lv: 18, story: [['狗企', '閘門由三種精英輪流看守，鑰匙分散在他們身上。'], ['ALLEN', '那就一個不漏。'], ['老劉', '守衛、祭司、召喚機，全部打倒。']] },
+          { goal: 'survive', name: '冷凍艙大廳', lv: 18, story: [['夜梟', '一整排冷凍艙……裡面都是人。'], ['狗企', '我要一個一個解除封印，給我四分半，別讓任何東西碰到冷凍艙。'], ['老劉', '聽見了嗎？他們在敲玻璃。']] },
+          { goal: 'hunt', name: '核心走廊', lv: 19, story: [['ALLEN', '走廊盡頭就是封存者。'], ['狗企', '前代成員的紀錄說，封存者……原本是他們的隊長。'], ['老劉', '那就更要打過去。把他帶回來。']] },
+          { goal: 'boss', name: '封存者', lv: 20, story: [['封存者', '回去吧。外面太冷了，在冰裡比較安全。'], ['老劉', '你把自己的同伴一個一個凍起來，叫做安全？'], ['封存者', '我的標籤是「封存者」。保存，就是我的使命。']], clear: [['封存者', '……我做了什麼？他們……還活著嗎？'], ['夜梟', '活著。冰化了，大家都醒了。'], ['封存者', '那我欠他們一個道歉。還有你們。']] },
+        ],
+      },
+    ],
+  },
 ];
 
 // 把關卡登記進 STAGES（id：R1-1 … R1-15）。強度隨等級線性上升，首領關稍高。
@@ -62,7 +104,7 @@ for (const R of REGIONS) {
     const id = `R${R.id}-${n}`, boss = S.goal === 'boss';
     S.id = id;
     STAGES[id] = Object.assign({}, BASE, {
-      id, name: S.name, kind: boss ? 'boss' : S.goal === 'hunt' ? 'elite' : 'normal', v3: true, region: R.id, map: M.id, mapName: M.name,
+      id, name: S.name, kind: boss ? 'boss' : S.goal === 'hunt' ? 'elite' : 'normal', v3: true, region: R.id, el: R.el || null, map: M.id, mapName: M.name,
       horde: true, layout: 'horde', theme: M.theme, mapKind: M.mapKind, mapSeed: M.mapSeed, outdoor: true,
       lv: S.lv, diff: Math.round((1 + (S.lv - 1) * 0.06) * (boss ? 1.05 : 1) * 100) / 100, goal: S.goal,
       // 個人關卡：小地圖（約大地圖的 1/4.5）、一關 4～6 分鐘；大地圖與長時間留給之後的世界王
@@ -89,7 +131,7 @@ export function regionStages(rid) { const R = REGIONS.find((r) => r.id === rid);
 // pos：在 assets/ui/world_v3.webp 上的位置（百分比）；fog：黑霧大小（圖寬的百分比）。ready：已經做好可以玩。
 export const WORLD = [
   { id: 1, name: '下城區', sub: 'DOWNTOWN', lv: [1, 10], el: '無', col: '#ff4fd8', pos: [49, 80], fog: 18, ready: true },
-  { id: 2, name: '冷凍封存庫', sub: 'COLD STORAGE', lv: [11, 20], el: '冰', col: '#7fd8ff', pos: [19, 70], fog: 20 },
+  { id: 2, name: '冷凍封存庫', sub: 'COLD STORAGE', lv: [11, 20], el: '冰', col: '#7fd8ff', pos: [19, 70], fog: 20, ready: true },
   { id: 3, name: '焚化熔爐', sub: 'INCINERATOR', lv: [21, 30], el: '火', col: '#ff8a3d', pos: [15, 46], fog: 20 },
   { id: 4, name: '汙染荒地', sub: 'WASTELAND', lv: [31, 40], el: '毒', col: '#9dff3c', pos: [20, 19], fog: 20 },
   { id: 5, name: '上城區金庫', sub: 'UPPER VAULT', lv: [41, 50], el: '金', col: '#ffd24d', pos: [40, 12], fog: 20 },
@@ -120,5 +162,15 @@ export const INTERLUDES = {
     ['狗企', '等等，有訊號……是求救訊號，從城外的冷凍封存庫發出來的。'],
     ['狗企', '頻率是舊的 UNTAG 暗號。被抓走的前一代成員，可能還活著。'],
     ['庭哥', '那就去把他們帶回來。下一站：冷凍封存庫。'],
+  ] },
+  end2: { img: 'st_r2', title: '解凍', lines: [
+    ['', '封存者倒下，核心的冰層一片一片裂開，冷凍艙的門一扇接一扇打開。'],
+    ['封存者', '……大家，對不起。我以為把你們冰起來，系統就找不到你們了。'],
+    ['老劉', '道歉的話，回據點再說。你看，地圖上的空白又變大了。'],
+    ['前代成員', '你們就是新的 UNTAG？……有件事，我們一定要告訴你們。'],
+    ['前代成員', '系統的焚化熔爐燒的不是垃圾，是被撕下來、被作廢的標籤。燒得越旺，系統就越強。'],
+    ['狗企', '所以我們撕掉的每一張標籤……最後都被送去當燃料？'],
+    ['夜梟', '那就去把火熄掉。'],
+    ['庭哥', '大家先回據點暖暖身子。下一站：焚化熔爐。'],
   ] },
 };

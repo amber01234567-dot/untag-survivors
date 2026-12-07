@@ -37,6 +37,7 @@ export function updateEnemy(W, e, dt) {
   if (e.frzT > 0) e.frzT -= dt;
   if (e.cmark > 0) { e.cmark -= dt; if (e.cmark <= 0) e.cmarkV = 0; }
   if (e.shkT > 0) e.shkT -= dt;
+  if (e.iceSh > 0) e.iceSh -= dt;
   if (e.stunT > 0) { e.stunT -= dt; return; }
   if (e.ai.guardBreak > 0) e.ai.guardBreak -= dt;
   let speed = e.speed;
@@ -49,7 +50,7 @@ export function updateEnemy(W, e, dt) {
     for (const p of W.players) {
       if (p.down || p.gone) continue;
       const rr = e.r + 13;
-      if (dist2(e.x, e.y, p.x, p.y - 6) < rr * rr) { W.damagePlayer(p, e.dmg * (e.st === 2 && (def.ai === 'charger' || def.boss) ? 1.15 : def.boss ? 0.5 : 1)); if (def.tagHit) W.playerDebuff(p, 'mark'); e.hitCd = def.boss ? 1 : 0.7; break; }
+      if (dist2(e.x, e.y, p.x, p.y - 6) < rr * rr) { W.damagePlayer(p, e.dmg * (e.st === 2 && (def.ai === 'charger' || def.boss) ? 1.15 : def.boss ? 0.5 : 1)); if (def.tagHit) W.playerDebuff(p, 'mark'); if (def.touchHit) W.playerDebuff(p, def.touchHit); e.hitCd = def.boss ? 1 : 0.7; break; }
     }
   }
   // 互相推擠
@@ -1084,6 +1085,178 @@ const AI = {
       for (let k = 0; k < (ph === 1 ? 1 : 2); k++) ai.q.push({ t: k ? 0.9 : 0, fn: () => { for (let i = 0; i < arms; i++) W.addZone({ kind: 'bx_laser', team: 1, x: e.x, y: e.y, a: o + k * Math.PI / arms + i * TAU / arms, len: 900, w: 58, delay: 0.95, dur: 1.35, tick: 9, dmg: e.dmg * 1.3, aux: 3, onStart: i ? null : (W2) => W2.emit('sh', 7) }); } });
     } else { for (let i = 0; i < 1 + ph; i++) summon(W, e, 'r1riot', i * TAU / (1 + ph), 170); for (let i = 0; i < 4 + ph * 2; i++) summon(W, e, 'r1drone', i * 0.9, 90); if (ph === 3) summon(W, e, 'r1sniper', ai.n, 260); }
   },
+  // ───── 區域二：冷凍封存庫 ─────
+  // 霜凍工人：推著推車排成一列直推——每 3 秒才重新鎖定一次玩家的位置，同一批的工人會像一堵牆一樣推過來
+  r2row(W, e, dt, sp) {
+    if (!e.tgt) return wander(W, e, dt, sp);
+    const ai = e.ai;
+    ai.t = (ai.t || 0) - dt;
+    if (ai.t <= 0 || ai.tx === undefined) { ai.t = 3; const a = Math.atan2(e.tgt.y - e.y, e.tgt.x - e.x); ai.tx = e.x + Math.cos(a) * 900; ai.ty = e.y + Math.sin(a) * 900; }
+    if (Math.hypot(e.tgt.x - e.x, e.tgt.y - e.y) < 90) seek(W, e, dt, sp, e.tgt.x, e.tgt.y);
+    else seek(W, e, dt, sp, ai.tx, ai.ty);
+  },
+  // 雪球機器人：蓄力後直線滾過去；每滾一次變大一點（最多 1.6 倍，傷害跟著變高）
+  r2roll(W, e, dt, sp) {
+    if (!e.tgt) return wander(W, e, dt, sp);
+    const p = e.tgt, ai = e.ai;
+    if (!ai.g) ai.g = 1;
+    if (e.st === 0) {
+      const d = seek(W, e, dt, sp, p.x, p.y);
+      ai.cd = (ai.cd === undefined ? W.rng.range(0.5, 2) : ai.cd) - dt;
+      if (d < 330 && d > 60 && ai.cd <= 0) { e.st = 1; ai.w = 0.55; }
+    } else if (e.st === 1) {
+      ai.a = Math.atan2(p.y - e.y, p.x - e.x); e.face = p.x > e.x ? 1 : -1;
+      ai.w -= dt; if (ai.w <= 0) { e.st = 2; ai.w = 1.0; }
+    } else if (e.st === 2) {
+      const hit = moveBody(W.L, e, Math.cos(ai.a) * sp * 3.8 * dt, Math.sin(ai.a) * sp * 3.8 * dt, e.r * 0.6);
+      ai.w -= dt;
+      if (ai.w <= 0 || hit) { e.st = 3; ai.w = 0.5; if (ai.g < 1.6) { ai.g = Math.min(1.6, ai.g + 0.2); e.r = e.def.r * ai.g * (e.elite ? 1.45 : 1); e.dmg = (e.dmg / (ai.g - 0.2)) * ai.g; e.maxHp *= 1.15; e.hp *= 1.15; if (ai.g >= 1.4) e.big = 1; } }
+    } else { ai.w -= dt; if (ai.w <= 0) { e.st = 0; ai.cd = 1.4; } }
+  },
+  // 碎冰狼：不直接衝，先繞到玩家的左側或右側再撲上去（每隻狼固定一邊，成群就會包抄）
+  r2flank(W, e, dt, sp) {
+    if (!e.tgt) return wander(W, e, dt, sp);
+    const p = e.tgt, dx = p.x - e.x, dy = p.y - e.y, d = Math.hypot(dx, dy) || 1, side = e.id % 2 ? 1 : -1;
+    if (d < 150) return seek(W, e, dt, sp * 1.25, p.x, p.y);
+    const off = Math.min(220, d * 0.6);
+    seek(W, e, dt, sp, p.x + (-dy / d) * off * side, p.y + (dx / d) * off * side);
+  },
+  // 前代成員冰像：不會動；被打碎時救出前代成員，封存者受到重創
+  r2statue(W, e, dt) { e.face = 1; },
+  // 冰甲守衛（精英）：護甲 45%。每 4.5 秒舉盾猛衝，撞完在原地砸出一圈冰刺（砸完破防 1.8 秒）
+  r2guard(W, e, dt, sp) {
+    if (!e.tgt) return wander(W, e, dt, sp);
+    const ai = e.ai, p = e.tgt;
+    if (dashStep(W, e, dt, 820, () => { W.emit('sh', 5); ai.guardBreak = 1.8; W.emit('t', e.x | 0, (e.y - e.r * 3) | 0, '破綻！', 2); icespikes(W, e.x, e.y, 150, 0.35, e.dmg * 1.3, 4); ringShot(W, e, 'b_icicle', 10, 200, e.dmg * 0.5, 0, 'slow'); })) return;
+    seek(W, e, dt, sp, p.x, p.y);
+    ai.cd = (ai.cd === undefined ? 2.5 : ai.cd) - dt;
+    if (ai.cd <= 0 && Math.hypot(p.x - e.x, p.y - e.y) < 420) { ai.cd = 4.5; startDash(W, e, 0.7, 360); }
+  },
+  // 凍結祭司（精英）：躲在怪群後面，每 5 秒替身邊的怪上冰盾（受到的傷害 −60%，6 秒），並朝玩家放一道冰錐扇
+  r2priest(W, e, dt, sp) {
+    if (!e.tgt) return wander(W, e, dt, sp);
+    const ai = e.ai, p = e.tgt, d = Math.hypot(p.x - e.x, p.y - e.y) || 1;
+    if (e.st === 1) { ai.w -= dt; if (ai.w <= 0) e.st = 0; return; }
+    if (d > 420) seek(W, e, dt, sp, p.x, p.y);
+    else if (d < 280) { const s = e.id % 2 ? 1 : -1; moveBody(W.L, e, (-(p.y - e.y) / d * s * 0.8 - (p.x - e.x) / d * 0.35) * sp * dt, ((p.x - e.x) / d * s * 0.8 - (p.y - e.y) / d * 0.35) * sp * dt, e.r * 0.6); }      // 繞著玩家橫移（不會一路退到牆角）
+    e.face = p.x > e.x ? 1 : -1;
+    ai.cd = (ai.cd === undefined ? 2 : ai.cd) - dt;
+    if (ai.cd > 0) return;
+    ai.cd = 5; ai.n = (ai.n || 0) + 1; e.st = 1; ai.w = 0.6;
+    let k = 0;
+    W.hash.query(e.x, e.y, 300, (o) => { if (o !== e && !o.dead && !o.def.boss && !o.def.structure && k < 14) { o.iceSh = 6; k++; } });
+    e.iceSh = 3;
+    fxZone(W, 'bx_nova', e.x, e.y, 300, 0.7, { aux: 4 });
+    W.emit('t', e.x | 0, (e.y - e.r * 3) | 0, '冰盾！', 1);
+    const a = Math.atan2(p.y - e.y, p.x - e.x);
+    for (let i = -2; i <= 2; i++) shootAt(W, e, 'b_icicle', a + i * 0.16, 250, e.dmg * 0.6, { pHit: 'slow', r: 9 });
+  },
+  // 冰霧召喚機（精英）：走得很慢，每 3.5 秒打開門吐出一群冰晶蟲；身邊一直冒冰霧（踩到會滑）
+  r2summoner(W, e, dt, sp) {
+    if (!e.tgt) return wander(W, e, dt, sp);
+    const ai = e.ai, p = e.tgt;
+    seek(W, e, dt, sp, p.x, p.y);
+    ai.fog = (ai.fog || 0) - dt;
+    if (ai.fog <= 0) { ai.fog = 1.6; iceFloor(W, e.x, e.y + 10, 90, 4.5); }
+    ai.cd = (ai.cd === undefined ? 1.5 : ai.cd) - dt;
+    if (ai.cd > 0) return;
+    ai.cd = 3.5;
+    W.emit('t', e.x | 0, (e.y - e.r * 3) | 0, '釋放冰晶蟲', 1);
+    for (let i = 0; i < 5; i++) summon(W, e, 'r2mite', i * TAU / 5 + e.t, 50);
+  },
+  // ── 首領：冷凍主管（冷凍倉儲）──
+  //   叉車衝撞（沿路鋪冰）、叉起貨櫃往玩家身上丟（落地炸開、留下冰面）、鋪冰風暴、叫工人；半血後連丟、衝撞變兩連
+  boss_r2foreman(W, e, dt, sp) {
+    const ai = e.ai, p2 = e.hp < e.maxHp * 0.5;
+    if (!e.tgt) return;
+    const p = e.tgt;
+    runQ(ai, dt);
+    if (p2 && !ai.p2) { ai.p2 = 1; ai.cd = 1.4; W.emit('bn', '急凍模式', 'DEEP FREEZE', 3); W.emit('sh', 12); fxZone(W, 'bx_nova', e.x, e.y, 360, 0.8, { aux: 4 }); ringShot(W, e, 'b_icicle', 20, 210, e.dmg * 0.5, 0, 'slow'); iceFloor(W, e.x, e.y, 260, 8); }
+    if (e.st === 2) { ai.trail = (ai.trail || 0) - dt; if (ai.trail <= 0) { ai.trail = 0.12; iceFloor(W, e.x, e.y, 70, 6); } }
+    if (dashStep(W, e, dt, 1100, () => { W.emit('sh', 7); fxZone(W, 'bx_snow', e.x, e.y, 170, 0.7); ringShot(W, e, 'b_icicle', 8, 180, e.dmg * 0.45, ai.n * 0.3, 'slow'); if (ai.chain > 0) { ai.chain--; startDash(W, e, 0.45); } })) return;
+    if (e.st === 1) return;
+    seek(W, e, dt, sp * (p2 ? 1.2 : 1), p.x, p.y);
+    ai.cd = (ai.cd === undefined ? 2.4 : ai.cd) - dt;
+    if (ai.cd > 0) return;
+    ai.cd = p2 ? 2.8 : 3.6; ai.n = (ai.n || 0) + 1;
+    const m = ai.n % 4;
+    if (m === 1) { ai.chain = p2 ? 1 : 0; startDash(W, e, 0.8); }
+    else if (m === 2) {                                   // 丟貨櫃：每位玩家腳下一個（二階段每人三個，間隔落下）
+      W.emit('t', e.x | 0, (e.y - e.r * 3) | 0, '貨櫃來了！', 3);
+      for (let k = 0; k < (p2 ? 3 : 1); k++) ai.q.push({ t: k ? 0.55 : 0, fn: () => { for (const q of W.alive()) { const cx = q.x + (k ? W.rng.range(-90, 90) : 0), cy = q.y + (k ? W.rng.range(-90, 90) : 0); container(W, cx, cy, 130, 1.25, e.dmg * 1.4); } } });
+    } else if (m === 3) {                                 // 鋪冰風暴：身邊三圈往外擴散的冰錐，地上留下大片冰面
+      W.emit('t', e.x | 0, (e.y - e.r * 3) | 0, '急速冷凍！', 3);
+      bwarn(W, e.x, e.y, 220, 0.9, e.dmg * 1.4, 4, 9);
+      for (let k = 0; k < (p2 ? 3 : 2); k++) ai.q.push({ t: k ? 0.35 : 0.9, fn: () => { fxZone(W, 'bx_nova', e.x, e.y, 300 + k * 90, 0.6, { aux: 4 }); ringShot(W, e, 'b_icicle', 16, 220 - k * 25, e.dmg * 0.5, k * 0.2, 'slow'); if (!k) iceFloor(W, e.x, e.y, 240, 7); } });
+    } else { W.emit('t', e.x | 0, (e.y - e.r * 3) | 0, '上工！', 3); for (let i = 0; i < (p2 ? 6 : 4); i++) summon(W, e, 'r2worker', i * TAU / (p2 ? 6 : 4) + ai.n, 140); for (let i = 0; i < 2; i++) summon(W, e, 'r2snowbot', i * Math.PI + 0.8, 110); }
+  },
+  // ── 首領：霜晶索引者（冰晶資料庫，飄浮）──
+  //   千手翻書：多道冰錐彈幕旋轉噴出、索引掃描光束、冰刺從玩家腳下竄出、召喚冰晶蟲；半血後彈幕變密、光束變多
+  boss_r2indexer(W, e, dt, sp) {
+    const ai = e.ai, p2 = e.hp < e.maxHp * 0.5;
+    if (!e.tgt) return;
+    const p = e.tgt, d = Math.hypot(p.x - e.x, p.y - e.y) || 1;
+    runQ(ai, dt);
+    if (p2 && !ai.p2) { ai.p2 = 1; ai.cd = 1.6; W.emit('bn', '全館索引', 'FULL INDEX', 3); W.emit('sh', 12); fxZone(W, 'bx_nova', e.x, e.y, 420, 0.9, { aux: 5 }); ringShot(W, e, 'b_icicle', 28, 190, e.dmg * 0.45, 0, 'slow'); }
+    if (ai.spin > 0) {                                    // 翻書彈幕：好幾隻手一起噴冰錐，邊噴邊轉
+      ai.spin -= dt; ai.sa = (ai.sa || 0) + dt * (p2 ? 1.25 : 1) * (ai.dir || 1); ai.st = (ai.st || 0) - dt;
+      if (ai.st <= 0) { ai.st = p2 ? 0.16 : 0.2; const arms = p2 ? 6 : 4; for (let i = 0; i < arms; i++) shootAt(W, e, 'b_icicle', ai.sa + i * TAU / arms, 200, e.dmg * 0.45, { pHit: 'slow', r: 9 }); }
+      seek(W, e, dt, sp * 0.25, p.x, p.y);
+      return;
+    }
+    if (d > 380) seek(W, e, dt, sp, p.x, p.y); else if (d < 220) { e.x += (e.x - p.x) / d * sp * 0.6 * dt; e.y += (e.y - p.y) / d * sp * 0.6 * dt; }
+    e.face = p.x > e.x ? 1 : -1;
+    ai.cd = (ai.cd === undefined ? 2.2 : ai.cd) - dt;
+    if (ai.cd > 0) return;
+    ai.cd = p2 ? 2.6 : 3.3; ai.n = (ai.n || 0) + 1;
+    const m = ai.n % 4;
+    if (m === 1) { ai.spin = p2 ? 3.2 : 2.6; ai.dir = ai.n % 8 < 4 ? 1 : -1; W.emit('t', e.x | 0, (e.y - e.r * 3) | 0, '翻閱檔案……', 3); }
+    else if (m === 2) {                                   // 索引掃描：三道（二階段五道）光束扇形掃向玩家
+      W.emit('t', e.x | 0, (e.y - e.r * 3) | 0, '索引掃描！', 3);
+      const o = Math.atan2(p.y - e.y, p.x - e.x), n = p2 ? 5 : 3;
+      for (let k = 0; k < (p2 ? 2 : 1); k++) ai.q.push({ t: k ? 1.0 : 0, fn: () => { for (let i = 0; i < n; i++) W.addZone({ kind: 'bx_laser', team: 1, x: e.x, y: e.y, a: o + (i - (n - 1) / 2) * 0.42 + k * 0.21, len: 860, w: 46, delay: 0.95, dur: 1.3, tick: 9, dmg: e.dmg * 1.2, pHit: 'slow', aux: 5, onStart: i ? null : (W2) => W2.emit('sh', 6) }); } });
+    } else if (m === 3) {                                 // 冰刺：連續三次從每位玩家腳下竄出
+      W.emit('t', e.x | 0, (e.y - e.r * 3) | 0, '歸檔！', 3);
+      for (let k = 0; k < (p2 ? 4 : 3); k++) ai.q.push({ t: k ? 0.5 : 0, fn: () => { for (const q of W.alive()) icespikes(W, q.x, q.y, 110, 1.0, e.dmg * 1.3, 5); } });
+    } else { for (let i = 0; i < (p2 ? 10 : 7); i++) summon(W, e, 'r2mite', i * 0.9, 100); if (p2) summon(W, e, 'r2priest', ai.n, 220); }
+  },
+  // ── 首領：封存者（封存核心，區域二最終首領，三階段）──
+  //   冰凍全場（地上大片冰面、玩家會打滑）、召喚前代成員冰像（冰像在場時封存者受到的傷害降低；打碎冰像能救人並重創他）、
+  //   冰錐雨、冰封十字光束、冰刺突進。60% / 30% 換階段。
+  boss_r2keeper(W, e, dt, sp) {
+    const ai = e.ai, hpP = e.hp / e.maxHp, ph = hpP < 0.3 ? 3 : hpP < 0.6 ? 2 : 1;
+    if (!e.tgt) return;
+    const p = e.tgt, z = W.L.zones[e.zone] || W.L.zones[0];
+    runQ(ai, dt);
+    ai.gc = (ai.gc || 0) - dt;
+    if (ai.gc <= 0) { ai.gc = 0.4; let n = 0; for (const o of W.enemies) if (o.def.id === 'r2statue' && !o.dead) n++; e.guardN = n; }
+    if (ph !== (ai.ph || 1)) {                            // 換階段：冰凍全場＋召喚冰像
+      ai.ph = ph; ai.cd = 2; W.emit('sh', 14); W.emit('bn', ph === 2 ? '永久封存' : '最後的同伴', 'PHASE ' + ph, 3);
+      bwarn(W, e.x, e.y, 300, 1.1, e.dmg * 1.5, 6, 14);
+      ai.q.push({ t: 1.1, fn: () => { fxZone(W, 'bx_nova', e.x, e.y, 560, 0.9, { aux: 6 }); ringShot(W, e, 'b_icicle', 24, 200, e.dmg * 0.5, 0, 'slow'); freezeField(W, e, 6 + ph * 2); statues(W, e, ph === 2 ? 3 : 4); } });
+    }
+    ai.ft = (ai.ft === undefined ? 4 : ai.ft) - dt;
+    if (ai.ft <= 0) { ai.ft = 9 - ph; for (const q of W.alive()) iceFloor(W, q.x + W.rng.range(-80, 80), q.y + W.rng.range(-80, 80), 120 + ph * 20, 6); }      // 腳下不時結冰
+    if (dashStep(W, e, dt, 1250, () => { W.emit('sh', 8); icespikes(W, e.x, e.y, 170, 0.25, e.dmg * 1.2, 6); if (ai.chain > 0) { ai.chain--; startDash(W, e, 0.4); } })) return;
+    if (e.st === 1) return;
+    seek(W, e, dt, sp * (1 + (ph - 1) * 0.12), p.x, p.y);
+    ai.cd = (ai.cd === undefined ? 2.4 : ai.cd) - dt;
+    if (ai.cd > 0) return;
+    ai.cd = ph === 3 ? 2.4 : ph === 2 ? 2.9 : 3.4; ai.n = (ai.n || 0) + 1;
+    const m = ai.n % 5;
+    if (m === 1) { ai.chain = ph - 1; startDash(W, e, 0.75); W.emit('t', e.x | 0, (e.y - e.r * 3) | 0, '冰封突進！', 3); }
+    else if (m === 2) {                                   // 冰錐雨：全場隨機＋每位玩家附近
+      W.emit('t', e.x | 0, (e.y - e.r * 3) | 0, '冰錐雨！', 3);
+      for (let k = 0; k < 4 + ph * 2; k++) ai.q.push({ t: k ? 0.22 : 0, fn: () => { for (const q of W.alive()) icespikes(W, q.x + W.rng.range(-130, 130), q.y + W.rng.range(-130, 130), 85, 0.95, e.dmg * 1.1, 6); if (z) icespikes(W, e.x + W.rng.range(-500, 500), e.y + W.rng.range(-380, 380), 85, 0.95, e.dmg * 1.1, 6); } });
+    } else if (m === 3) {                                 // 冰封十字：四道（三階段八道）光束，二階段起轉 45 度再來一次
+      W.emit('t', e.x | 0, (e.y - e.r * 3) | 0, '封存！', 3);
+      const o = Math.atan2(p.y - e.y, p.x - e.x), arms = ph === 3 ? 8 : 4;
+      for (let k = 0; k < (ph === 1 ? 1 : 2); k++) ai.q.push({ t: k ? 0.95 : 0, fn: () => { for (let i = 0; i < arms; i++) W.addZone({ kind: 'bx_laser', team: 1, x: e.x, y: e.y, a: o + k * Math.PI / arms + i * TAU / arms, len: 900, w: 54, delay: 0.95, dur: 1.35, tick: 9, dmg: e.dmg * 1.25, pHit: 'slow', aux: 6, onStart: i ? null : (W2) => W2.emit('sh', 7) }); } });
+    } else if (m === 4) {                                 // 寒氣爆發：原地三層冰錐環
+      bwarn(W, e.x, e.y, 210, 0.85, e.dmg * 1.4, 6, 9);
+      for (let k = 0; k < 2 + (ph > 1 ? 1 : 0); k++) ai.q.push({ t: k ? 0.4 : 0.85, fn: () => { fxZone(W, 'bx_nova', e.x, e.y, 320 + k * 80, 0.6, { aux: 6 }); ringShot(W, e, 'b_icicle', 18 + ph * 2, 210 - k * 25, e.dmg * 0.5, k * 0.17, 'slow'); } });
+    } else { if (W.enemies.filter((o) => o.def.id === 'r2statue' && !o.dead).length < 2) statues(W, e, 2); else { for (let i = 0; i < 3 + ph; i++) summon(W, e, 'r2wolf', i * 1.3, 150); summon(W, e, 'r2guard', ai.n, 200); } }
+  },
 };
 
 // 沙蟲女王：潛入沙中，在某位玩家腳下預警後破土
@@ -1094,6 +1267,28 @@ function dive(W, e) {
   e.x = t.x; e.y = t.y; e.spawnT = 1.25; e.ai.dig = 1;
   W.emit('sp', e.x | 0, e.y | 0, e.r | 0);
   warn(W, t.x, t.y, 165, 1.2, e.dmg * 1.4);
+}
+// ── 區域二的共用招式 ──
+// 冰面：純視覺＋踩在上面的玩家會打滑（world.playerDebuff 'ice'）
+export function iceFloor(W, x, y, r, dur) {
+  if (solidAt(W.L, x, y)) return null;
+  return W.addZone({ kind: 'bx_icefloor', team: 0, x, y, r, dur, upd(W2, z) { if (z.t > 0.3) W2.playersIn(z.x, z.y, z.r * 0.9, (p) => W2.playerDebuff(p, 'ice')); } });
+}
+// 冰刺：預警圈後從地面竄出一叢冰刺
+function icespikes(W, x, y, r, delay, dmg, aux) {
+  return W.addZone({ kind: 'bx_spikes', team: 1, x, y, r, delay, dur: delay + 0.9, tick: 9, dmg, once: true, pHit: 'slow', aux, onStart: (W2) => { W2.emit('sh', 3); fxZone(W2, 'bx_snow', x, y, r * 1.1, 0.6); } });
+}
+// 貨櫃：從天而降，落地炸開、留下一片冰面
+function container(W, x, y, r, delay, dmg) {
+  return W.addZone({ kind: 'bx_container', team: 1, x, y, r, delay, dur: delay + 1.6, tick: 9, dmg, once: true, aux: 4,
+    onStart: (W2) => { W2.emit('sh', 9); fxZone(W2, 'bx_shock', x, y, r * 1.5, 0.5, { aux: 4 }); fxZone(W2, 'bx_crack', x, y, r * 0.9, 2.2); fxZone(W2, 'bx_snow', x, y, r * 1.2, 0.8); iceFloor(W2, x, y, r * 1.1, 6); } });
+}
+// 冰凍全場：以首領為中心鋪滿冰面
+function freezeField(W, e, dur) { for (let i = 0; i < 9; i++) { const a = i * TAU / 8, d = i ? 320 : 0; iceFloor(W, e.x + Math.cos(a) * d, e.y + Math.sin(a) * d, 230, dur); } }
+// 前代成員冰像：圍在首領周圍
+function statues(W, e, n) {
+  W.emit('t', e.x | 0, (e.y - e.r * 3) | 0, '前代成員被封在冰裡了！', 3);
+  for (let i = 0; i < n; i++) { const a = i * TAU / n + (e.ai.n || 0); for (const d of [300, 230, 380]) { const x = e.x + Math.cos(a) * d, y = e.y + Math.sin(a) * d; if (!solidAt(W.L, x, y)) { spawnEnemy(W, 'r2statue', x, y, { zone: e.zone, noDrop: true }); break; } } }
 }
 export function warn(W, x, y, r, delay, dmg) { return W.addZone({ kind: 'e_warn', team: 1, x, y, r, delay, dur: delay + 0.2, tick: 9, dmg, once: true }); }
 function summon(W, e, id, a, d) { const x = e.x + Math.cos(a) * d, y = e.y + Math.sin(a) * d; if (!solidAt(W.L, x, y) && W.enemies.length < 260) spawnEnemy(W, id, x, y, { zone: e.zone, noDrop: false }); }
@@ -1123,5 +1318,5 @@ function fxZone(W, kind, x, y, r, dur, o) { return W.addZone(Object.assign({ kin
 // 首領版預警圈：發動時炸出衝擊波、裂痕、塵土並震動畫面
 function bwarn(W, x, y, r, delay, dmg, aux, sh) {
   return W.addZone({ kind: 'bx_warn', team: 1, x, y, r, delay, dur: delay + 0.2, tick: 9, dmg, once: true, aux,
-    onStart: (W2) => { W2.emit('sh', sh || Math.min(10, 3 + r / 40)); fxZone(W2, 'bx_shock', x, y, r * 1.25, 0.5, { aux }); fxZone(W2, 'bx_crack', x, y, r * 0.95, 2.2); fxZone(W2, 'bx_dust', x, y, r * 0.9, 0.8); } });
+    onStart: (W2) => { W2.emit('sh', sh || Math.min(10, 3 + r / 40)); fxZone(W2, 'bx_shock', x, y, r * 1.25, 0.5, { aux }); fxZone(W2, 'bx_crack', x, y, r * 0.95, 2.2); fxZone(W2, 'bx_dust', x, y, r * 0.9, 0.8, { aux }); } });
 }

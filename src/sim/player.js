@@ -185,6 +185,10 @@ export function updatePlayer(W, p, dt) {
     if (d.dmg) W.hash.query(p.x, p.y, d.hitR || 40, (e) => { if (d.hit.has(e.id)) return; d.hit.add(e.id); W.strike(p, e, d.dmg, d.hitOpt); });
     d.t -= dt;
     if (d.t <= 0) { p.dash = null; d.onEnd && d.onEnd(W, p); }
+  } else if (p.buffs.r2ice && !p.rooted && !(p.rootT > 0)) {      // 冰面：速度慢慢跟上輸入（會滑），放開方向鍵也會繼續滑一段
+    const sp = p.st.speed * bSpeed(p) * 1.1, k = Math.min(1, dt * 2.4), tx = p.moving ? mx * sp : 0, ty = p.moving ? my * sp : 0;
+    p.svx = (p.svx || 0) + (tx - (p.svx || 0)) * k; p.svy = (p.svy || 0) + (ty - (p.svy || 0)) * k;
+    moveBody(L, p, p.svx * dt, p.svy * dt, 11);
   } else if (p.moving && !p.rooted && !(p.rootT > 0)) {
     const sp = p.st.speed * bSpeed(p);
     moveBody(L, p, mx * sp * dt, my * sp * dt, 11);
