@@ -162,12 +162,13 @@ export function branchSkill(charId, alloc, sel) {
   return b && b.skill && alloc && Array.isArray(alloc[sel]) && sum(alloc[sel]) >= SKILL_REQ ? b.skill : null;
 }
 
-export const BRANCH_NODES = 7;
-export const BRANCH_MAX = 27;      // 第一層一條分支點滿的點數
+export const BRANCH_NODES = 9;
+export const BRANCH_MAX = 35;      // 一條分支全部點滿的點數（第一層 27 + 進階 5 + 極意 3）
 // 分支點數：每升一級 1 點（1 級就有第一點）
 export const branchPoints = (rank) => Math.min((rank | 0) + 1, LEVEL_CAP);
 // 某條分支的某個節點現在能不能點（row = 這條分支各節點的等級）
-export const nodeOpen = (b, row, k) => sum(row) - row[k] >= b.nodes[k].req;
+// rank 有給的話再檢查等級門檻（進階 70 級、極意 90 級）；極意還要流派節點點滿
+export const nodeOpen = (b, row, k, rank) => { const n = b.nodes[k]; if (rank !== undefined && n.lv && rank + 1 < n.lv) return false; if (n.kind === 'm' && (row[6] | 0) < 3) return false; return sum(row) - row[k] >= n.req; };
 export const maxAlloc = (charId, i) => BRANCHES[charId][i].nodes.map((n) => n.max);
 // 把配點整理成合法的值：[[7 個節點等級] × 3]。不超過節點上限、開放門檻與可用點數
 export function cleanAlloc(charId, alloc, rank) {
@@ -177,7 +178,7 @@ export function cleanAlloc(charId, alloc, rank) {
     const src = alloc && Array.isArray(alloc[i]) ? alloc[i] : [], row = b.nodes.map(() => 0);
     b.nodes.forEach((n, k) => {      // 節點依門檻由低到高排列，照順序檢查即可
       const v = Math.max(0, Math.min(n.max, Math.floor(+src[k] || 0), left));
-      if (v && sum(row) >= n.req) { row[k] = v; left -= v; }
+      if (v && nodeOpen(b, row, k, rank)) { row[k] = v; left -= v; }
     });
     return row;
   });

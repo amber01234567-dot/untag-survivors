@@ -126,7 +126,7 @@ export const save = {
   branch(charId) { return cleanAlloc(charId, (this.data.branch || {})[charId], this.rank(charId)); },
   branchLeft(charId) { return branchPoints(this.rank(charId)) - allocSpent(this.branch(charId)); },
   // 在第 i 條分支的第 k 個節點加一級
-  branchAdd(charId, i, k) { const br = BRANCHES[charId], a = this.branch(charId); if (!br || !br[i] || !br[i].nodes[k] || this.branchLeft(charId) <= 0 || a[i][k] >= br[i].nodes[k].max || !nodeOpen(br[i], a[i], k)) return false; a[i][k]++; (this.data.branch || (this.data.branch = {}))[charId] = a; this.write(); return true; },
+  branchAdd(charId, i, k) { const br = BRANCHES[charId], a = this.branch(charId); if (!br || !br[i] || !br[i].nodes[k] || this.branchLeft(charId) <= 0 || a[i][k] >= br[i].nodes[k].max || !nodeOpen(br[i], a[i], k, this.rank(charId))) return false; a[i][k]++; (this.data.branch || (this.data.branch = {}))[charId] = a; this.write(); return true; },
   // 分支技能：玩家選的那條（-1 = 用原本的技能）；沒選過就自動用已解鎖、投入最多的那條
   branchSkillSel(charId) {
     const a = this.branch(charId), sel = (this.data.brSkill || {})[charId];

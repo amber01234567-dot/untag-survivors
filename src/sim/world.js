@@ -280,6 +280,7 @@ export class World {
       if (p.bf.execute && !e.dead && !e.def.boss && !e.def.structure && e.hp < e.maxHp * p.bf.execute * (e.elite ? 0.5 : 1)) { this.emit('t', e.x | 0, (e.y - e.r - 8) | 0, '處決', 3); this.damageEnemy(e, e.hp + 1, p, true, { quiet: true }); }
       if (p.bf.killHaste && e.dead) addBuff(p, 'killrage', { t: 3, haste: p.bf.killHaste });
       if (p.bf.killHeal && e.dead && !p.down) p.hp = Math.min(p.st.maxHp, p.hp + p.st.maxHp * p.bf.killHeal);
+      if (p.bf.advBlast && e.dead && !(o && o.advB) && this.rng.next() < p.bf.advBlast) this.aoe(e.x, e.y, 90, p.weapons[0].s.dmg * p.st.dmg * 1.5, p, { advB: true, kb: 120, quiet: true });      // 分支進階（範圍）：擊殺小爆炸
     }
     if (p && p.gs && p.gs.acc && !e.dead && !(o && o.noEl)) this.accProc(p, e, d);
   }
@@ -495,6 +496,7 @@ export class World {
     if (p.shield > 0) { const a = Math.min(p.shield, amount); p.shield -= a; amount -= a; }
     if (amount <= 0) return;
     p.hp -= amount; p.stats.taken += amount; p.hurt = 0.2;
+    if (p.bf && p.bf.advCounter && !(p.advCt > this.time) && this.rng.next() < p.bf.advCounter) { p.advCt = this.time + 0.5; this.aoe(p.x, p.y, 130, p.weapons[0].s.dmg * p.st.dmg * 2, p, { advB: true, kb: 260, sx: p.x, sy: p.y, quiet: true }); }      // 分支進階（坦）：受傷震退
     if (p.bonus.gale && !(p.galeCd > this.time) && p.hp > 0) { p.galeCd = this.time + 8; p.invuln = Math.max(p.invuln, 0.3); addBuff(p, 'gale', { t: 1, speed: 0.3 }); }      // 敏捷 150「疾風」
     if (p.assets > 0 && !(p.assetCd > this.time)) { p.assetCd = this.time + 0.5; if (!(p.bf && p.bf.ds_keep && this.rng.next() < p.bf.ds_keep)) p.assets--; }      // 董事長：被打到掉 1 層資產（0.5 秒內最多一次）
     this.emit('d', p.x | 0, (p.y - 40) | 0, Math.round(amount), 3);

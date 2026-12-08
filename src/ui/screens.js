@@ -411,14 +411,14 @@ export class Screens {
     } else if (tab === 'branch') {
       const br = BRANCHES[cid], al = save.branch(cid), left = save.branchLeft(cid), rank = save.rank(cid), total = branchPoints(rank);
       const TYPE_COL = { 輸出: '#e2574c', 範圍: '#ff9a3c', 控場: '#5ab8ff', 坦: '#9aa7b8', 召喚: '#b56bff', 支援: '#5dff9d', 機動: '#2de2e6' };
-      const KIND = { b: '基礎', x: '專屬', s: '流派' }, ssel = save.branchSkillSel(cid), hasSk = br && br.some((b) => b.skill);
+      const KIND = { b: '基礎', x: '專屬', s: '流派', a: '進階', m: '極意' }, ssel = save.branchSkillSel(cid), hasSk = br && br.some((b) => b.skill);
       const skbox = (b, i) => { if (!b.skill) return ''; const spent = al[i].reduce((x, y) => x + y, 0), ok = spent >= SKILL_REQ, on = ok && ssel === i;
         return `<div class="brskill ${on ? 'on' : ''} ${ok ? '' : 'lock'}"><div>${icon('skills/' + b.skill.id, '技', '#2de2e6', 'brsk-ic')}<b>${b.skill.name}</b><u>冷卻 ${b.skill.cd} 秒</u></div><span>${b.skill.desc}</span>${on ? '<em>使用中</em>' : ok ? `<button class="btn small" data-a="brskill" data-v="${i}">換成這招</button>` : `<em class="dim">再投入 ${SKILL_REQ - spent} 點解鎖</em>`}</div>`; };
       const node = (b, i, n, k) => {
-        const lv = al[i][k], spent = al[i].reduce((x, y) => x + y, 0), open = brOpen(b, al[i], k), full = lv >= n.max, can = open && !full && left > 0;
+        const lv = al[i][k], spent = al[i].reduce((x, y) => x + y, 0), open = brOpen(b, al[i], k, rank), full = lv >= n.max, can = open && !full && left > 0;
         const txt = !lv ? n.desc(1) : full ? n.desc(lv) : `${n.desc(lv)}<em>下一級：${n.desc(lv + 1)}</em>`;
         return `<button class="brnode k${n.kind} ${lv ? 'on' : ''} ${full ? 'full' : ''} ${can ? 'next' : ''} ${open ? '' : 'lock'}" ${can ? `data-a="bradd" data-v="${i}:${k}"` : 'disabled'}>
-          <i>${KIND[n.kind]}</i><div><b>${n.name}<u>${lv} / ${n.max}</u></b><span>${open ? txt : `這條分支再投入 ${n.req - (spent - lv)} 點後開放<em>${n.desc(1)}</em>`}</span><s>${Array.from({ length: n.max }, (_, x) => `<q class="${x < lv ? 'on' : ''}"></q>`).join('')}</s></div></button>`;
+          <i>${KIND[n.kind]}</i><div><b>${n.name}<u>${lv} / ${n.max}</u></b><span>${open ? txt : `${n.lv && rank + 1 < n.lv ? `角色 ${n.lv} 級開放` : n.kind === 'm' && (al[i][6] | 0) < 3 ? '流派節點點滿後開放' : `這條分支再投入 ${n.req - (spent - lv)} 點後開放`}<em>${n.desc(1)}</em>`}</span><s>${Array.from({ length: n.max }, (_, x) => `<q class="${x < lv ? 'on' : ''}"></q>`).join('')}</s></div></button>`;
       };
       body = !br ? '<div class="dim" style="padding:20px">這隻角色的打法分支還在製作中。</div>' : `
         <div class="brhead"><div>分支點數　<b class="gold">${left}</b> / ${total}　<span class="dim">${rank + 1 < LEVEL_CAP ? '每升一級得 1 點' : '已取得全部點數'}</span></div><span class="brbtns">${IS_TEST ? `<button class="btn small testbtn" data-a="testrank" data-v="${rank >= LEVEL_CAP - 1 ? 0 : 1}">測試：${rank >= LEVEL_CAP - 1 ? '等級歸零' : '全角色等級調滿'}</button>` : ''}${IS_TEST ? '<button class="btn small testbtn" data-a="training">到訓練場試招</button>' : ''}<button class="btn small ghost" data-a="brreset" ${total - left ? '' : 'disabled'}>重置（免費）</button></span></div>
@@ -430,7 +430,7 @@ export class Screens {
           ${skbox(b, i)}
           ${b.nodes.map((n, k) => node(b, i, n, k)).join('')}
         </div>`; }).join('')}</div>
-        <div class="dim" style="font-size:12px;padding:4px 2px">每點一下加一級。基礎節點可以直接點；專屬與流派節點要在同一條分支投入足夠點數才會開放。滿級 ${LEVEL_CAP} 點，最多點滿一條半，不同分支可以混著點，隨時能免費重置。</div>`;
+        <div class="dim" style="font-size:12px;padding:4px 2px">每點一下加一級。基礎節點可以直接點；專屬與流派節點要在同一條分支投入足夠點數才會開放；進階 70 級、極意 90 級開放。滿級 ${LEVEL_CAP} 點，三條分支全部點滿要 ${BRANCH_MAX * 3} 點，不同分支可以混著點，隨時能免費重置。</div>`;
     } else if (tab === 'weapon') {
       body = `<div class="kit">${icon('icons/w_' + w.id, w.glyph, col)}<div><b>${w.name}</b>　<span class="dim">專屬武器・自動攻擊</span><ul class="lvlist">${w.lv.map((l, i) => `<li data-l="${i + 2}">${l[0]}</li>`).join('')}</ul></div></div>
         ${evoKit(w, cid)}

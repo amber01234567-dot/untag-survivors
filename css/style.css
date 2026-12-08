@@ -699,6 +699,7 @@ body.touch #chat .cbtn span { display: none; }
 .brnode > div { flex: 1; min-width: 0; }
 .brnode i { flex: none; width: 34px; line-height: 18px; text-align: center; font-style: normal; font-size: 11px; border: 1px solid currentColor; border-radius: 9px; }
 .brnode.kx i { border-radius: 3px; } .brnode.ks i { border-radius: 3px; border-width: 2px; font-weight: 700; }
+.brnode.ka i, .brnode.km i { border-radius: 3px; border-width: 2px; font-weight: 700; color: #ffd76b; } .brnode.km i { background: rgba(255,215,107,.15); }
 .brnode b { display: flex; justify-content: space-between; gap: 6px; color: inherit; font-size: 13px; } .brnode b u { text-decoration: none; font-weight: 400; font-size: 12px; opacity: .8; }
 .brnode span { display: block; font-size: 12px; line-height: 1.45; margin-top: 2px; } .brnode span em { display: block; font-style: normal; opacity: .6; }
 .brnode s { display: flex; gap: 3px; margin-top: 5px; text-decoration: none; } .brnode q { flex: 1; max-width: 26px; height: 4px; background: rgba(255,255,255,.14); } .brnode q.on { background: var(--c); } .brnode q::before, .brnode q::after { content: none; }
