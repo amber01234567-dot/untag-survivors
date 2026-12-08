@@ -19,14 +19,14 @@ export class Lobby extends DurableObject {
     if (url.pathname === '/who' && req.method === 'POST') { const want = new Set((await req.json()).ids || []); return new Response(JSON.stringify({ ids: this.peers().map((w) => this.info(w).id).filter((id) => want.has(id)) }), { headers: { 'content-type': 'application/json' } }); }      // 好友頁問「哪些人在大廳」（只有伺服器內部會呼叫）
     if (url.pathname === '/lobby-stats') return new Response(JSON.stringify({ n: this.peers().length, stats: (await this.ctx.storage.get('stats')) || {} }), { headers: { 'content-type': 'application/json' } });
     if (this.peers().length >= MAX) return new Response(JSON.stringify({ error: 'room_full' }), { status: 503, headers: { 'content-type': 'application/json' } });
-    const id = req.headers.get('x-player-id'), name = decodeURIComponent(req.headers.get('x-player-name') || '');
+    const id = req.headers.get('x-player-id'), name = decodeURIComponent(req.headers.get('x-player-name') || ''), g = decodeURIComponent(req.headers.get('x-player-guild') || '').slice(0, 24);
     for (const old of this.peers()) if (this.info(old).id === id) { try { old.close(4001, 'replaced'); } catch (e) { /* 同帳號重複連線：踢掉舊的 */ } }
     const pair = new WebSocketPair();
     this.ctx.acceptWebSocket(pair[1]);
-    const me = { id, name, x: 2300 + Math.floor(Math.random() * 200), y: 1790 + Math.floor(Math.random() * 80), dx: 0, dy: 0, look: (url.searchParams.get('look') || '').replace(/[^a-z0-9_|]/gi, '').slice(0, 40), t: Date.now(), cn: 4, ct: Date.now() };
+    const me = { id, name, g, x: 2300 + Math.floor(Math.random() * 200), y: 1790 + Math.floor(Math.random() * 80), dx: 0, dy: 0, look: (url.searchParams.get('look') || '').replace(/[^a-z0-9_|]/gi, '').slice(0, 40), t: Date.now(), cn: 4, ct: Date.now() };
     pair[1].serializeAttachment(me);
-    pair[1].send(JSON.stringify({ t: 'hello', you: id, now: Date.now(), peers: this.peers().filter((w) => w !== pair[1]).map((w) => { const p = this.info(w); return { id: p.id, name: p.name, x: p.x, y: p.y, dx: p.dx, dy: p.dy, look: p.look, t: p.t }; }) }));
-    this.cast({ t: 'join', p: { id, name, x: me.x, y: me.y, dx: 0, dy: 0, look: me.look, t: me.t } }, pair[1]);
+    pair[1].send(JSON.stringify({ t: 'hello', you: id, now: Date.now(), peers: this.peers().filter((w) => w !== pair[1]).map((w) => { const p = this.info(w); return { id: p.id, name: p.name, g: p.g || '', x: p.x, y: p.y, dx: p.dx, dy: p.dy, look: p.look, t: p.t }; }) }));
+    this.cast({ t: 'join', p: { id, name, g, x: me.x, y: me.y, dx: 0, dy: 0, look: me.look, t: me.t } }, pair[1]);
     return new Response(null, { status: 101, webSocket: pair[0] });
   }
   async webSocketMessage(ws, raw) {

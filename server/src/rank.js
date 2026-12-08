@@ -58,7 +58,9 @@ export class Rank {
     const titles = {};
     const give = (list, name) => list.slice(0, 3).forEach((r, i) => { (titles[r[0]] || (titles[r[0]] = [])).push(`${name}第 ${i + 1} 名`); });
     give(wb.last || [], '上週世界王'); give(klast, '上週擊殺');
-    const data = { at: now, week: w, weekEnd: this.epoch + (w + 1) * this.week, prog, lv, kills, kweek, klast, wb, hall, titles };
+    const guild = this.guild ? this.guild.ranks(now) : { week: [], last: [], all: [] };      // 公會排行（第 13 項）
+    if (this.guild) this.guild.titles(guild.last, titles);
+    const data = { at: now, week: w, weekEnd: this.epoch + (w + 1) * this.week, prog, lv, kills, kweek, klast, wb, hall, guild, titles };
     this.cache = { at: now, data };
     return data;
   }

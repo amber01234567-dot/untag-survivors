@@ -14,6 +14,7 @@ import { rankInfo } from '../net/rank.js';
 import { memInfo } from '../net/memorial.js';
 import { memItems } from './memfx.js';
 import { frInfo, FR_ERR } from '../net/friends.js';
+import { gInfo } from '../net/guild.js';
 import { cardHtml } from './friendsui.js';
 import { portrait } from '../render/chibi.js';
 
@@ -26,7 +27,7 @@ const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&l
 export class Plaza {
   constructor(app) { this.app = app; this.on = false; this.peers = new Map(); this.me = null; this.ws = null; this.sent = 0; }
   start(root, look) {
-    this.root = root; this.on = true; this.look = look; this.peers.clear(); this.retry = 0; rankInfo.load(); memInfo.load(); this.frNote();
+    this.root = root; this.on = true; this.look = look; this.peers.clear(); this.retry = 0; rankInfo.load(); memInfo.load(); this.frNote(); gInfo.load(true).then(() => { if (this.on && this.me) this.me.g = gInfo.myTag(); });
     this.cv = root.querySelector('#plazacv'); this.g = this.cv.getContext('2d'); this.log = root.querySelector('#plazalog'); this.inp = root.querySelector('#plazain'); this.stat = root.querySelector('#plazastat');
     this.me = { id: cloud.id, name: this.app.saveName(), x: SPAWN.x + (Math.random() - 0.5) * 300, y: SPAWN.y + (Math.random() - 0.5) * 100, dx: 0, dy: 0, face: 1, t: 0, look, say: '', sayT: 0 };
     this.lastSent = { dx: 0, dy: 0, at: 0 }; this.pend = false;
@@ -77,7 +78,7 @@ export class Plaza {
     else if (m.t === 'say') { const p = m.id === this.me.id ? this.me : this.peers.get(m.id); if (p) { p.say = m.text; p.sayT = 4.5; this.line(p.name || '玩家', m.text, p === this.me); } }
   }
   loadLook(look) { const [c, set] = String(look || '').split('|'); if (set && CHARS[c]) loadSet(c, set); }
-  addPeer(p, now) { if (p.id === this.me.id) return; this.loadLook(p.look); this.peers.set(p.id, { id: p.id, name: p.name, x: p.x, y: p.y, sx: p.x, sy: p.y, dx: p.dx || 0, dy: p.dy || 0, at: now, face: 1, t: Math.random() * 9, look: p.look || '', say: '', sayT: 0 }); }
+  addPeer(p, now) { if (p.id === this.me.id) return; this.loadLook(p.look); this.peers.set(p.id, { id: p.id, name: p.name, g: p.g || '', x: p.x, y: p.y, sx: p.x, sy: p.y, dx: p.dx || 0, dy: p.dy || 0, at: now, face: 1, t: Math.random() * 9, look: p.look || '', say: '', sayT: 0 }); }
   count() { this.setStat(`大廳：${this.peers.size + 1} 人`); }
   line(name, text, mine) { const d = document.createElement('div'); d.innerHTML = `<b${mine ? ' class="me"' : ''}>${esc(name)}</b> ${esc(text)}`; this.log.appendChild(d); while (this.log.children.length > 40) this.log.firstChild.remove(); this.log.scrollTop = 1e6; }
   sys(text) { const d = document.createElement('div'); d.className = 'sys'; d.textContent = text; this.log.appendChild(d); while (this.log.children.length > 40) this.log.firstChild.remove(); this.log.scrollTop = 1e6; }
@@ -237,7 +238,14 @@ export class Plaza {
     const [charId] = String(p.look || '').split('|'), id = CHARS[charId] ? charId : 'tingge', top = p.y - charHeight(id) * 1.15 - 14, me = this.me;
     const dist = Math.hypot(p.x - me.x, p.y - me.y), talk = p.sayT > 0 || p.emoT > 0;
     const na = mine || talk || !crowd ? 1 : Math.max(0, Math.min(1, (420 - dist) / 160));
-    if (na > 0) { g.globalAlpha = na; g.font = '700 13px "Noto Sans TC", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'alphabetic'; g.lineWidth = 3; g.strokeStyle = 'rgba(0,0,0,.8)'; g.strokeText(p.name || '玩家', p.x, top); g.fillStyle = mine ? '#2de2e6' : '#e9eef5'; g.fillText(p.name || '玩家', p.x, top); g.globalAlpha = 1; }
+    if (na > 0) {
+      g.globalAlpha = na; g.font = '700 13px "Noto Sans TC", sans-serif'; g.textBaseline = 'alphabetic'; g.lineWidth = 3; g.strokeStyle = 'rgba(0,0,0,.8)';
+      const nm = p.name || '玩家', [gt, gc] = String(p.g || '').split('|'), tg = gt ? `[${gt}]` : '';      // 公會縮寫（第 13 項）顯示在名字左邊
+      const nw = g.measureText(nm).width, tw = tg ? g.measureText(tg).width + 4 : 0, x0 = p.x - (nw + tw) / 2;
+      g.textAlign = 'left';
+      if (tg) { g.strokeText(tg, x0, top); g.fillStyle = gc || '#ffd23c'; g.fillText(tg, x0, top); }
+      g.strokeText(nm, x0 + tw, top); g.fillStyle = mine ? '#2de2e6' : '#e9eef5'; g.fillText(nm, x0 + tw, top); g.textAlign = 'center'; g.globalAlpha = 1;
+    }
     const ttl = rankInfo.titles(p.id)[0];      // 上週排行榜前三的稱號
     if (ttl && na > 0) { g.globalAlpha = na; g.font = '700 11px "Noto Sans TC", sans-serif'; g.textAlign = 'center'; g.lineWidth = 3; g.strokeStyle = 'rgba(0,0,0,.85)'; g.strokeText('♛ ' + ttl, p.x, top - 16); g.fillStyle = '#ffd23c'; g.fillText('♛ ' + ttl, p.x, top - 16); g.globalAlpha = 1; }
     if (p.emoT > 0 && p.emo) {

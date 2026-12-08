@@ -24,6 +24,9 @@
 //   /friends/claim POST（需登入）收禮物（每天最多 20 份）→ { mats }
 //   /friends/mail GET / POST（需登入）讀信箱（讀了就標已讀）／寄信給好友 { id, msg }（40 字內、每天 30 封）
 //   /friends/maildel POST（需登入）刪一封信 { mid }
+//   /guild GET         （需登入）我的公會（成員、申請、留言板、每週目標）；沒有公會時給公會列表與我的申請
+//   /guild/list GET    ?q= 搜尋公會；/guild/info GET ?id= 公會資料
+//   /guild/create|join|cancel|accept|reject|leave|kick|role|lead|edit|post|postdel|claim POST（需登入）
 //   /rank GET          排行榜（不用登入；有登入附上自己的名次）：世界王傷害、攻克名人堂、主線進度、角色等級、擊殺（週＋總）、上週前三稱號
 // 帳號與存檔放在單一 Durable Object（SQLite）。幾百人以內夠用；之後要拆分只改這個檔。
 import { DurableObject } from 'cloudflare:workers';
@@ -31,6 +34,7 @@ import { World } from './world.js';
 import { Rank } from './rank.js';
 import { Memorial } from './memorial.js';
 import { Friends } from './friends.js';
+import { Guild, G } from './guild.js';
 export { Lobby } from './lobby.js';
 export { WBoss } from './wboss.js';
 
@@ -59,6 +63,7 @@ export class Hub extends DurableObject {
     this.rank = new Rank(ctx, env);
     this.memorial = new Memorial(ctx, env);
     this.friends = new Friends(ctx, env, this.rank);
+    this.guild = new Guild(ctx, env, this.rank); this.rank.guild = this.guild;
   }
   one(q, ...a) { const r = this.ctx.storage.sql.exec(q, ...a).toArray(); return r[0] || null; }
   // 簡易頻率限制：同一個 key 在 windowSec 內最多 max 次
@@ -108,6 +113,7 @@ export class Hub extends DurableObject {
       const who = await this.auth(req);
       return json(Object.assign({}, this.memorial.get(now), { offered: who ? this.memorial.mine(who.id, now) : false }));
     }
+    if (p === '/_int/gwb' && req.method === 'POST') { this.guild.add(String(body.id || ''), G.pts.wb * Math.min(5, body.n | 0), now); return json({ ok: true }); }      // 世界王領獎 → 公會點數（只有伺服器內部會呼叫）
     const me = await this.auth(req);
     if (!me) return json({ error: 'unauthorized' }, 401);
     if (p === '/memorial/flower' && req.method === 'POST') {
@@ -149,11 +155,15 @@ export class Hub extends DurableObject {
     if (p === '/world' && req.method === 'GET') return json(this.world.state(now));
     if (p === '/world/clear' && req.method === 'POST') {
       if (this.limited('wclear:' + me.id, 1, this.world.cfg.clearGapSec)) return json({ error: 'rate_limited' }, 429);      // 一關至少要打幾分鐘：太密集的不算
-      return json(this.world.clear(me, body, now));
+      const r = this.world.clear(me, body, now);
+      if (r.ok) this.guild.add(me.id, (body.goal === 'final' ? G.pts.final : G.pts.clear) * (1 + 0.25 * Math.max(0, Math.min(2, body.diff | 0))), now);
+      return json(r);
     }
     if (p === '/world/donate' && req.method === 'POST') {
       if (this.limited('wdon:' + me.id, 30, 3600)) return json({ error: 'rate_limited' }, 429);
-      return json(this.world.donate(me, body, now));
+      const r = this.world.donate(me, body, now);
+      if (r.ok) this.guild.add(me.id, G.pts.donate, now);
+      return json(r);
     }
     if (p === '/world/conquer' && req.method === 'POST') {
       if (this.limited('wconq:' + me.id, 3, 600)) return json({ error: 'rate_limited' }, 429);
@@ -181,13 +191,28 @@ export class Hub extends DurableObject {
       }
       return json({ error: 'not_found' }, 404);
     }
-    if (p === '/whoami') return json({ id: me.id, name: me.name });
+    if (p.startsWith('/guild')) {
+      const Gd = this.guild, act = p.slice(7);
+      if (this.limited('gd:' + me.id, 300, 3600)) return json({ error: 'rate_limited' }, 429);
+      const titles = await this.friends.titles(now), cards = (ids) => this.friends.cards(ids, now, titles);
+      if (req.method === 'GET') {
+        if (p === '/guild') return json(Gd.state(me, now, cards));
+        if (act === 'list') return json({ ok: true, list: Gd.list(url.searchParams.get('q') || '', now) });
+        if (act === 'info') return json(Gd.info(url.searchParams.get('id'), now, cards));
+      } else if (req.method === 'POST') {
+        const F = { create: () => Gd.create(me, body, now), join: () => Gd.join(me, body, now), cancel: () => Gd.cancel(me, body), accept: () => Gd.accept(me, body, now), reject: () => Gd.reject(me, body),
+          leave: () => Gd.leave(me, now), kick: () => Gd.kick(me, body, now), role: () => Gd.role(me, body), lead: () => Gd.lead(me, body), edit: () => Gd.edit(me, body), post: () => Gd.post(me, body, now), postdel: () => Gd.delPost(me, body), claim: () => Gd.claim(me, now) }[act];
+        if (F) return json(F());
+      }
+      return json({ error: 'not_found' }, 404);
+    }
+    if (p === '/whoami') return json({ id: me.id, name: me.name, g: this.guild.tagOf(me.id) });
     return json({ error: 'not_found' }, 404);
   }
 }
 
 // 測試網頁：直接讀 GitHub 上 v3-dev 分支的檔案（公開的 repo）。只有測試環境這樣做；正式版的網頁放在 GitHub Pages。
-const API = /^\/(auth|me|save|whoami|world|rank|memorial|friends)(\/|$)/;
+const API = /^\/(auth|me|save|whoami|world|rank|memorial|friends|guild)(\/|$)/;
 const REPO = 'https://raw.githubusercontent.com/amber01234567-dot/untag-survivors/v3-dev';
 const TYPES = { html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8', mjs: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8', json: 'application/json; charset=utf-8', webp: 'image/webp', png: 'image/png', jpg: 'image/jpeg', svg: 'image/svg+xml', mp3: 'audio/mpeg', woff2: 'font/woff2', ico: 'image/x-icon' };
 async function site(req, url) {
@@ -214,7 +239,7 @@ export default {
       const who = await hub.fetch(new Request('https://hub/whoami', { headers: { authorization: 'Bearer ' + tk } }));
       if (who.status !== 200) return json({ error: 'unauthorized' }, 401);
       const me = await who.json(), room = (url.searchParams.get('room') || 'main').replace(/[^a-z0-9_-]/gi, '').slice(0, 24) || 'main';
-      const fwd = new Request(req.url, req); fwd.headers.set('x-player-id', me.id); fwd.headers.set('x-player-name', encodeURIComponent(me.name || ''));
+      const fwd = new Request(req.url, req); fwd.headers.set('x-player-id', me.id); fwd.headers.set('x-player-name', encodeURIComponent(me.name || '')); fwd.headers.set('x-player-guild', encodeURIComponent(me.g || ''));
       return env.LOBBY.get(env.LOBBY.idFromName(room)).fetch(fwd);
     }
     if (url.pathname === '/wb' || url.pathname === '/wb/claim' || url.pathname === '/wbws') {      // 世界王：先確認身分，再交給世界王物件
@@ -227,6 +252,11 @@ export default {
       fwd.headers.set('x-player-id', me.id); fwd.headers.set('x-player-name', encodeURIComponent(me.name || ''));
       const r = await env.WBOSS.get(env.WBOSS.idFromName('main')).fetch(fwd);
       if (r.status === 101) return r;
+      if (url.pathname === '/wb/claim' && r.ok) {      // 領到世界王獎勵：替公會加點數
+        const j = await r.json();
+        if (j.rewards && j.rewards.length) { try { await hub.fetch(new Request('https://hub/_int/gwb', { method: 'POST', body: JSON.stringify({ id: me.id, n: j.rewards.length }) })); } catch (e) { /* 公會點數加不上不影響領獎 */ } }
+        return json(j);
+      }
       return new Response(r.body, { status: r.status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', ...CORS } });
     }
     if (API.test(url.pathname)) { try { return await hub.fetch(req); } catch (e) { return json({ error: 'server_error' }, 500); } }

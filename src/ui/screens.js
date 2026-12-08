@@ -36,6 +36,8 @@ import { supplyScreen, supplyAct, supIcon } from './supplyui.js';
 import { SUP, supActive } from '../data/supply.js';
 import { postScreen, postAct } from './friendsui.js';
 import { frInfo } from '../net/friends.js';
+import { guildScreen, guildAct } from './guildui.js';
+import { gInfo, embHtml } from '../net/guild.js';
 // 裝備圖示：圖還沒載入 / 沒有圖時退回文字圓框
 const gicon = (el, slot, glyph) => `<span class="gic"><img alt="" src="${U('icons/g_' + el + '_' + slot)}" onerror="this.remove()"><span class="gg">${glyph}</span></span>`;
 import { startLogoFire } from './logofire.js';
@@ -108,8 +110,10 @@ export class Screens {
     if (!this.wbRe) clearInterval(this.wbT);
     if (name === 'wboss' && !this.wbRe) { wbInfo.load(true).then(() => { if (this.cur === 'wboss') this.refresh(); }); this.wbT = setInterval(() => { if (this.cur !== 'wboss') return clearInterval(this.wbT); const w = wbInfo.st; if (!w || Date.now() - wbInfo.at > 15e3) { if (!this.wbBusy) { this.wbBusy = 1; wbInfo.load().then(() => { if (this.cur === 'wboss' && wbInfo.st && wbInfo.st !== w) this.refresh(); }).finally(() => { this.wbBusy = 0; }); } return; } const was = this.wbOpen, s = this.el.querySelector('.wbstate'); if (was !== (w.open && wbInfo.now() < w.end) || (!w.open && wbInfo.now() >= w.next)) { wbInfo.load(true).then(() => this.cur === 'wboss' && this.refresh()); return; } if (s) s.innerHTML = this.wbState(); }, 1000); }
     if (name === 'supply' && this.supTab === 'don') { const was = world.st; world.load().then((st) => { if (this.cur === 'supply' && st && st !== was) this.refresh(); }); }
+    if (name === 'guild') { const was = gInfo.st; gInfo.load().then((st) => { if (this.cur === 'guild' && st && st !== was) this.refresh(); }); }
     if (name === 'post') { const was = frInfo.st; frInfo.load().then((st) => { if (this.cur === 'post' && st && st !== was) this.refresh(); }); }
     if (name === 'memorial') { const was = memInfo.st; memInfo.load(true).then((st) => { if (this.cur === 'memorial' && st && st !== was) this.refresh(); }); }
+    if (name === 'rank' && !gInfo.st) gInfo.load();
     if (name === 'rank') { const was = rankInfo.st; rankInfo.load().then((st) => { if (this.cur === 'rank' && st && st !== was) this.refresh(); }); }      // 只有拿到新資料才重畫（重畫會再進來這裡）
     if (name === 'world' || name === 'region' || name === 'command') { world.onChange = () => { if (['world', 'region', 'command'].includes(this.cur)) this.refresh(); }; world.load(); }
   }
@@ -126,6 +130,7 @@ export class Screens {
     if (a === 'wboss') { this.back = 'plaza'; this.show('wboss'); return; }
     if (a === 'rank') { this.back = 'plaza'; this.show('rank'); return; }
     if (a === 'supply') { this.back = 'plaza'; this.supGot = null; this.supMsg = ''; this.show('supply'); return; }
+    if (a === 'guild') { this.back = 'plaza'; gInfo.at = 0; this.gMsg = ''; this.gSel = this.gGot = this.gList = null; this.gLeave = this.gEditN = false; this.show('guild'); return; }
     if (a === 'post') { this.back = 'plaza'; frInfo.at = 0; this.frMsg = ''; this.frTo = this.frDel = this.frFind = this.frGot = null; if (this.frTab === 'mail') { frInfo.mail = null; frInfo.loadMail().then(() => this.cur === 'post' && this.refresh()); } this.show('post'); return; }
     if (a === 'memorial') { this.back = 'plaza'; this.memSel = null; this.memRes = null; this.show('memorial'); return; }
   }
@@ -147,6 +152,8 @@ export class Screens {
         case 'suptab': case 'supcraft': case 'supcarry': case 'supcrate': case 'supdon': if (supplyAct(this, a, v, app)) { if (a === 'supcarry' && ses.lobby.players.length) ses.updateMe(); this.refresh(); } break;
         case 'frtab': case 'frcopy': case 'frclaim': case 'frgiftall': case 'frgift': case 'frto': case 'frsend': case 'frdel': case 'frdelok': case 'frfind': case 'fracc': case 'frdec': case 'frcan': case 'frmdel': case 'fcreq': case 'fcaccept':
           if (await postAct(this, a, v, app)) this.refresh(); break;
+        case 'gtab': case 'gfemb': case 'gfcol': case 'gcreate': case 'gsearch': case 'gjoin': case 'gcancel': case 'gclaim': case 'gnedit': case 'gnotice': case 'gpost': case 'gpdel': case 'gsel': case 'gacc': case 'grej': case 'grole': case 'glead': case 'gkick': case 'gsemb': case 'gscol': case 'gsave': case 'gleave': case 'gleaveok':
+          if (await guildAct(this, a, v, app)) this.refresh(); break;
         case 'memsel': this.memSel = this.memSel === +v ? null : +v; this.refresh(); break;
         case 'memoffer': { if (this.memBusy) break; const inp = this.el.querySelector('#memmsg'), msg = inp ? inp.value : ''; this.memBusy = true;
           memInfo.offer(msg).then((r) => { this.memBusy = false; this.memRes = r.ok ? (r.blocked ? 'blocked' : 'ok') : r.error === 'done_today' ? 'done' : 'fail'; if (r.ok) sfx('chest'); if (this.cur === 'memorial') this.refresh(); }); break; }
@@ -698,6 +705,7 @@ export class Screens {
     return '攜帶補給：' + list.map((id) => { const s = SUP[id], on = supActive(s, st); return `<span class="rsupi ${on ? '' : 'off'}">${supIcon(id, 'xs')}${esc(s.name)}${on ? '' : '（這關無效，不會用掉）'}</span>`; }).join('');
   }
   post() { return postScreen(this); }
+  guild() { return guildScreen(this); }
   memorial() {
     const M = memInfo.st, top = '<div class="topbar"><button class="btn small ghost" data-a="back">← 返回</button><div class="title">✦ 紀念碑</div></div>';
     if (!M) return `<div class="page">${top}<div class="panel" style="margin:20px;padding:20px">${cloud.on ? '正在讀取紀念碑…' : '離線中，連上伺服器才能看紀念碑'}</div></div>`;
@@ -726,20 +734,22 @@ export class Screens {
     const R = rankInfo.st, top = '<div class="topbar"><button class="btn small ghost" data-a="back">← 返回</button><div class="title">♛ 排行榜塔</div></div>';
     if (!R) return `<div class="page">${top}<div class="panel" style="margin:20px;padding:20px">${cloud.on ? '正在讀取排行榜…' : '離線中，連上伺服器才能看排行榜'}</div></div>`;
     const tab = this.rtab || 'wb', per = this.rper || 'week', me = R.me || {}, myId = me.id || cloud.id;
-    const TABS = [['wb', '☠ 世界王傷害'], ['prog', '⚔ 主線進度'], ['lv', '★ 角色等級'], ['kills', '✖ 擊殺'], ['hall', '⚑ 攻克名人堂']];
+    const TABS = [['wb', '☠ 世界王傷害'], ['prog', '⚔ 主線進度'], ['lv', '★ 角色等級'], ['kills', '✖ 擊殺'], ['guild', '⛨ 公會'], ['hall', '⚑ 攻克名人堂']];
     const progTxt = (v) => { const [id, d] = String(v).split(':'), st = STAGES[id], m = /^R(\d+)-(\d+)$/.exec(id || ''); if (!m) return esc(v); return `區域${CN[+m[1] - 1]}・第 ${m[2]} 關${st ? `「${esc(st.name)}」` : ''}<span class="rdiff">${(DIFFS[(+d || 1) - 1] || DIFFS[0]).name}</span>`; };
-    const val = { wb: (v) => Math.round(v).toLocaleString(), prog: progTxt, lv: (v) => 'Lv ' + v, kills: (v) => (+v).toLocaleString() }[tab === 'hall' ? 'wb' : tab];
-    const weekly = tab === 'wb' || tab === 'kills';
+    const val = { wb: (v) => Math.round(v).toLocaleString(), prog: progTxt, lv: (v) => 'Lv ' + v, kills: (v) => (+v).toLocaleString(), guild: (v) => (+v).toLocaleString() + ' 點' }[tab === 'hall' ? 'wb' : tab];
+    const weekly = tab === 'wb' || tab === 'kills' || tab === 'guild';
     let list = [], last = [], mine = null, unit = '';
     if (tab === 'wb') { list = per === 'week' ? R.wb.week : R.wb.all; last = R.wb.last || []; unit = '對世界王造成的傷害'; }
     if (tab === 'prog') { list = R.prog; mine = me.prog; unit = '打到最遠的主線關卡（同關看難度）'; }
     if (tab === 'lv') { list = R.lv; mine = me.lv; unit = '自己最高等級的角色'; }
     if (tab === 'kills') { list = per === 'week' ? R.kweek : R.kills; last = R.klast || []; mine = me && (per === 'week' ? me.kweek : me.kills); unit = per === 'week' ? '本週打倒的敵人數' : '累計打倒的敵人數'; }
+    if (tab === 'guild') { const GR = R.guild || { week: [], all: [], last: [] }; list = per === 'week' ? GR.week : GR.all; last = GR.last || []; unit = per === 'week' ? '本週公會點數（成員通關、捐補給、打世界王）' : '累計公會點數'; const mg = gInfo.st && gInfo.st.guild; if (mg) { const i = list.findIndex((r) => r[0] === mg.id); mine = i >= 0 ? [i + 1, list[i][3]] : null; } }
     if (tab === 'wb' && myId) { const i = (list || []).findIndex((r) => r[0] === myId); mine = i >= 0 ? [i + 1, list[i][3]] : null; }
     const medal = (i) => ['🥇', '🥈', '🥉'][i] || `<i class="rn">${i + 1}</i>`;
-    const face = (look) => { const [c, set] = String(look || '').split('|'); return CHARS[c] ? `<i data-p="${c}" data-s="34" data-set="${esc(set || '')}"></i>` : '<span class="rface">?</span>'; };
+    const face = (look) => { if (tab === 'guild') { const [t, col, emb] = String(look || '').split('|'); return embHtml(+emb || 0, col || '#2de2e6', 34); } const [c, set] = String(look || '').split('|'); return CHARS[c] ? `<i data-p="${c}" data-s="34" data-set="${esc(set || '')}"></i>` : '<span class="rface">?</span>'; };
     const ttl = (id) => rankInfo.titles(id).map((t) => `<span class="rttl">♛ ${esc(t)}</span>`).join('');
     const row = (r, i) => {
+      if (tab === 'guild') { const [gid, name, look, v, n] = r, [t, col] = String(look || '').split('|'), mg = gInfo.st && gInfo.st.guild; return `<div class="rrow${mg && mg.id === gid ? ' me' : ''}${i < 3 ? ' top' : ''}"><b class="rk">${medal(i)}</b>${face(look)}<span class="rname"><em style="color:${col};font-style:normal">[${esc(t)}]</em> ${esc(name)}<span class="dim" style="font-size:12px">　${n} 人</span></span><b class="rv">${val(v)}</b></div>`; }
       const [id, name, look, v] = r, pick = this.rpick === id, [c, set] = String(look || '').split('|');
       return `<div class="rrow${id === myId ? ' me' : ''}${i < 3 ? ' top' : ''}" data-a="rpick" data-v="${esc(id)}"><b class="rk">${medal(i)}</b>${face(look)}<span class="rname">${esc(name)}${ttl(id)}</span><b class="rv">${val(v)}</b></div>
         ${pick ? `<div class="rcard">${CHARS[c] ? `<i data-p="${c}" data-s="120" data-set="${esc(set || '')}"></i>` : ''}<div><b>${esc(name)}</b><div class="dim">${CHARS[c] ? `目前使用：${esc(CHARS[c].name)}` : '還沒有角色資料'}</div>${ttl(id) ? `<div>${ttl(id)}</div>` : ''}</div></div>` : ''}`;
@@ -750,9 +760,9 @@ export class Screens {
         : '<div class="dim" style="padding:20px">還沒有任何區域被攻克。全服進度條滿了之後，第一支打倒區域首領的隊伍會永久刻在這裡。</div>';
     } else body = (list || []).length ? list.map(row).join('') : '<div class="dim" style="padding:20px">還沒有人上榜，現在就是搶第一的好機會</div>';
     const left = Math.max(0, R.weekEnd - Date.now());
-    const side = weekly ? `<div class="rside"><div class="rsh">上週前三名</div>${last.length ? last.map((r, i) => `<div class="rlast">${medal(i)} ${face(r[2])}<span>${esc(r[1])}</span><b>${val(r[3])}</b></div>`).join('') : '<div class="dim">上週沒有紀錄</div>'}
-        <div class="rnote">每週一 00:00 重新計算（本週還剩 ${fmtLeft(left)}）。週榜前三名會拿到一週的稱號，顯示在大廳頭上。</div></div>` : '';
-    const my = tab === 'hall' ? '' : `<div class="rmine">我：${mine && mine[0] ? `第 <b>${mine[0]}</b> 名・${val(mine[1])}` : (tab === 'wb' ? '前 50 名外，或還沒有傷害紀錄' : '還沒有紀錄（打完一關存檔後就會上榜）')}</div>`;
+    const side = weekly ? `<div class="rside"><div class="rsh">上週前三名</div>${last.length ? last.map((r, i) => `<div class="rlast">${medal(i)} ${face(r[2])}<span>${tab === 'guild' ? `[${esc(String(r[2]).split('|')[0])}] ` : ''}${esc(r[1])}</span><b>${val(r[3])}</b></div>`).join('') : '<div class="dim">上週沒有紀錄</div>'}
+        <div class="rnote">每週一 00:00 重新計算（本週還剩 ${fmtLeft(left)}）。週榜前三名會拿到一週的稱號，顯示在大廳頭上${tab === 'guild' ? '（公會是全體成員都拿到）' : ''}。</div></div>` : '';
+    const my = tab === 'hall' ? '' : `<div class="rmine">${tab === 'guild' ? '我的公會' : '我'}：${mine && mine[0] ? `第 <b>${mine[0]}</b> 名・${val(mine[1])}` : (tab === 'wb' ? '前 50 名外，或還沒有傷害紀錄' : tab === 'guild' ? (gInfo.st && gInfo.st.guild ? '我的公會還沒上榜' : '還沒有加入公會（到大廳東邊的公會會館）') : '還沒有紀錄（打完一關存檔後就會上榜）')}</div>`;
     return `<div class="page rankp">${top}
       <div class="rktabs">${TABS.map(([k, n]) => `<button class="btn small${k === tab ? ' on' : ''}" data-a="rtab" data-v="${k}">${n}</button>`).join('')}
         ${weekly ? `<span class="rper">${[['week', '本週'], ['all', '總累計']].map(([k, n]) => `<button class="btn small${k === per ? ' on' : ''}" data-a="rper" data-v="${k}">${n}</button>`).join('')}</span>` : ''}</div>
