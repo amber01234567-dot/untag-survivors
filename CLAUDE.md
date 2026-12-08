@@ -14,7 +14,7 @@
 ## 測試環境（v3）
 - 測試網址：https://luhai-dev.bagholder-park.workers.dev/ （網頁由測試伺服器讀取 GitHub `v3-dev` 分支提供，推上去約一分鐘後生效）
 - 部署伺服器：`cd server && CLOUDFLARE_API_TOKEN=proxy-injected CLOUDFLARE_ACCOUNT_ID=<帳戶 id> NODE_EXTRA_CA_CERTS=/root/.ccr/ca-bundle.crt npx wrangler deploy`
-- 測試：`node server/test/api.mjs`（帳號與存檔）、`node server/test/lobby.mjs 50 60`（大廳負載）、`node server/test/world.mjs`（全服進度）、`node server/test/wboss.mjs 50 60`（世界王戰場，要在開放時段跑）、`node server/test/rank.mjs`（排行榜）、`node server/test/memorial.mjs`（紀念碑獻花）、`node server/test/donate.mjs`（補給捐前線）；都要加 `NODE_EXTRA_CA_CERTS=/root/.ccr/ca-bundle.crt NODE_USE_ENV_PROXY=1`
+- 測試：`node server/test/api.mjs`（帳號與存檔）、`node server/test/lobby.mjs 50 60`（大廳負載）、`node server/test/world.mjs`（全服進度）、`node server/test/wboss.mjs 50 60`（世界王戰場，要在開放時段跑）、`node server/test/rank.mjs`（排行榜）、`node server/test/memorial.mjs`（紀念碑獻花）、`node server/test/donate.mjs`（補給捐前線）、`node server/test/friends.mjs`（好友）；都要加 `NODE_EXTRA_CA_CERTS=/root/.ccr/ca-bundle.crt NODE_USE_ENV_PROXY=1`
 - 使用者帳戶裡的 `bagholder-park` 是別的專案，不可更動。
 - Cloudflare 靜態檔案上傳（Workers Assets / Pages）在這個環境會被代理蓋掉憑證而失敗，所以不使用。
 - 免費額度以「玩家傳入的 WebSocket 訊息 1 則 = 1 次請求」保守估算（每天 10 萬次）。大廳走動訊息目標：每人每分鐘 8 則以下。

@@ -13,6 +13,9 @@ import { Life } from './lobbylife.js';
 import { rankInfo } from '../net/rank.js';
 import { memInfo } from '../net/memorial.js';
 import { memItems } from './memfx.js';
+import { frInfo, FR_ERR } from '../net/friends.js';
+import { cardHtml } from './friendsui.js';
+import { portrait } from '../render/chibi.js';
 
 // 表情（鍵盤 1～6）。伺服器只轉發這幾種
 export const EMOTES = ['👋', '❤️', '😂', '🎉', '👍', '😢'];
@@ -23,7 +26,7 @@ const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&l
 export class Plaza {
   constructor(app) { this.app = app; this.on = false; this.peers = new Map(); this.me = null; this.ws = null; this.sent = 0; }
   start(root, look) {
-    this.root = root; this.on = true; this.look = look; this.peers.clear(); this.retry = 0; rankInfo.load(); memInfo.load();
+    this.root = root; this.on = true; this.look = look; this.peers.clear(); this.retry = 0; rankInfo.load(); memInfo.load(); this.frNote();
     this.cv = root.querySelector('#plazacv'); this.g = this.cv.getContext('2d'); this.log = root.querySelector('#plazalog'); this.inp = root.querySelector('#plazain'); this.stat = root.querySelector('#plazastat');
     this.me = { id: cloud.id, name: this.app.saveName(), x: SPAWN.x + (Math.random() - 0.5) * 300, y: SPAWN.y + (Math.random() - 0.5) * 100, dx: 0, dy: 0, face: 1, t: 0, look, say: '', sayT: 0 };
     this.lastSent = { dx: 0, dy: 0, at: 0 }; this.pend = false;
@@ -48,6 +51,7 @@ export class Plaza {
     this.raf = requestAnimationFrame(loop);
   }
   stop() {
+    this.closeCard();
     this.on = false; cancelAnimationFrame(this.raf); removeEventListener('keydown', this.onKey); clearTimeout(this.rt); clearInterval(this.hb);
     if (this.ws) { this.ws.onclose = null; try { this.ws.close(); } catch (e) { /* 已關閉 */ } this.ws = null; }
   }
@@ -83,10 +87,45 @@ export class Plaza {
     this.me.emo = EMOTES[i]; this.me.emoT = 2.6;
     if (this.ws && this.ws.readyState === 1) { this.ws.send(JSON.stringify({ t: 'emo', e: i })); this.sent++; }
   }
+  // 好友：進大廳時讀一次好友頁，郵局按鈕顯示提醒數，有新邀請／禮物／信就提示一次
+  frNote() {
+    frInfo.load(true).then((S) => {
+      if (!this.on || !S) return;
+      const b = this.root.querySelector('#frbadge'), n = frInfo.badge(); if (b) { b.hidden = !n; b.textContent = n; }
+      const on = S.friends.filter((f) => f.lobby).length, parts = [];
+      if (S.reqIn.length) parts.push(`${S.reqIn.length} 個好友邀請`); if (S.gifts && S.recv < S.recvCap) parts.push(`${S.gifts} 份禮物`); if (S.unread) parts.push(`${S.unread} 封信`);
+      if (parts.length) this.app.toast(`✉ 郵局有 ${parts.join('、')}`);
+      if (on) this.sys(`☺ ${on} 位好友也在大廳`);
+    });
+  }
+  // 大廳點玩家：跳出名片（可以加好友）
+  peerAt(x, y) { let best = null, bd = 1e9; for (const p of this.peers.values()) { const d = Math.abs(x - p.x) + Math.abs(y - (p.y - 45)) * 0.6; const [c] = String(p.look || "").split("|"), h = charHeight(CHARS[c] ? c : "tingge") * 1.1; if (Math.abs(x - p.x) < 36 && y > p.y - h && y < p.y + 14 && d < bd) { bd = d; best = p; } } return best; }
+  openCard(p) {
+    this.closeCard();
+    const w = this.cardEl = document.createElement('div'); w.className = 'pcardwrap'; w.innerHTML = `<div class="pcard"><div class="dim">讀取 ${p.name || '玩家'} 的名片…</div></div>`;
+    this.root.appendChild(w);
+    let card = null;
+    const draw = (msg) => { if (this.cardEl !== w) return; w.firstChild.innerHTML = cardHtml(card, { attr: 'data-fc', close: true, msg }); w.querySelectorAll('i[data-p]').forEach((el) => el.replaceWith(portrait(el.dataset.p, +el.dataset.s, el.dataset.set || ''))); };
+    frInfo.card(p.id).then((r) => { if (r.ok) { card = r.card; if (p.look) card.look = p.look; draw(); } else if (this.cardEl === w) w.firstChild.innerHTML = `<div>${FR_ERR[r.error] || '讀不到名片'}</div><button class="btn ghost" data-fc="fcclose">關閉</button>`; });
+    w.addEventListener('pointerdown', (e) => e.stopPropagation());
+    w.addEventListener('click', async (e) => {
+      const b = e.target.closest('[data-fc]'); if (!b && e.target !== w) return;
+      const a = b ? b.dataset.fc : 'fcclose';
+      if (a === 'fcclose') { this.closeCard(); return; }
+      if (!card) return;
+      b.disabled = true;
+      const r = await frInfo.act(a === 'fcreq' ? 'req' : 'accept', { id: card.id });
+      if (r.ok) card.rel = r.rel;
+      draw(r.error ? FR_ERR[r.error] || '失敗了' : r.rel === 'friend' ? '成為好友了！' : '邀請送出了，對方同意後就是好友');
+      if (r.ok && r.rel === 'friend') this.sys(`☺ 和 ${card.name} 成為好友了`);
+    });
+  }
+  closeCard() { if (this.cardEl) { this.cardEl.remove(); this.cardEl = null; } }
   // 螢幕座標 → 地圖座標，設定要走去的地方
   clickTo(sx, sy) {
     const v = this.view; if (!v) return; const r = this.cv.getBoundingClientRect();
     const x = (sx - r.left) / v.sc + v.cx - v.vw / 2, y = (sy - r.top) / v.sc + v.cy - v.vh / 2;
+    const peer = this.peerAt(x, y); if (peer) { this.openCard(peer); return; }
     const cat = this.life.catNear(x, y);
     const f = facilityAt(x, y);
     if (f) this.goal = { x: f.x, y: f.flat ? f.y - 120 : f.y + 40, f, stuck: 0 };

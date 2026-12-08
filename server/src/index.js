@@ -16,12 +16,21 @@
 //   /wbws              世界王戰場 WebSocket（開放時段才能進）
 //   /memorial GET      紀念碑（不用登入）：攻克銅牌、獻花總數、今天獻花數、最近留言；有登入附上今天獻過沒
 //   /memorial/flower POST（需登入）獻花，每人每天一束 { msg }（20 字內，不雅字詞與廣告會被擋，花照收）
+//   /friends GET       （需登入）好友頁：好友（名片、在線、今天送過禮沒、待收禮物）、收到／送出的邀請、好友碼、信箱未讀數
+//   /friends/card GET  （需登入）?id= 玩家名片（大廳點人），附上跟我的關係
+//   /friends/find POST （需登入）用好友碼找人 { code }
+//   /friends/req|accept|decline|cancel|remove POST（需登入）{ id } 或 { code }：送邀請／同意／拒絕／收回／刪除好友（上限 50）
+//   /friends/gift POST （需登入）{ id } 或 { all:true }：每天送每位好友一份禮物（補給材料）
+//   /friends/claim POST（需登入）收禮物（每天最多 20 份）→ { mats }
+//   /friends/mail GET / POST（需登入）讀信箱（讀了就標已讀）／寄信給好友 { id, msg }（40 字內、每天 30 封）
+//   /friends/maildel POST（需登入）刪一封信 { mid }
 //   /rank GET          排行榜（不用登入；有登入附上自己的名次）：世界王傷害、攻克名人堂、主線進度、角色等級、擊殺（週＋總）、上週前三稱號
 // 帳號與存檔放在單一 Durable Object（SQLite）。幾百人以內夠用；之後要拆分只改這個檔。
 import { DurableObject } from 'cloudflare:workers';
 import { World } from './world.js';
 import { Rank } from './rank.js';
 import { Memorial } from './memorial.js';
+import { Friends } from './friends.js';
 export { Lobby } from './lobby.js';
 export { WBoss } from './wboss.js';
 
@@ -49,6 +58,7 @@ export class Hub extends DurableObject {
     this.world = new World(ctx, env);
     this.rank = new Rank(ctx, env);
     this.memorial = new Memorial(ctx, env);
+    this.friends = new Friends(ctx, env, this.rank);
   }
   one(q, ...a) { const r = this.ctx.storage.sql.exec(q, ...a).toArray(); return r[0] || null; }
   // 簡易頻率限制：同一個 key 在 windowSec 內最多 max 次
@@ -61,7 +71,9 @@ export class Hub extends DurableObject {
   async auth(req) {
     const m = /^Bearer ([0-9a-f]{64})$/.exec(req.headers.get('authorization') || '');
     if (!m) return null;
-    return this.one('SELECT id, name, guest, created, code_hash IS NOT NULL AS has_code FROM accounts WHERE token_hash = ?', await sha(m[1]));
+    const a = this.one('SELECT id, name, guest, created, seen, code_hash IS NOT NULL AS has_code FROM accounts WHERE token_hash = ?', await sha(m[1]));
+    if (a && Date.now() - a.seen > 60e3) { this.ctx.storage.sql.exec('UPDATE accounts SET seen = ? WHERE id = ?', Date.now(), a.id); a.seen = Date.now(); }      // 好友的「在線」看這個：一分鐘最多寫一次
+    return a;
   }
   async fetch(req) {
     const url = new URL(req.url), p = url.pathname, sql = this.ctx.storage.sql, now = Date.now();
@@ -147,13 +159,35 @@ export class Hub extends DurableObject {
       if (this.limited('wconq:' + me.id, 3, 600)) return json({ error: 'rate_limited' }, 429);
       return json(this.world.conquer(me, body, now));
     }
+    if (p.startsWith('/friends')) {
+      const F = this.friends, act = p.slice(9);
+      if (this.limited('fr:' + me.id, 300, 3600)) return json({ error: 'rate_limited' }, 429);
+      if (req.method === 'GET') {
+        if (p === '/friends') return json(await F.list(me, now));
+        if (act === 'card') return json(await F.card(me, url.searchParams.get('id'), now));
+        if (act === 'mail') return json(F.mail(me, now));
+      } else if (req.method === 'POST') {
+        if (act === 'req' || act === 'find') { if (this.limited('frq:' + me.id, 40, 3600)) return json({ error: 'rate_limited' }, 429); }
+        if (act === 'find') return json(await F.find(me, body, now));
+        if (act === 'req') return json(F.request(me, body, now));
+        if (act === 'accept') return json(F.accept(me, body, now));
+        if (act === 'decline') return json(F.decline(me, body));
+        if (act === 'cancel') return json(F.cancel(me, body));
+        if (act === 'remove') return json(F.remove(me, body));
+        if (act === 'gift') return json(F.gift(me, body, now));
+        if (act === 'claim') return json(F.claim(me, now));
+        if (act === 'mail') return json(F.send(me, body, now));
+        if (act === 'maildel') return json(F.delMail(me, body));
+      }
+      return json({ error: 'not_found' }, 404);
+    }
     if (p === '/whoami') return json({ id: me.id, name: me.name });
     return json({ error: 'not_found' }, 404);
   }
 }
 
 // 測試網頁：直接讀 GitHub 上 v3-dev 分支的檔案（公開的 repo）。只有測試環境這樣做；正式版的網頁放在 GitHub Pages。
-const API = /^\/(auth|me|save|whoami|world|rank|memorial)(\/|$)/;
+const API = /^\/(auth|me|save|whoami|world|rank|memorial|friends)(\/|$)/;
 const REPO = 'https://raw.githubusercontent.com/amber01234567-dot/untag-survivors/v3-dev';
 const TYPES = { html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8', mjs: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8', json: 'application/json; charset=utf-8', webp: 'image/webp', png: 'image/png', jpg: 'image/jpeg', svg: 'image/svg+xml', mp3: 'audio/mpeg', woff2: 'font/woff2', ico: 'image/x-icon' };
 async function site(req, url) {

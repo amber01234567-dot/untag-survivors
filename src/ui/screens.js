@@ -34,6 +34,8 @@ import { icon, U } from './icons.js';
 import { gearTab, gearAct, gachaTab, gachaAct } from './gearui.js';
 import { supplyScreen, supplyAct, supIcon } from './supplyui.js';
 import { SUP, supActive } from '../data/supply.js';
+import { postScreen, postAct } from './friendsui.js';
+import { frInfo } from '../net/friends.js';
 // 裝備圖示：圖還沒載入 / 沒有圖時退回文字圓框
 const gicon = (el, slot, glyph) => `<span class="gic"><img alt="" src="${U('icons/g_' + el + '_' + slot)}" onerror="this.remove()"><span class="gg">${glyph}</span></span>`;
 import { startLogoFire } from './logofire.js';
@@ -106,6 +108,7 @@ export class Screens {
     if (!this.wbRe) clearInterval(this.wbT);
     if (name === 'wboss' && !this.wbRe) { wbInfo.load(true).then(() => { if (this.cur === 'wboss') this.refresh(); }); this.wbT = setInterval(() => { if (this.cur !== 'wboss') return clearInterval(this.wbT); const w = wbInfo.st; if (!w || Date.now() - wbInfo.at > 15e3) { if (!this.wbBusy) { this.wbBusy = 1; wbInfo.load().then(() => { if (this.cur === 'wboss' && wbInfo.st && wbInfo.st !== w) this.refresh(); }).finally(() => { this.wbBusy = 0; }); } return; } const was = this.wbOpen, s = this.el.querySelector('.wbstate'); if (was !== (w.open && wbInfo.now() < w.end) || (!w.open && wbInfo.now() >= w.next)) { wbInfo.load(true).then(() => this.cur === 'wboss' && this.refresh()); return; } if (s) s.innerHTML = this.wbState(); }, 1000); }
     if (name === 'supply' && this.supTab === 'don') { const was = world.st; world.load().then((st) => { if (this.cur === 'supply' && st && st !== was) this.refresh(); }); }
+    if (name === 'post') { const was = frInfo.st; frInfo.load().then((st) => { if (this.cur === 'post' && st && st !== was) this.refresh(); }); }
     if (name === 'memorial') { const was = memInfo.st; memInfo.load(true).then((st) => { if (this.cur === 'memorial' && st && st !== was) this.refresh(); }); }
     if (name === 'rank') { const was = rankInfo.st; rankInfo.load().then((st) => { if (this.cur === 'rank' && st && st !== was) this.refresh(); }); }      // 只有拿到新資料才重畫（重畫會再進來這裡）
     if (name === 'world' || name === 'region' || name === 'command') { world.onChange = () => { if (['world', 'region', 'command'].includes(this.cur)) this.refresh(); }; world.load(); }
@@ -123,6 +126,7 @@ export class Screens {
     if (a === 'wboss') { this.back = 'plaza'; this.show('wboss'); return; }
     if (a === 'rank') { this.back = 'plaza'; this.show('rank'); return; }
     if (a === 'supply') { this.back = 'plaza'; this.supGot = null; this.supMsg = ''; this.show('supply'); return; }
+    if (a === 'post') { this.back = 'plaza'; frInfo.at = 0; this.frMsg = ''; this.frTo = this.frDel = this.frFind = this.frGot = null; if (this.frTab === 'mail') { frInfo.mail = null; frInfo.loadMail().then(() => this.cur === 'post' && this.refresh()); } this.show('post'); return; }
     if (a === 'memorial') { this.back = 'plaza'; this.memSel = null; this.memRes = null; this.show('memorial'); return; }
   }
   async act(a, v) {
@@ -141,6 +145,8 @@ export class Screens {
         case 'rclear': this.rclear = !this.rclear; this.refresh(); break;
         case 'cmd': this.cmdBack = this.cur; this.show('command'); break;
         case 'suptab': case 'supcraft': case 'supcarry': case 'supcrate': case 'supdon': if (supplyAct(this, a, v, app)) { if (a === 'supcarry' && ses.lobby.players.length) ses.updateMe(); this.refresh(); } break;
+        case 'frtab': case 'frcopy': case 'frclaim': case 'frgiftall': case 'frgift': case 'frto': case 'frsend': case 'frdel': case 'frdelok': case 'frfind': case 'fracc': case 'frdec': case 'frcan': case 'frmdel': case 'fcreq': case 'fcaccept':
+          if (await postAct(this, a, v, app)) this.refresh(); break;
         case 'memsel': this.memSel = this.memSel === +v ? null : +v; this.refresh(); break;
         case 'memoffer': { if (this.memBusy) break; const inp = this.el.querySelector('#memmsg'), msg = inp ? inp.value : ''; this.memBusy = true;
           memInfo.offer(msg).then((r) => { this.memBusy = false; this.memRes = r.ok ? (r.blocked ? 'blocked' : 'ok') : r.error === 'done_today' ? 'done' : 'fail'; if (r.ok) sfx('chest'); if (this.cur === 'memorial') this.refresh(); }); break; }
@@ -691,6 +697,7 @@ export class Screens {
     if (!list.length) return '<span class="dim">攜帶補給：無（到大廳的補給站製作、選擇）</span>';
     return '攜帶補給：' + list.map((id) => { const s = SUP[id], on = supActive(s, st); return `<span class="rsupi ${on ? '' : 'off'}">${supIcon(id, 'xs')}${esc(s.name)}${on ? '' : '（這關無效，不會用掉）'}</span>`; }).join('');
   }
+  post() { return postScreen(this); }
   memorial() {
     const M = memInfo.st, top = '<div class="topbar"><button class="btn small ghost" data-a="back">← 返回</button><div class="title">✦ 紀念碑</div></div>';
     if (!M) return `<div class="page">${top}<div class="panel" style="margin:20px;padding:20px">${cloud.on ? '正在讀取紀念碑…' : '離線中，連上伺服器才能看紀念碑'}</div></div>`;
@@ -850,7 +857,7 @@ export class Screens {
       <canvas id="plazacv"></canvas>
       <div class="plazatop"><button class="btn small ghost" data-a="back">← 離開大廳</button><span id="plazastat" class="dim">連線中…</span><span class="dim plazahint">WASD／方向鍵或點地面移動・E 使用設施・1～6 表情・Enter 聊天</span></div>
       <button class="btn plazause" id="plazause" hidden></button>
-      <div class="plazaquick"><button class="btn small" data-a="pq" data-v="world">⚔ 出擊</button><button class="btn small" data-a="pq" data-v="loadout">⚒ 角色</button><button class="btn small" data-a="pq" data-v="gacha">◎ 轉蛋</button><button class="btn small" data-a="pq" data-v="shop">⚗ 商店</button><button class="btn small" data-a="pq" data-v="party">☰ 組隊</button></div>
+      <div class="plazaquick"><button class="btn small" data-a="pq" data-v="world">⚔ 出擊</button><button class="btn small" data-a="pq" data-v="loadout">⚒ 角色</button><button class="btn small" data-a="pq" data-v="gacha">◎ 轉蛋</button><button class="btn small" data-a="pq" data-v="shop">⚗ 商店</button><button class="btn small" data-a="pq" data-v="party">☰ 組隊</button><button class="btn small" data-a="pq" data-v="post">✉ 好友<em class="fbadge" id="frbadge" hidden></em></button></div>
       <div class="plazaemo">${EMO.map((e, i) => `<button class="btn small" data-emo="${i}" title="表情（鍵盤 ${i + 1}）">${e}</button>`).join('')}</div>
       <div class="plazachat"><div id="plazalog"></div><input class="field" id="plazain" maxlength="60" placeholder="說點什麼…（Enter 送出）"></div>
     </div>`;

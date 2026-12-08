@@ -7,8 +7,8 @@ const TTL = 60e3, MSG_MAX = 20, SHOW = 40;
 const BAD = ['幹你', '幹妳', '操你', '操妳', '靠北', '靠杯', '雞掰', '機掰', '雞巴', '屌你', '去死', '智障', '白痴', '白癡', '腦殘', '垃圾人', '賤人', '婊子', '妓女', '他媽', '他馬的', '你媽', '妳媽', '尼瑪', '三小', '幹拎', '幹林', '狗屎', 'fuck', 'shit', 'bitch', 'dick', 'porn', 'sex'];
 const AD = /(https?:|www\.|\.com|\.net|\.tw|line\s*id|加line|加賴|賴\s*id|ig\s*[:：]|telegram|tg\s*[:：]|\d{6,})/i;
 
-export function cleanMsg(s) {
-  const m = String(s || '').replace(/[\u0000-\u001f\u007f<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, MSG_MAX);
+export function cleanMsg(s, max = MSG_MAX) {
+  const m = String(s || '').replace(/[\u0000-\u001f\u007f<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, max);
   if (!m) return '';
   const flat = m.toLowerCase().replace(/[\s.\-_*~!！?？,，。、'"`|/\\]/g, '');
   if (BAD.some((w) => flat.includes(w)) || AD.test(m) || AD.test(flat)) return null;      // null＝被擋下

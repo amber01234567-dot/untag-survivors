@@ -16,6 +16,7 @@ export class Lobby extends DurableObject {
   async fetch(req) {
     const url = new URL(req.url);
     if (url.pathname === '/news' && req.method === 'POST') { const m = await req.json(); this.cast({ t: 'news', text: String(m.text || '').slice(0, 120), kind: String(m.kind || '') }); return new Response('ok'); }      // 全服消息（只有伺服器內部會呼叫）
+    if (url.pathname === '/who' && req.method === 'POST') { const want = new Set((await req.json()).ids || []); return new Response(JSON.stringify({ ids: this.peers().map((w) => this.info(w).id).filter((id) => want.has(id)) }), { headers: { 'content-type': 'application/json' } }); }      // 好友頁問「哪些人在大廳」（只有伺服器內部會呼叫）
     if (url.pathname === '/lobby-stats') return new Response(JSON.stringify({ n: this.peers().length, stats: (await this.ctx.storage.get('stats')) || {} }), { headers: { 'content-type': 'application/json' } });
     if (this.peers().length >= MAX) return new Response(JSON.stringify({ error: 'room_full' }), { status: 503, headers: { 'content-type': 'application/json' } });
     const id = req.headers.get('x-player-id'), name = decodeURIComponent(req.headers.get('x-player-name') || '');

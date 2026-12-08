@@ -1046,3 +1046,36 @@ body.touch #chat .cbtn span { display: none; }
 .rsup { font-size: 12px; color: #cfd8e8; margin: 6px 0; display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; }
 .rsupi.off { opacity: .5; }
 @media (max-width: 900px) { .supp .sbox { flex-direction: column; overflow-y: auto; } .supp .sleft, .supp .sright { width: auto; } .supp .scol { flex: none; } .supp .smid { overflow: visible; } .supp .smats { grid-template-columns: repeat(5, minmax(0, 1fr)); } .supp .smat { padding: 3px; gap: 3px; } .supp .smat .supic { width: 24px; height: 24px; } .supp .smat b { display: none; } .supp .scard { flex-wrap: wrap; } .supp .sinfo { flex-basis: calc(100% - 64px); } .supp .sbtns { max-width: none; width: 100%; justify-content: flex-start; } }
+
+/* 第 12 項：郵局・好友中心、大廳名片 */
+.postp .fleft { width: 250px; flex: none; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; }
+.postp .fleft .btn.wide { width: 100%; }
+.postp .fcode { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 10px; background: rgba(45,226,230,.08); border: 1px solid rgba(45,226,230,.4); }
+.postp .fcode b { flex: 1; font-size: 20px; letter-spacing: 2px; color: #bff6f7; font-family: ui-monospace, monospace; }
+.fbadge { display: inline-block; min-width: 18px; padding: 0 5px; margin-left: 5px; border-radius: 9px; background: #ff4f6d; color: #fff; font-style: normal; font-size: 11px; font-weight: 800; line-height: 18px; text-align: center; }
+.fbadge[hidden] { display: none; }
+.postp .fres { padding: 8px 10px; border-radius: 8px; background: rgba(45,226,230,.1); color: #bff6f7; font-size: 13px; margin-bottom: 8px; }
+.postp .frow { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 10px; background: rgba(20,26,40,.85); border: 1px solid #2a3550; margin-bottom: 6px; }
+.postp .frow.on { border-color: rgba(120,230,140,.45); }
+.postp .frow.new { border-color: #ffd23c; }
+.postp .fri { flex: 1; min-width: 0; font-size: 13px; color: #cfd8e8; }
+.postp .fri > b { color: #fff; font-size: 15px; }
+.postp .frb { display: flex; gap: 6px; align-items: center; flex: none; flex-wrap: wrap; justify-content: flex-end; }
+.postp .fgift { font-size: 18px; }
+.postp .fletter { margin-top: 4px; padding: 6px 10px; border-radius: 8px; background: rgba(255,255,255,.05); color: #fff; font-size: 14px; white-space: pre-wrap; word-break: break-all; }
+.postp .fwrite { flex-basis: 100%; display: flex; gap: 8px; align-items: center; font-size: 13px; color: #ffe9a8; }
+.postp .fwrite .field { flex: 1; min-width: 0; }
+.postp .rface, .pcard .rface { flex: none; display: inline-flex; border-radius: 50%; background: rgba(255,255,255,.06); align-items: center; justify-content: center; color: #667; }
+.postp .rttl, .pcard .rttl { margin-left: 6px; font-size: 11px; color: #ffd23c; border: 1px solid rgba(255,210,60,.45); border-radius: 8px; padding: 0 6px; white-space: nowrap; }
+.fon { color: #7ee08f; font-weight: 700; font-size: 12px; } .foff { color: #8a93a8; font-size: 12px; }
+.fcard { display: flex; gap: 14px; align-items: center; padding: 10px 12px; border-radius: 12px; background: rgba(20,26,40,.92); border: 1px solid #3a4a70; margin-bottom: 8px; }
+.fcard .fci { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
+.fcard .fci > b { font-size: 18px; color: #fff; }
+.fcard .fcb { display: flex; gap: 8px; margin-top: 4px; flex-wrap: wrap; }
+.fcard .fmsg { color: #bff6f7; font-size: 13px; }
+.pcardwrap { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(5,8,14,.35); z-index: 30; }
+.pcard { width: min(420px, calc(100% - 32px)); padding: 6px; border-radius: 14px; background: #121a2a; border: 1px solid #2de2e6; box-shadow: 0 10px 40px rgba(0,0,0,.5); color: #cfd8e8; }
+.pcard > div:not(.fcard) { padding: 10px; }
+.pcard .fcard { margin: 0; border: none; background: none; }
+.plazaquick .fbadge { margin-left: 4px; }
+@media (max-width: 900px) { .postp .fleft { width: auto; } .postp .frow .frb { flex-basis: 100%; } .fcard { flex-direction: column; text-align: center; } .fcard .fcb { justify-content: center; } }
