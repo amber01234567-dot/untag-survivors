@@ -4,6 +4,7 @@ import { TAU, angDiff, dist2 } from '../core/util.js';
 import { bHaste, addBuff, dash } from './player.js';
 import { solidAt, blocksShot } from './levelgen.js';
 import { minion } from './skills.js';
+import { vaneAfter, vaneTick } from './sk_weather.js';
 
 const FX = { steel: 0, heavy: 1, toxic: 2, punch: 3, wood: 4, teal: 5, star: 7, chop: 8 };
 
@@ -38,6 +39,8 @@ function volley(W, p, w, a, s, extra) {
 }
 
 const EXTRA = {
+  // 氣象官：每 N 發颳出小旋風；分支「帶電氣流」
+  vane(W, p, w, s) { const t = W.nearestEnemy(p.x, p.y, s.range * (p.st.area * 0.5 + 0.5)); if (t) vaneAfter(W, p, w, s, t); },
   // 深深：每 N 次施法在敵群腳下展開魔法陣
   circle(W, p, w, s) {
     if (w.n % s.circleEvery !== 0) return;
@@ -51,6 +54,8 @@ const EXTRA = {
   },
 };
 const TICK = {
+  // 氣象官：雷暴雲、順風、好天氣（分支）
+  vane(W, p, w, dt) { vaneTick(W, p, w, dt); },
   // 賴姐姐：定期向血量最低的隊友射治療針
   heal(W, p, w, dt, s) {
     w.ht = (w.ht === undefined ? 1.5 : w.ht) - dt * bHaste(p);

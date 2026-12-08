@@ -369,6 +369,21 @@ W('vaultdoor', {
   ],
 });
 
+// 氣象官：風向儀杖。射出會貫穿、把敵人吹開的風刃；每 4 發颳出一個小旋風，吸住沿路的敵人
+W('vane', {
+  name: '風向儀杖', glyph: '風', beh: 'gun', proj: 'qx_gust', extra: 'vane',
+  base: { dmg: 19, cd: 0.7, count: 1, spread: 0.35, speed: 560, pierce: 2, life: 0.85, range: 470, kb: 150, projR: 16,
+    tornEvery: 4, tornDmg: 8, tornR: 60, tornDur: 2.2 },
+  lv: [
+    ['傷害 +25%', { m: { dmg: 1.25, tornDmg: 1.25 } }],
+    ['風刃 +1', { a: { count: 1 } }],
+    ['小旋風範圍 +25%、持續 +1 秒', { m: { tornR: 1.25 }, a: { tornDur: 1 } }],
+    ['每 3 發就颳出小旋風', { s: { tornEvery: 3 } }],
+    ['風刃貫穿 +2、冷卻 -12%', { a: { pierce: 2 }, m: { cd: 0.88 } }],
+    ['傷害 +30%，風刃讓敵人緩速 25%', { m: { dmg: 1.3, tornDmg: 1.3 }, s: { slow: 0.25, slowDur: 1 } }],
+  ],
+});
+
 // ───────── 守護型角色 ─────────
 W('woklid', {
   name: '大鍋蓋', glyph: '蓋', beh: 'shield', fx: 'heavy',
@@ -560,6 +575,12 @@ EVO('vaultdoor', 'vaultmech', 'armor', {
   evoDesc: '迷你機甲升級成完整的金庫機甲：每次重擊都震出一圈金幣衝擊波，正面減傷更高、資產上限更多',
   ult: { id: 'ds_liquidate', name: '全額清算', desc: '在敵人最密集的地方捲起鈔票漩渦，把周圍的敵人吸到中央 2.5 秒，再用雷射網格一次切開，造成巨量傷害。' },
   mod: { m: { dmg: 1.35, range: 1.1 }, s: { front: 0.45, coinEvery: 1, coinMul: 0.6, coinR: 140 }, a: { assetMax: 10 } },
+});
+EVO('vane', 'stormvane', 'swift', {
+  name: '颶風儀杖', glyph: '颶', fx: 'teal',
+  evoDesc: '儀杖頂端捲起一團小颱風：每 2 發就颳出更大的旋風，旋風會一邊吸怪一邊放電',
+  ult: { id: 'qx_eye', name: '颱風眼', desc: '自己變成颱風眼 6 秒：身邊捲起巨大颱風，把敵人吸進來絞碎並不斷落雷；站在風眼裡的隊友受到的傷害 -30%。' },
+  mod: { m: { dmg: 1.35, tornDmg: 1.5, tornR: 1.3 }, s: { tornEvery: 2, zap: 1 }, a: { pierce: 1 } },
 });
 EVO('woklid', 'firewok', 'armor', {
   name: '鑊氣大鐵鍋', glyph: '鑊', fx: 'heavy',

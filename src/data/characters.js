@@ -73,6 +73,15 @@ C({
 
 // ───────── 遠攻 ─────────
 C({
+  id: 'qixiang', name: '氣象官', en: 'QI XIANG', role: 'ranged', cls: 'Forecaster', species: '擬人化信天翁',
+  hp: 108, speed: 152, armor: 1, weapon: 'vane', unlock: 0, story: 'R6-15', sheet: true,
+  quote: '風告訴你天氣，不告訴你該往哪裡走。',
+  desc: '訊號高塔的前任氣象官，撕下「預報」標籤後加入據點。風向儀杖射出會貫穿、把敵人吹開的風刃，每隔幾發就颳出小旋風把敵人捲在一起。打倒區域六的首領後加入。',
+  skill: { id: 'qx_typhoon', name: '局部颱風', cd: 9, desc: '在敵人最多的地方捲起颱風 3 秒，把周圍的敵人吸進去持續傷害，結束時炸開把敵人吹飛。' },
+  ult: { id: 'qx_alert', name: '氣象警報', charge: 200, desc: '發布警報：6 秒暴風雨，畫面內不斷落雷，所有敵人緩速 40%。' },
+});
+
+C({
   id: 'enjidou', name: '嗯雞抖', en: 'EN JI DOU', role: 'ranged', cls: 'Berserker', species: '擬人化雞',
   hp: 100, speed: 150, armor: 0, weapon: 'lasercannon', unlock: 0, sheet: true,
   quote: '嗯啊——！就讓你見識，真正的火力美學！',

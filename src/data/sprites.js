@@ -7097,5 +7097,27 @@ export const SPRITE_SHEETS = {
    254
   ],
   "one": 1
+ },
+ "qixiang": {
+  "px": 250,
+  "walk": [
+   208,
+   254
+  ],
+  "attack": [
+   408,
+   265
+  ]
+ },
+ "qixiang_evo": {
+  "px": 250,
+  "walk": [
+   215,
+   257
+  ],
+  "attack": [
+   364,
+   261
+  ]
  }
 };
