@@ -85,7 +85,7 @@ export default {
     ym_beam(g, z, t, H) {                 // 刪除光束：一條白紅相間的故障光束
       const im = H.FXS.yfx_beam, f = fade(z, 14, 4);
       g.save(); g.translate(z.x, z.y); g.rotate(z.a); add(g); g.globalAlpha = f;
-      if (im) g.drawImage(im, 0, -z.w * (0.6 + 0.2 * Math.sin(t * 40)), z.len, z.w * 1.2 * (1 + 0.15 * Math.sin(t * 40)));
+      if (im) { const h = z.w * 3.2 * (1 + 0.12 * Math.sin(t * 40)); g.drawImage(im, 0, -h / 2, z.len, h); }      // 圖中光束只占中間一條，所以畫高一點
       else { g.fillStyle = '#ff6fb0'; g.fillRect(0, -z.w / 2, z.len, z.w); }
       g.restore(); g.globalAlpha = 1;
       if (Math.random() < 0.8) { const k = Math.random() * z.len; spark(H, z.x + Math.cos(z.a) * k, z.y + Math.sin(z.a) * k, 1, 120, '#ff4fd8'); }
