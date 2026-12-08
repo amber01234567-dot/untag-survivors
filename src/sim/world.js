@@ -260,6 +260,7 @@ export class World {
       if (p.bf.bossDmg && (e.def.boss || e.elite)) d *= 1 + p.bf.bossDmg;
       if (p.bf.berserk) d *= 1 + p.bf.berserk * (1 - Math.max(0, p.hp) / p.st.maxHp);
       if (p.bf.stunDmg && e.stunT > 0) d *= 1 + p.bf.stunDmg;
+      if (p.bf.gn_vuln && e.gnRoot > this.time) d *= 1 + p.bf.gn_vuln;      // 根母分支：刺藤（被定住的敵人受到更多傷害）
       if (p.bf.dotDmg && e.dotT > 0) d *= 1 + p.bf.dotDmg;
       if (p.bf.fullDmg && e.hp >= e.maxHp * 0.9) d *= 1 + p.bf.fullDmg;
       if (p.bf.farDmg && dist2(p.x, p.y, e.x, e.y) > 300 * 300) d *= 1 + p.bf.farDmg;

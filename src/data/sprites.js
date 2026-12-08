@@ -7359,5 +7359,27 @@ export const SPRITE_SHEETS = {
    262
   ],
   "one": 1
+ },
+ "genmu": {
+  "px": 250,
+  "walk": [
+   259,
+   254
+  ],
+  "attack": [
+   271,
+   296
+  ]
+ },
+ "genmu_evo": {
+  "px": 250,
+  "walk": [
+   293,
+   272
+  ],
+  "attack": [
+   273,
+   332
+  ]
  }
 };

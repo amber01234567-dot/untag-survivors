@@ -16,7 +16,8 @@ import N from './pack_n.js';      // 區域八（電網中樞）的招式特效
 import O from './pack_o.js';      // 區域九（數據之海）的招式特效
 import P from './pack_p.js';      // 區域十（系統核心）的招式特效
 import Q from './pack_q.js';      // 劇情加入的角色（氣象官）
-export const PACKS = [A, B, C, D, E, F, G, H, I, J, K, L, M, N, O, P, Q];
+import R from './pack_r.js';      // 劇情加入的角色（根母）
+export const PACKS = [A, B, C, D, E, F, G, H, I, J, K, L, M, N, O, P, Q, R];
 const merge = (key) => Object.assign({}, ...PACKS.map((P) => P[key] || {}));
 export const FX_PSPR = merge('pspr'), FX_PROJ = merge('projDraw'), FX_GROUND = merge('ground'), FX_BEAM = merge('beam'), FX_OVER = merge('over');
 export const FX_SPRITES = PACKS.flatMap((P) => P.sprites || []);

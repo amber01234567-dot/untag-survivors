@@ -5,6 +5,7 @@ import { bHaste, addBuff, dash } from './player.js';
 import { solidAt, blocksShot } from './levelgen.js';
 import { minion } from './skills.js';
 import { vaneAfter, vaneTick } from './sk_weather.js';
+import { rootTick } from './sk_root.js';
 
 const FX = { steel: 0, heavy: 1, toxic: 2, punch: 3, wood: 4, teal: 5, star: 7, chop: 8 };
 
@@ -124,6 +125,8 @@ function railShot(W, p, a, s) {
 }
 
 export const BEH = {
+  // 根母：根鎬杖（實作在 sk_root.js）
+  rootpick(W, p, w, dt) { rootTick(W, p, w, dt); },
   // 鍋妹：近戰盾擊 + 挑釁（附近的怪優先打她）+ 守護光環（身邊隊友減傷）+ 反震
   shield(W, p, w, dt) {
     const s = w.s, hold = p.buffs.hold;
