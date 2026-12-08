@@ -44,9 +44,10 @@ export default {
     ym_patch(g, z, t, H) {                // 重新編譯：先閃框，接著整塊重寫亮起來，慢慢淡掉
       const S = z.r, c = col(z.aux, t);
       if (!z.on) { g.save(); g.globalAlpha = 0.4 + 0.4 * Math.sin(t * 20); g.strokeStyle = c; g.lineWidth = 3; g.setLineDash([10, 6]); g.strokeRect(z.x - S, z.y - S * 0.62, S * 2, S * 1.24); g.restore(); return; }
-      const f = fade(z, 10, 4), boom = Math.max(0, 1 - (z.t - z.delay) * 4);
-      tile(g, H.FXS.yfx_patch, z.x, z.y, S, f * (0.55 + 0.45 * boom), true);
-      tint(g, z.x, z.y, S, c, 0.12 * f + 0.25 * boom);
+      const f = fade(z, 10, 4), boom = Math.max(0, 1 - (z.p - 0.143) * 14);      // 只能用會同步的 z.p（預警 0.5 秒／全長 3.5 秒）
+      tile(g, H.FXS.yfx_patch, z.x, z.y, S, f * (0.3 + 0.4 * boom), true);
+      tint(g, z.x, z.y, S, c, 0.05 * f + 0.12 * boom);
+      g.save(); g.globalAlpha = 0.8 * f; g.strokeStyle = c; g.lineWidth = 3; g.strokeRect(z.x - S, z.y - S * 0.62, S * 2, S * 1.24); g.restore(); g.globalAlpha = 1;
       if (Math.random() < 0.6) spark(H, z.x + (Math.random() - 0.5) * S * 2, z.y + (Math.random() - 0.5) * S * 1.2, 1, 60, c);
     },
     ym_del(g, z, t, H) {                  // 刪除區：地上一塊黑紫色的「已刪除」方塊，邊緣閃爍
@@ -76,7 +77,7 @@ export default {
       const f = fade(z, 12, 3), c = col(z.aux, t), im = H.FXS.yfx_drop;
       if (im) { const w = z.r * 1.6, h = w * im.height / im.width, k = Math.min(1, z.p * 5); g.save(); add(g); g.globalAlpha = f; g.drawImage(im, z.x - w / 2, z.y - h * 0.92 * k, w, h * k); g.restore(); g.globalAlpha = 1; }
       tint(g, z.x, z.y, z.r * 0.7, c, 0.3 * f);
-      if (z.t < 0.05) spark(H, z.x, z.y, 6, 160, c);
+      if (z.p < 0.1) spark(H, z.x, z.y, 2, 160, c);
     },
     ym_save(g, z, t, H) {                 // 存檔／還原：腳下綠色讀取環
       const f = fade(z, 8, 4);

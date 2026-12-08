@@ -7883,5 +7883,27 @@ export const SPRITE_SHEETS = {
    254
   ],
   "one": 1
+ },
+ "yuanma": {
+  "px": 250,
+  "walk": [
+   229,
+   258
+  ],
+  "attack": [
+   293,
+   254
+  ]
+ },
+ "yuanma_evo": {
+  "px": 250,
+  "walk": [
+   224,
+   256
+  ],
+  "attack": [
+   346,
+   256
+  ]
  }
 };

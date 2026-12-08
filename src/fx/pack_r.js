@@ -1,4 +1,4 @@
-// 角色特效 — 第 R 組：劇情加入的角色（根母）。種類會自動登錄（見 src/fx/index.js）。
+// 角色特效（只能用會同步給隊友的欄位：z.p、z.on、z.dp、z.r、z.a、z.len、z.w、z.aux；z.t 不會同步） — 第 R 組：劇情加入的角色（根母）。種類會自動登錄（見 src/fx/index.js）。
 // 繪製函式的 H = { FXS, disc, tinted, TAU, fx }；z.p 為 0→1 的進度、z.on = 預警已結束、z.r 半徑、z.aux 自訂整數。
 // 根母＝樹根、荊棘、樹苗、生命之樹、世界樹、花。rfx_bloom / rfx_ring 是黑底光效圖（加亮混合），其餘是透明底的物件圖。
 const fade = (z, a, b) => Math.max(0, Math.min(1, z.p * a, (1 - z.p) * b));
@@ -42,14 +42,14 @@ export default {
       const w = z.r * (z.aux ? 1.9 : 1.6);
       g.save(); g.globalAlpha = 0.35 * f; g.fillStyle = '#4a2f18'; g.beginPath(); g.ellipse(z.x, z.y, z.r * 0.8, z.r * 0.36, 0, 0, H.TAU); g.fill(); g.restore();
       stand(g, im, z.x, z.y + 10, w, f, (z.id & 1) ? 1 : -1, k);
-      if (z.t < 0.05) spark(H, z.x, z.y - 10, 4, 120, '#c9a46a');
+      if (z.p < 0.06) spark(H, z.x, z.y - 10, 4, 120, '#c9a46a');
     },
     gn_bramble(g, z, t, H) {              // 荊棘地：地上一圈帶刺藤蔓
       const im = H.FXS.rfx_ring, f = fade(z, 8, 4);
       if (im) { g.save(); add(g); g.globalAlpha = 0.8 * f; g.translate(z.x, z.y); g.scale(1, 0.62); g.rotate(z.id); g.drawImage(im, -z.r, -z.r, z.r * 2, z.r * 2); g.restore(); g.globalAlpha = 1; }
     },
     gn_sapling(g, z, t, H) {              // 樹苗：從地裡長出來，輕輕搖擺，結束時縮回去
-      const im = H.FXS.rfx_sapling, f = fade(z, 30, 25), grow = Math.min(1, z.t * 4), w = z.aux ? 64 : 50;
+      const im = H.FXS.rfx_sapling, f = fade(z, 30, 25), grow = Math.min(1, z.p * 32), w = z.aux ? 64 : 50;
       g.save(); g.globalAlpha = 0.3 * f; g.fillStyle = '#3a2412'; g.beginPath(); g.ellipse(z.x, z.y, w * 0.42, w * 0.16, 0, 0, H.TAU); g.fill(); g.restore();
       if (im) { g.save(); g.translate(z.x, z.y + 4); g.rotate(Math.sin(t * 2.5 + z.id) * 0.06); stand(g, im, 0, 0, w, f, 1, grow); g.restore(); }
     },
@@ -61,14 +61,14 @@ export default {
     gn_tree(g, z, t, H) {                 // 生命之樹：腳下綠色光環＋一棵發光的小樹
       const f = fade(z, 8, 6);
       glowDisc(g, H, H.FXS.rfx_bloom, z, z.r, t * 0.3, f * (0.45 + 0.1 * Math.sin(t * 3)));
-      stand(g, H.FXS.rfx_tree, z.x, z.y + 14, 120, f, 1, Math.min(1, z.t * 3));
+      stand(g, H.FXS.rfx_tree, z.x, z.y + 14, 120, f, 1, Math.min(1, z.p * 18));
       if (Math.random() < 0.4) spark(H, z.x + (Math.random() - 0.5) * z.r * 1.6, z.y + (Math.random() - 0.5) * z.r, 1, 30);
     },
     gn_world(g, z, t, H) {                // 世界樹：巨大的樹與大片光環
       const f = fade(z, 6, 5);
       glowDisc(g, H, H.FXS.rfx_bloom, z, z.r, t * 0.2, f * 0.5);
       glowDisc(g, H, H.FXS.rfx_ring, z, z.r * 0.9, -t * 0.15, f * 0.4);
-      stand(g, H.FXS.rfx_world, z.x, z.y + 30, 300, f, 1, Math.min(1, z.t * 1.5));
+      stand(g, H.FXS.rfx_world, z.x, z.y + 30, 300, f, 1, Math.min(1, z.p * 12));
       if (Math.random() < 0.7) spark(H, z.x + (Math.random() - 0.5) * z.r * 1.8, z.y + (Math.random() - 0.5) * z.r * 1.2, 1, 40);
     },
     gn_mother(g, z, t, H) {               // 大地之母：一圈綠光往外推開

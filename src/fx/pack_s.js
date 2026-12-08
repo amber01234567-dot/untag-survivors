@@ -53,7 +53,7 @@ export default {
     db_burst(g, z, t, H) {                // 放電：一團炸開的電光
       const im = H.FXS.sfx_burst, f = fade(z, 14, 3);
       img(g, im, z.x, z.y - 10, z.r * 2.2 * (0.6 + 0.4 * z.p), z.id, f, true);
-      if (z.t < 0.05) spark(H, z.x, z.y - 10, 10, 260);
+      if (z.p < 0.1) spark(H, z.x, z.y - 10, 4, 260);
     },
     db_net(g, z, t, H) {                  // 無人機網：無人機繞著轉，彼此之間連著閃電
       const n = z.aux || 4, R = z.r, f = fade(z, 10, 6), rot = t * 1.6, pts = [];
