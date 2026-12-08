@@ -57,7 +57,7 @@ export default {
     },
     bx_spikes(g, z, t, H) {              // 冰刺從地面竄出，停一下再碎掉
       const im = H.FXS.ifx_spikes; if (!im || !z.on) return;
-      const k = Math.min(1, (z.t - z.delay) / 0.12), f = Math.min(1, (1 - z.p) * 5), w = z.r * 1.3;
+      const k = Math.min(1, (1 - z.p) * 12), f = Math.min(1, (1 - z.p) * 5), w = z.r * 1.3;
       stand(g, im, z.x, z.y + z.r * 0.3, w, f * 0.95, 1, 0.3 + 0.7 * ease(k));
     },
     bx_container(g, z, t, H) {           // 結霜貨櫃從天上砸下來，壓一下再淡出

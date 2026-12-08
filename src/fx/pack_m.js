@@ -57,12 +57,12 @@ export default {
       flash(g, z, H, z.r);
     },
     bx7_web(g, z, t, H) {                // 線網：地上一張電線織成的網
-      const f = Math.min(1, z.t * 4, (z.dur - z.t) * 2), im = H.FXS.pfx_web;
+      const f = Math.min(1, z.p * 16, (1 - z.p) * 8), im = H.FXS.pfx_web;
       if (im) H.disc(g, im, z.x, z.y, z.r * 1.15, z.id * 0.7, f * 0.9);
       add(g); g.strokeStyle = `rgba(${MOSS},${0.18 * f + 0.1 * Math.sin(t * 6 + z.id)})`; g.lineWidth = 2; g.beginPath(); g.ellipse(z.x, z.y, z.r, z.r * 0.86, 0, 0, H.TAU); g.stroke(); norm(g);
     },
     bx7_spore(g, z, t, H) {              // 孢子雲
-      const f = Math.min(1, z.t * 5, (z.dur - z.t) * 1.5), im = H.FXS.pfx_spore;
+      const f = Math.min(1, z.p * 20, (1 - z.p) * 6), im = H.FXS.pfx_spore;
       if (im) { H.disc(g, im, z.x, z.y - 10, z.r * 1.3, t * 0.4 + z.id, f * 0.8); H.disc(g, im, z.x + 10, z.y - 20, z.r * 0.9, -t * 0.6, f * 0.5); }
       else { g.fillStyle = `rgba(${MOSS},${0.3 * f})`; g.beginPath(); g.ellipse(z.x, z.y, z.r, z.r * 0.86, 0, 0, H.TAU); g.fill(); }
     },
@@ -112,7 +112,7 @@ export default {
       g.fillStyle = `rgba(${MOSS},${0.08 * f})`; g.fill(); norm(g);
     },
     bx7_hole(g, z, t, H) {               // 鼴鼠的地洞
-      const f = Math.min(1, z.t * 6, (z.dur - z.t) * 3);
+      const f = Math.min(1, z.p * 8, (1 - z.p) * 4);
       g.fillStyle = `rgba(${DIRT},${0.8 * f})`; g.beginPath(); g.ellipse(z.x, z.y + 2, z.r * 1.3, z.r * 0.75, 0, 0, H.TAU); g.fill();
       g.fillStyle = `rgba(20,12,6,${0.9 * f})`; g.beginPath(); g.ellipse(z.x, z.y + 2, z.r * 0.85, z.r * 0.45, 0, 0, H.TAU); g.fill();
     },
@@ -205,11 +205,11 @@ export default {
     bx7_roll(g, z, t, H) {               // 滾石
       const im = H.FXS.pfx_boulder, f = z.on ? 1 : Math.min(1, z.dp * 3);
       g.fillStyle = `rgba(0,0,0,${0.3 * f})`; g.beginPath(); g.ellipse(z.x, z.y + z.r * 0.7, z.r, z.r * 0.4, 0, 0, H.TAU); g.fill();
-      img(g, im, z.x, z.y - z.r * 0.3, z.r * 2.4, z.on ? (z.t - z.delay) * 9 * Math.sign(Math.cos(z.a) || 1) : 0, f);
+      img(g, im, z.x, z.y - z.r * 0.3, z.r * 2.4, z.on ? t * 9 * Math.sign(Math.cos(z.a) || 1) : 0, f);
       if (z.on && Math.random() < 0.4) H.fx.spark(z.x - Math.cos(z.a) * z.r, z.y + z.r * 0.5, 1, '#8a6a48', 80, 0.5, 3);
     },
     bx7_stone(g, z, t, H) {              // 石甲：幾塊岩片繞著被保護的怪轉
-      const f = Math.min(1, z.t * 5, (z.dur - z.t) * 3);
+      const f = Math.min(1, z.p * 15, (1 - z.p) * 9);
       for (let i = 0; i < 4; i++) {
         const a = t * 2.2 + i * H.TAU / 4 + z.id, x = z.x + Math.cos(a) * z.r, y = z.y - z.r * 0.5 + Math.sin(a) * z.r * 0.4;
         g.globalAlpha = f; g.fillStyle = '#7d6a55'; g.strokeStyle = '#ffb347'; g.lineWidth = 1.5;

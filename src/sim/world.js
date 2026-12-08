@@ -545,7 +545,7 @@ export class World {
     }
   }
   playerDebuff(p, kind, a, b) {
-    if (p.down || p.gone) return;
+    if (!p || p.down || p.gone || !p.buffs) return;      // 敵人鎖定的可能是誘餌、小坦克等召喚物
     if (kind.startsWith('tag')) return this.tagPlayer(p, kind.length > 3 ? +kind[3] : -1);      // 區域十：被貼標籤
     if (kind === 'format') {                         // 區域十：格式化，清掉身上的增益與護盾
       let n = p.shield > 0 ? 1 : 0; p.shield = 0;

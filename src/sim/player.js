@@ -10,7 +10,8 @@ import { BUFF_BITS } from './const.js';
 import { ACC } from '../data/gear.js';
 import { equipSummary } from '../data/equip.js';
 import { gearTick } from './gearfx.js';
-import { branchMods, branchSkill } from '../data/branches.js';
+import { branchMods, branchSkill, BRANCHES } from '../data/branches.js';
+import { tuneFor } from '../data/balance.js';
 
 export function makePlayer(W, info, slot) {
   const def = CHARS[info.charId] || CHARS.tingge;
@@ -80,6 +81,7 @@ export function recalc(p) {
   s.coinMul = cv && cm[0] === 'coin' ? 1 + cv.a : 1;
   s.reviveRate = cv && cm[0] === 'revive' ? 1 + cv.a : 1;
   for (const w of p.weapons) { if (w.s.armorAdd) s.armor += w.s.armorAdd; if (w.s.hpMul) s.maxHp *= w.s.hpMul; }
+  { const t = tuneFor(d.id, b.br, BRANCHES[d.id]); if (t) { s.dmg *= t.dmg; s.maxHp *= t.hp; } }      // 整體平衡係數（data/balance.js）
   s.maxHp = Math.round(s.maxHp);
   p.st = s;
   if (old && s.maxHp > old) p.hp += s.maxHp - old;
