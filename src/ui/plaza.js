@@ -5,7 +5,8 @@ import { SERVER } from '../core/config.js';
 import { cloud } from '../net/cloud.js';
 import { drawChar, charHeight, loadSet } from '../render/chibi.js';
 import { CHARS } from '../data/characters.js';
-import { LW as W, LH as H, BOUND, SPAWN, loadLobby, drawGround, sprites, drawSprite, drawFlat, drawShadows, drawLights, drawGrade, drawGlow, drawSigns, drawFountain, drawLeaves, dayPhase, facilityAt, blocked, nearFacility, drawMini } from './lobbymap.js';
+import { LW as W, LH as H, BOUND, SPAWN, loadLobby, drawGround, sprites, drawSprite, drawFlat, drawShadows, drawLights, drawGrade, drawGlow, drawSigns, drawFountain, drawLeaves, dayPhase, facilityAt, blocked, nearFacility, drawMini, setGrowth, worldBox, flagItems } from './lobbymap.js';
+import { Residents } from './residents.js';
 import { Life } from './lobbylife.js';
 import { rankInfo } from '../net/rank.js';
 import { memInfo } from '../net/memorial.js';
@@ -24,7 +25,7 @@ export class Plaza {
     this.cv = root.querySelector('#plazacv'); this.g = this.cv.getContext('2d'); this.log = root.querySelector('#plazalog'); this.inp = root.querySelector('#plazain'); this.stat = root.querySelector('#plazastat');
     this.me = { id: cloud.id, name: this.app.saveName(), x: SPAWN.x + (Math.random() - 0.5) * 300, y: SPAWN.y + (Math.random() - 0.5) * 100, dx: 0, dy: 0, face: 1, t: 0, look, say: '', sayT: 0 };
     this.lastSent = { dx: 0, dy: 0, at: 0 }; this.pend = false;
-    this.loadLook(look); loadLobby(); this.L = sprites(); this.fac = null; this.life = new Life(); this.goal = null; this.ph = dayPhase(); this.phAt = 0; this.emoAt = 0;
+    this.loadLook(look); loadLobby(); this.L = sprites(); this.fac = null; this.life = new Life(); this.res = new Residents(); this.gst = undefined; this.npc = null; this.goal = null; this.ph = dayPhase(); this.phAt = 0; this.emoAt = 0;
     root.querySelectorAll('[data-emo]').forEach((b) => b.addEventListener('click', () => this.emote(+b.dataset.emo)));
     this.useBtn = root.querySelector('#plazause'); if (this.useBtn) this.useBtn.addEventListener('click', () => this.use());
     this.inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') { this.say(this.inp.value); this.inp.value = ''; } e.stopPropagation(); });
@@ -114,7 +115,11 @@ export class Plaza {
       else { const a = Math.atan2(gl.y - me.y, gl.x - me.x); qx = +Math.cos(a).toFixed(2); qy = +Math.sin(a).toFixed(2); }
     }
     { const ox = me.x, oy = me.y, nx = me.x + qx * SPEED * dt, ny = me.y + qy * SPEED * dt; if (!blocked(nx, me.y)) me.x = nx; if (!blocked(me.x, ny)) me.y = ny; if (this.goal) this.goal.stuck = Math.hypot(me.x - ox, me.y - oy) < SPEED * dt * 0.3 ? this.goal.stuck + dt : 0; }
-    const f = nearFacility(me.x, me.y); if (f !== this.fac) { this.fac = f; if (this.useBtn) { this.useBtn.hidden = !f; if (f) this.useBtn.textContent = f.ready ? f.name : f.name + '（施工中）'; } }
+    // 全服進度：紀念碑資料一更新，大廳就跟著長大（新紀念物、新街區、居民）
+    if (memInfo.st !== this.gst) { this.gst = memInfo.st; const pl = (this.gst && this.gst.plaques) || []; if (setGrowth(pl)) this.L = sprites(); this.res.sync(new Set(pl.map((q) => +q.region))); }
+    this.res.update(dt);
+    const f = nearFacility(me.x, me.y), npc = this.res.near(me.x, me.y);
+    if (f !== this.fac || npc !== this.npc) { this.fac = f; this.npc = npc; if (this.useBtn) { this.useBtn.hidden = !f && !npc; if (npc) this.useBtn.textContent = '和' + npc.name + '說話'; else if (f) this.useBtn.textContent = f.ready ? f.name : f.name + '（施工中）'; } }
     if (Math.abs(qx) > 0.15) me.face = qx > 0 ? 1 : -1;
     if (Math.abs(qx - me.dx) > 0.01 || Math.abs(qy - me.dy) > 0.01) { me.dx = qx; me.dy = qy; this.sendMove(false); }
     else if (this.pend && now - this.lastSent.at >= SEND_GAP) this.sendMove(false);
@@ -136,7 +141,8 @@ export class Plaza {
     const cv = this.cv, g = this.g, dpr = Math.min(2, window.devicePixelRatio || 1), cw = cv.clientWidth, ch = cv.clientHeight;
     if (cv.width !== Math.round(cw * dpr) || cv.height !== Math.round(ch * dpr)) { cv.width = Math.round(cw * dpr); cv.height = Math.round(ch * dpr); }
     const sc = Math.max(cw / 1280, ch / 720) * (cw < 700 ? 1.25 : 1), vw = cw / sc, vh = ch / sc, me = this.me;
-    const cx = Math.max(vw / 2, Math.min(W - vw / 2, me.x)), cy = Math.max(vh / 2, Math.min(H - vh / 2, me.y - 40));
+    const B = worldBox(), clamp = (v, a, b) => (a > b ? (a + b) / 2 : Math.max(a, Math.min(b, v)));
+    const cx = clamp(me.x, B.x0 + vw / 2, B.x1 - vw / 2), cy = clamp(me.y - 40, B.y0 + vh / 2, B.y1 - vh / 2);
     g.setTransform(dpr * sc, 0, 0, dpr * sc, 0, 0); g.fillStyle = '#07090f'; g.fillRect(0, 0, vw, vh);
     g.translate(vw / 2 - cx, vh / 2 - cy); this.view = { sc, cx, cy, vw, vh };
     drawGround(g, cx - vw / 2, cy - vh / 2, vw, vh, t);
@@ -149,7 +155,7 @@ export class Plaza {
     for (const p of [...this.peers.values(), me]) { g.fillStyle = 'rgba(26,20,48,.28)'; g.beginPath(); g.ellipse(p.x + 10, p.y + 2, 24, 8, -0.2, 0, 6.283); g.fill(); }
     // 自己腳下的青色圈：人多時一眼找到自己
     g.strokeStyle = 'rgba(45,226,230,.85)'; g.lineWidth = 2.5; g.beginPath(); g.ellipse(me.x, me.y + 2, 26, 10, 0, 0, 6.283); g.stroke();
-    const all = [...this.peers.values(), me].map((p) => ({ p, y: p.y })).concat(this.L.filter((s) => !s.flat && s.x > vx0 && s.x < vx1 && s.y + (s.oy || 0) > vy0 && s.y + (s.oy || 0) < vy1), this.life.items(vx0, vx1, vy0, vy1), memItems(memInfo.st, t).filter((o) => o.y > vy0 && o.y < vy1)).sort((a, b) => a.y - b.y);
+    const all = [...this.peers.values(), me].map((p) => ({ p, y: p.y })).concat(this.L.filter((s) => !s.flat && s.x > vx0 && s.x < vx1 && s.y + (s.oy || 0) > vy0 && s.y + (s.oy || 0) < vy1), this.life.items(vx0, vx1, vy0, vy1), memItems(memInfo.st, t).filter((o) => o.y > vy0 && o.y < vy1), this.res.items(vx0, vx1, vy0, vy1), flagItems(vx0, vx1, vy0, vy1, t)).sort((a, b) => a.y - b.y);
     for (const o of all) { if (o.p) this.drawOne(g, o.p, t, o.p === me); else if (o.draw) o.draw(g); else drawSprite(g, o, me); }
     drawFountain(g, t); drawLeaves(g, vx0, vx1, vy0, vy1, this.dt || 0.016); this.life.drawHearts(g);
     drawLights(g, vx0, vx1, vy0 - 300, vy1, t);
@@ -159,8 +165,9 @@ export class Plaza {
     // 名字與對話框畫在色調之上，晚上也看得清楚
     const crowd = this.peers.size > 8;
     for (const p of [...this.peers.values(), me]) if (p.x > vx0 && p.x < vx1 && p.y > vy0 && p.y < vy1) this.drawTag(g, p, p === me, crowd);
-    drawSigns(g, vx0, vx1, vy0, vy1 + 400, this.fac);
-    if (this.fac) this.drawPrompt(g, this.fac, t);
+    drawSigns(g, vx0, vx1, vy0, vy1 + 400, this.npc ? null : this.fac);
+    this.res.drawTags(g, me, this.npc, this.touchUI, t);
+    if (this.fac && !this.npc) this.drawPrompt(g, this.fac, t);
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     const mw = Math.min(220, cw * 0.28); drawMini(g, cw - mw - 12, 54, mw, me, this.peers.values());
   }
@@ -173,7 +180,9 @@ export class Plaza {
   }
   use() {
     const f = this.fac;
+    if (this.npc) { this.res.talk(this.npc, this.me); return; }
     if (!f) { const c = this.life.catNear(this.me.x, this.me.y); if (c) this.life.pet(c); return; }
+    if (f.flavor) { this.app.toast(f.flavor); return; }
     if (!f.ready) { this.app.toast(`${f.name}：施工中，功能完成後就會蓋好`); return; }
     this.app.screens.fromPlaza(f.act);
   }

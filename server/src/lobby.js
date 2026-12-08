@@ -35,7 +35,7 @@ export class Lobby extends DurableObject {
     if (m.t === 'mv') {            // { t:'mv', x, y, dx, dy }：改變移動方向時送一次
       if (now - (me.mt || 0) < 400) return;      // 防洪：太密集的直接丟掉
       me.mt = now;
-      me.x = Math.max(0, Math.min(6000, +m.x || 0)); me.y = Math.max(0, Math.min(6000, +m.y || 0));
+      me.x = Math.max(-2000, Math.min(8000, +m.x || 0)); me.y = Math.max(-2000, Math.min(6000, +m.y || 0));
       me.dx = Math.max(-1, Math.min(1, +m.dx || 0)); me.dy = Math.max(-1, Math.min(1, +m.dy || 0)); me.t = now;
       ws.serializeAttachment(me);
       this.cast({ t: 'mv', id: me.id, x: me.x, y: me.y, dx: me.dx, dy: me.dy, at: now }, ws);

@@ -29,6 +29,69 @@ export const FAC = [
   { id: 'stalls', name: '玩家攤位', x: 4150, y: 2410, w: 480, cw: 0.92, cd: 80, icon: '⛺' },
 ];
 for (const f of FAC) f.ready = !!f.act;
+const BASE_N = FAC.length;
+
+// ───────── 大廳隨全服進度長大 ─────────
+// 每攻克一區：那區的紀念物出現（FAC 尾端動態加入，按 E 看說明）、兩位居民搬進來（residents.js）、路燈掛上那區顏色的旗子。
+// 全服攻克 3 / 6 / 9 區：拆掉東 / 西 / 南入口的路障，打開新街區（東街市集、西巷文化街、南岸河濱公園）。
+export const REG_NAME = ['', '下城區', '冷凍封存庫', '焚化熔爐', '汙染荒地', '上城區金庫', '訊號高塔', '地底根系', '電網中樞', '數據之海', '系統核心'];
+export const REG_COL = ['', '#ff4fd8', '#7fd8ff', '#ff8a3d', '#9dff3c', '#ffd24d', '#b8f5e0', '#d9a066', '#7ab8ff', '#3df2d2', '#ffffff'];
+const LM_NAME = ['', '解放紀念雕像', '冰雕雪花', '長明火盆', '玻璃溫室', '金庫大門', '風車塔', '樹根拱門', '電光燈塔', '數據水族箱', '系統核心遺址'];
+// 紀念物位置：1～3 區在主大廳（位置先保留，不放行道樹），4～6 在東街、7～9 在西巷、10 在河濱公園正中央
+export const LM = [
+  { r: 1, x: 2810, y: 590, w: 170 }, { r: 2, x: 1070, y: 640, w: 190 }, { r: 3, x: 3380, y: 1820, w: 170 },
+  { r: 4, x: 5720, y: 1330, w: 210 }, { r: 5, x: 5150, y: 1800, w: 240 }, { r: 6, x: 6080, y: 1800, w: 150 },
+  { r: 7, x: -860, y: 1330, w: 280 }, { r: 8, x: -1300, y: 1800, w: 200 }, { r: 9, x: -300, y: 1800, w: 170 },
+  { r: 10, x: 2700, y: 3270, w: 330 },
+];
+const shop = (id, name, x, y, w, icon, flavor) => ({ id, img: id, name, x, y, w, cw: 0.88, cd: Math.round(w * 0.3), icon, flavor, ready: true });
+// 新街區：area＝可走範圍、cor＝連到主大廳的入口通道、ground＝地面範圍、block＝還沒開放時入口的路障
+export const DIST = [
+  { id: 'east', need: 3, name: '東街市集', area: { x0: 4850, y0: 1000, x1: 6480, y1: 1930 }, cor: { x0: 4560, y0: 1330, x1: 4900, y1: 1600 }, ground: { x0: 4740, y0: 940, x1: 6580, y1: 1990 }, block: { x: 4600, y: 1560 },
+    fac: [shop('gd_market', '東街市場', 5250, 1330, 440, '🍎', '東街市場：新鮮蔬果、冰品、二手零件，什麼都有。攤販說等補給站開始製作，這裡會進更多貨。'),
+      shop('gd_noodle', '深夜小吃攤', 6110, 1330, 360, '🍜', '深夜小吃攤：熱湯麵的香味飄滿整條街。老闆說：「吃飽了才有力氣撕標籤。」'),
+      shop('gd_arcade', '街機店', 5600, 1800, 280, '🕹', '街機店：機台都是從系統倉庫救出來的。聽說最高分的人可以在牆上留名字。')] },
+  { id: 'west', need: 6, name: '西巷文化街', area: { x0: -1700, y0: 1000, x1: -60, y1: 1930 }, cor: { x0: -100, y0: 1330, x1: 240, y1: 1600 }, ground: { x0: -1780, y0: 940, x1: 60, y1: 1990 }, block: { x: 200, y: 1560 },
+    fac: [shop('gd_bath', '街坊澡堂', -1350, 1330, 440, '♨', '街坊澡堂：熱水是退休的煤炭史萊姆幫忙燒的。泡完澡，戰鬥的疲勞都不見了。'),
+      shop('gd_library', '祕密書店', -380, 1330, 400, '📚', '祕密書店：書架上都是系統禁止的書。老闆說：「讀過的人，就再也貼不上標籤。」'),
+      shop('gd_cafe', '露天咖啡座', -800, 1800, 400, '☕', '露天咖啡座：街坊們在這裡交換各區的消息。今天的招牌是「根系冷萃」。')] },
+  { id: 'south', need: 9, name: '南岸河濱公園', area: { x0: 1720, y0: 2760, x1: 3880, y1: 3600 }, cor: { x0: 2570, y0: 2500, x1: 2830, y1: 2800 }, ground: { x0: 1640, y0: 2640, x1: 3960, y1: 3880 }, block: { x: 2700, y: 2660 },
+    fac: [shop('gd_ferris', '河濱摩天輪', 1990, 3420, 420, '🎡', '河濱摩天輪：坐上去可以看到整座據點，還有遠方慢慢散去的黑霧。'),
+      shop('gd_boathouse', '船屋', 3420, 3440, 440, '🛶', '船屋：租一艘獨木舟，沿著河道划到看不見系統的地方。')] },
+];
+for (const l of LM) l.d = DIST.find((d) => l.x > d.ground.x0 && l.x < d.ground.x1 && l.y > d.ground.y0 && l.y < d.ground.y1) || null;
+const RESERVE = [...LM.map((l) => ({ x: l.x, y: l.y, w: l.w + 60 })), ...DIST.flatMap((d) => d.fac)];
+export const GROW = { conq: new Set(), n: 0 };
+let GKEY = null;
+// plaques＝紀念碑資料裡的攻克清單 [{ region, at }]。有變化時回傳 true（大廳要重建排序清單）
+export function setGrowth(plaques) {
+  const conq = new Set((plaques || []).map((p) => +p.region).filter((r) => r >= 1 && r <= 10)), key = [...conq].sort((a, b) => a - b).join(',');
+  if (key === GKEY) return false;
+  GKEY = key; GROW.conq = conq; GROW.n = conq.size;
+  FAC.length = BASE_N;
+  for (const d of DIST) d.open = conq.size >= d.need;
+  for (const l of LM) {
+    if (!conq.has(l.r) || (l.d && !l.d.open)) continue;
+    const p = (plaques || []).find((q) => +q.region === l.r), day = p && p.at ? new Date(p.at).toLocaleDateString('zh-TW') : '';
+    FAC.push({ id: 'lm' + l.r, name: REG_NAME[l.r] + '・' + LM_NAME[l.r], x: l.x, y: l.y, w: l.w, cw: 0.7, cd: Math.round(l.w * 0.28), icon: '✦', ready: true, lm: l.r,
+      flavor: `${REG_NAME[l.r]}・${LM_NAME[l.r]}：全服玩家${day ? '在 ' + day + ' ' : ''}攻克了${REG_NAME[l.r]}，這裡的居民搬來據點，立了這座紀念物。` });
+  }
+  for (const d of DIST) {
+    if (d.open) FAC.push(...d.fac);
+    else FAC.push({ id: 'blk_' + d.id, img: 'gd_block', name: `${d.name}（攻克 ${d.need} 區開放）`, x: d.block.x, y: d.block.y, w: 300, cw: 0.9, cd: 40, icon: '🚧', ready: true, block: true,
+      flavor: `路障後面是${d.name}。全服攻克 ${d.need} 個區域後拆除（目前 ${conq.size} / ${d.need}）。` });
+  }
+  for (let i = BASE_N; i < FAC.length; i++) lazy(FAC[i].img || FAC[i].id);      // 紀念物與新街區的圖：用到才下載
+  return true;
+}
+function lazy(k) { if (IMG[k] || lazy[k]) return; lazy[k] = 1; const im = new Image(); im.onload = () => { IMG[k] = im; }; im.src = SRC + k + '.webp'; }
+setGrowth([]);
+// 目前可以看到的整個範圍（鏡頭、小地圖用）
+export function worldBox() {
+  const b = { x0: 0, y0: 0, x1: LW, y1: LH };
+  for (const d of DIST) if (d.open) { b.x0 = Math.min(b.x0, d.ground.x0 - 60); b.y0 = Math.min(b.y0, d.ground.y0 - 60); b.x1 = Math.max(b.x1, d.ground.x1 + 60); b.y1 = Math.max(b.y1, d.ground.y1 + 60); }
+  return b;
+}
 // 中央大樹：樹下的圓形花台擋路；角色走到樹冠後面時樹變半透明
 export const TREE = { id: 'tree', x: 2400, y: 1700, w: 640 };
 const CANAL = { x0: 2900, y0: 2290, x1: 3960, y1: LH - WALL + 10 };
@@ -91,7 +154,7 @@ function onRoad(x, y, pad) {
 }
 function inCanal(x, y, pad = 0) { return x > CANAL.x0 - pad && x < CANAL.x1 + pad && y > CANAL.y0 - pad && y < CANAL.y1 + pad; }
 function nearThing(x, y, pad) {
-  for (const f of FAC) { const h = f.flat ? 320 : f.w * 0.9; if (Math.abs(x - f.x) < f.w * 0.55 + pad && y > f.y - h - pad && y < f.y + pad + 40) return true; }
+  for (const f of [...FAC.slice(0, BASE_N), ...RESERVE]) { const h = f.flat ? 320 : f.w * 0.9; if (Math.abs(x - f.x) < f.w * 0.55 + pad && y > f.y - h - pad && y < f.y + pad + 40) return true; }
   if (Math.abs(x - TREE.x) < TREE.w * 0.5 + pad && y > TREE.y - 600 && y < TREE.y + pad) return true;
   if (inCanal(x, y, pad)) return true;
   for (const g of GATES) if (Math.abs(x - g.x) < 260 + pad && Math.abs(y - g.y) < 220 + pad) return true;
@@ -146,6 +209,45 @@ function decor() {
   DECOR = out;
   return out;
 }
+// 新街區的擺設（每個街區固定種子；只有開放的街區會畫）
+const near = (x, y, list, pad) => list.some((f) => Math.abs(x - f.x) < f.w * 0.55 + pad && y > f.y - f.w * 0.9 - pad && y < f.y + pad + 40);
+function ddecor(d) {
+  if (d.dec) return d.dec;
+  const R = rng(d.need * 7919), out = [], lights = [], A = d.area, G = d.ground;
+  const put = (k, x, y, w, solid) => out.push({ k, x, y, w, solid });
+  const things = [...d.fac, ...LM.filter((l) => l.d === d)];
+  const free = (x, y, w) => !out.some((o) => Math.abs(o.x - x) < (o.w + w) * 0.45 && Math.abs(o.y - y) < 80);
+  if (d.id !== 'south') {
+    for (let x = G.x0 + 500, i = 0; x < G.x1 + 400; x += 1000, i++) put(i % 2 ? 'rowB' : 'rowA', x, A.y0 - 50, 1000);
+    for (let x = G.x0 + 150; x < G.x1; x += 300) put('fence', x, A.y1 + 60, 310, false);
+    const ex = d.id === 'east' ? A.x1 + 80 : A.x0 - 80;
+    for (let y = A.y0 + 180; y < A.y1 + 80; y += 200) put('containers', ex, y, 330, false);
+    // 街道兩側的路燈（同一側相鄰的路燈之間掛串燈）
+    for (const y of [1365, 1595]) {
+      const row = [];
+      for (let x = A.x0 + 120; x < A.x1 - 60; x += 300) { if (near(x, y, things, 30)) continue; put('lamp', x, y, 56, true); row.push({ x, y }); }
+      for (let i = 0; i + 1 < row.length; i++) if (row[i + 1].x - row[i].x < 700) lights.push([row[i], row[i + 1]]);
+    }
+  } else {
+    for (let y = A.y0 + 120; y < A.y1 + 100; y += 200) { put('containers', A.x0 - 80, y, 330, false); put('containers', A.x1 + 80, y, 330, false); }
+    const ring = [];
+    for (let i = 0; i < 16; i++) { const a = (i + 0.5) / 16 * Math.PI * 2, x = 2700 + Math.cos(a) * 570, y = 3250 + Math.sin(a) * 370; if (Math.abs(x - 2700) < 140 && y < 3250) { ring.push(null); continue; } if (near(x, y, things, 20)) { ring.push(null); continue; } const k = i % 2 ? 'bench' : 'lamp'; put(k, x, y, k === 'lamp' ? 56 : 95, true); ring.push(k === 'lamp' ? { x, y } : null); }
+    const rl = ring.filter(Boolean); for (let i = 0; i < rl.length; i++) { const a = rl[i], b = rl[(i + 1) % rl.length]; if (Math.hypot(a.x - b.x, a.y - b.y) < 700) lights.push([a, b]); }
+  }
+  // 行道樹、花台、長椅
+  let n = 0, tries = 0; const want = d.id === 'south' ? 34 : 18;
+  while (n < want && tries++ < 4000) {
+    const x = A.x0 + 60 + R() * (A.x1 - A.x0 - 120), y = A.y0 + 120 + R() * (A.y1 - A.y0 - 140);
+    if (d.id !== 'south' && y > 1300 && y < 1640) continue;
+    if (d.id === 'south' && (((x - 2700) / 640) ** 2 + ((y - 3250) / 430) ** 2 < 1 || (Math.abs(x - 2700) < 140 && y < 2960))) continue;
+    const k = R() < 0.55 ? ['streettree', 140] : R() < 0.5 ? ['planter', 90] : R() < 0.5 ? ['bench', 95] : ['hedge', 150];
+    if (near(x, y, things, 60) || !free(x, y, k[1])) continue;
+    put(k[0], x, y, k[1] * (0.9 + R() * 0.2), true); n++;
+  }
+  d.dec = out; d.lights = lights;
+  return out;
+}
+function allDecor() { const L = decor(); const open = DIST.filter((d) => d.open); return open.length ? L.concat(...open.map(ddecor)) : L; }
 // 地面貼花（人孔蓋、粉筆畫、落葉、裂縫、水窪、撕掉的標籤）
 function decals() {
   if (DECALS) return DECALS;
@@ -160,11 +262,12 @@ function decals() {
 
 // ───────── 碰撞 ─────────
 export function blocked(x, y) {
-  if (x < BOUND.x0 || x > BOUND.x1 || y < BOUND.y0 || y > BOUND.y1) return true;
+  const inR = (r) => x > r.x0 && x < r.x1 && y > r.y0 && y < r.y1;
+  if (!inR(BOUND) && !DIST.some((d) => d.open && (inR(d.area) || inR(d.cor)))) return true;
   for (const f of FAC) { if (!f.cd) continue; const hw = f.w * f.cw / 2; if (Math.abs(x - f.x) < hw && y < f.y + 6 && y > f.y - f.cd) return !f.walk; }
   { const dx = (x - TREE.x) / 210, dy = (y - (TREE.y - 70)) / 80; if (dx * dx + dy * dy < 1) return true; }
   if (inCanal(x, y, -10)) { const d = FAC.find((f) => f.id === 'dock'); if (!(Math.abs(x - d.x) < 60 && y < d.y - 20)) return true; }
-  for (const o of decor()) {
+  for (const o of allDecor()) {
     if (!o.solid) continue;
     const r = o.k === 'streettree' || o.k === 'planter' ? 22 : o.k === 'lamp' || o.k === 'vending' ? 16 : o.w * 0.4;
     if (Math.abs(x - o.x) < r && Math.abs(y - (o.y - 10)) < Math.max(12, Math.min(40, r * 0.35))) return true;
@@ -218,28 +321,76 @@ export function drawGround(g, vx, vy, vw, vh, t) {
   // 斑馬線：巷道接進廣場的地方
   g.fillStyle = 'rgba(245,240,225,.75)';
   for (const [x, y, hor] of [[1960, 560, 1], [1890, 990, 1], [2910, 990, 1], [1600, 1460, 0], [3260, 1460, 0], [2700, 2000, 1]]) for (let i = -3; i <= 3; i++) { if (hor) g.fillRect(x + i * 24 - 8, y - 30, 14, 60); else g.fillRect(x - 30, y + i * 24 - 8, 60, 14); }
+  // 新街區的地面
+  for (const d of DIST) if (d.open && d.ground.x1 > vx && d.ground.x0 < vx + vw && d.ground.y1 > vy && d.ground.y0 < vy + vh) distGround(g, d, t);
   // 地面貼花
   for (const d of decals()) {
     if (d.x < vx - 100 || d.x > vx + vw + 100 || d.y < vy - 100 || d.y > vy + vh + 100) continue;
     const im = IMG[d.k]; if (!im) continue; const h = d.w * im.height / im.width;
     g.save(); g.globalAlpha = d.a; g.translate(d.x, d.y); g.rotate(d.r); g.drawImage(im, -d.w / 2, -h / 2, d.w, h); g.restore();
   }
-  // 據點外的霧
+  // 據點外的霧：主大廳與開放街區的外圍（落在已開放地面上的雲不畫）
   if (IMG.cloud) {
-    const R = rng(77);
-    for (let i = 0; i < 70; i++) {
-      const side = i % 4, u = R(); let x, y;
-      if (side === 0) { x = u * LW; y = -80 + R() * 60; } else if (side === 1) { x = u * LW; y = LH + 10 + R() * 60; } else if (side === 2) { x = -100 + R() * 70; y = u * LH; } else { x = LW + 30 + R() * 70; y = u * LH; }
-      const w = 260 + R() * 220, dx = Math.sin(t * 0.15 + i) * 12;
-      if (x + w < vx || x - w > vx + vw || y + w < vy || y - w > vy + vh) continue;
-      g.drawImage(IMG.cloud, x - w / 2 + dx, y - w * 0.35, w, w * 0.7);
-    }
+    const open = [{ x0: WALL - 60, y0: WALL - 60, x1: LW - WALL + 60, y1: LH - WALL + 60 }, ...DIST.filter((d) => d.open).map((d) => d.ground)], inOpen = (x, y) => open.some((G) => x > G.x0 - 20 && x < G.x1 + 20 && y > G.y0 - 20 && y < G.y1 + 20);
+    const ring = (seed, n, x0, y0, x1, y1) => {
+      const R = rng(seed);
+      for (let i = 0; i < n; i++) {
+        const side = i % 4, u = R(); let x, y;
+        if (side === 0) { x = x0 + u * (x1 - x0); y = y0 - 80 + R() * 60; } else if (side === 1) { x = x0 + u * (x1 - x0); y = y1 + 10 + R() * 60; } else if (side === 2) { x = x0 - 100 + R() * 70; y = y0 + u * (y1 - y0); } else { x = x1 + 30 + R() * 70; y = y0 + u * (y1 - y0); }
+        const w = 260 + R() * 220, dx = Math.sin(t * 0.15 + i) * 12;
+        if (x + w < vx || x - w > vx + vw || y + w < vy || y - w > vy + vh || inOpen(x, y + 40)) continue;
+        g.drawImage(IMG.cloud, x - w / 2 + dx, y - w * 0.35, w, w * 0.7);
+      }
+    };
+    ring(77, 70, 0, 0, LW, LH);
+    for (const d of DIST) if (d.open) { const G = d.ground; ring(d.need * 31, 40, G.x0 + 60, G.y0 + 60, G.x1 - 60, G.y1 - 60); }
   }
+}
+function distGround(g, d, t) {
+  const G = d.ground;
+  g.fillStyle = pattern(g, 'sidewalk', 300) || '#cfcac0'; g.fillRect(G.x0, G.y0, G.x1 - G.x0, G.y1 - G.y0);
+  if (d.id === 'east') {            // 市集步行街：暖色地磚
+    g.fillStyle = '#e4ddcf'; g.fillRect(G.x0, 1365, G.x1 - G.x0 - 120, 190);
+    g.fillStyle = pattern(g, 'pave2', 340) || '#c9b9a2'; g.fillRect(G.x0, 1375, G.x1 - G.x0 - 130, 170);
+    g.fillStyle = 'rgba(245,235,215,.5)'; for (let x = G.x0 + 200; x < G.x1 - 200; x += 260) { g.save(); g.translate(x, 1460); g.scale(1, 0.55); g.beginPath(); g.arc(0, 0, 34, 0, 6.283); g.fill(); g.restore(); }
+  } else if (d.id === 'west') {     // 文化街：柏油小巷，接主大廳的西入口
+    g.fillStyle = '#e4ddcf'; g.fillRect(G.x0 + 120, 1364, G.x1 - G.x0 - 120, 192);
+    g.fillStyle = pattern(g, 'asphalt', 360) || '#555'; g.fillRect(G.x0 + 130, 1375, G.x1 - G.x0 - 130, 170);
+    g.fillStyle = 'rgba(245,240,225,.6)'; for (let x = G.x0 + 200; x < G.x1 - 100; x += 140) g.fillRect(x, 1456, 70, 8);
+  } else {                          // 河濱公園：草地、圓形廣場、河
+    g.fillStyle = pattern(g, 'grass', 340) || '#7cb35a'; g.beginPath(); g.roundRect(G.x0 + 60, 2780, G.x1 - G.x0 - 120, 860, 120); g.fill();
+    g.strokeStyle = '#e4ddcf'; g.lineWidth = 182; g.beginPath(); g.moveTo(2700, 2600); g.lineTo(2700, 2960); g.stroke();
+    g.strokeStyle = pattern(g, 'sidewalk', 300) || '#cfcac0'; g.lineWidth = 160; g.stroke();
+    g.save(); g.translate(2700, 3250); g.scale(1, 0.64); g.fillStyle = '#e4ddcf'; g.beginPath(); g.arc(0, 0, 590, 0, 6.283); g.fill(); g.fillStyle = pattern(g, 'pave2', 340) || '#c9b9a2'; g.beginPath(); g.arc(0, 0, 578, 0, 6.283); g.fill();
+    g.strokeStyle = 'rgba(245,235,215,.6)'; g.lineWidth = 9; for (const r of [300, 420]) { g.beginPath(); g.arc(0, 0, r, 0, 6.283); g.stroke(); } g.restore();
+    const y0 = 3660; g.fillStyle = '#8e877b'; g.fillRect(G.x0, y0 - 22, G.x1 - G.x0, G.y1 - y0 + 22); g.fillStyle = '#d9d3c6'; g.fillRect(G.x0, y0 - 22, G.x1 - G.x0, 12);
+    g.fillStyle = pattern(g, 'water', 300) || '#3f8fa0'; g.fillRect(G.x0, y0, G.x1 - G.x0, G.y1 - y0); g.fillStyle = 'rgba(0,0,0,.22)'; g.fillRect(G.x0, y0, G.x1 - G.x0, 18);
+    g.save(); g.strokeStyle = 'rgba(255,255,255,.35)'; g.lineWidth = 3; for (let i = 0; i < 8; i++) { const k = (t * 0.2 + i / 8) % 1, x = G.x0 + 200 + i * 270, y = y0 + 70 + (i % 3) * 45; g.globalAlpha = 0.5 * (1 - k); g.beginPath(); g.ellipse(x, y, 20 + k * 50, 6 + k * 14, 0, 0, 6.283); g.stroke(); } g.restore();
+  }
+}
+// 路燈上的旗子：攻克的區域顏色輪流掛（跟人物一起排序）
+export function flagItems(vx0, vx1, vy0, vy1, t) {
+  if (!GROW.n) return [];
+  const cols = [...GROW.conq].sort((a, b) => a - b).map((r) => REG_COL[r]), out = [];
+  let i = 0;
+  for (const o of allDecor()) {
+    if (o.k !== 'lamp') continue; i++;
+    if (o.x < vx0 || o.x > vx1 || o.y < vy0 || o.y > vy1) continue;
+    const c = cols[(i * 7) % cols.length], x = o.x + 4, y = o.y - 140, ph = t * 3 + i;
+    out.push({ y: o.y + 0.5, draw: (g) => {
+      g.fillStyle = '#3a3040'; g.fillRect(x, y - 3, 26, 3);
+      g.fillStyle = c; g.strokeStyle = 'rgba(20,20,30,.55)'; g.lineWidth = 1.2; g.beginPath(); g.moveTo(x + 3, y);
+      for (let k = 0; k <= 4; k++) g.lineTo(x + 3 + k * 5, y + Math.sin(ph + k) * 1.2);
+      g.lineTo(x + 23, y + 34 + Math.sin(ph + 4) * 2); g.lineTo(x + 13, y + 27); g.lineTo(x + 3, y + 34 + Math.sin(ph) * 2); g.closePath(); g.fill(); g.stroke();
+      g.fillStyle = 'rgba(255,255,255,.55)'; g.beginPath(); g.arc(x + 13, y + 12, 3.2, 0, 6.283); g.fill();
+    } });
+  }
+  return out;
 }
 // 立體物件：回傳排序用的清單（y 由小到大畫），玩家也放進同一個清單
 export function sprites() {
   const L = [];
-  for (const o of decor()) L.push({ k: o.k, x: o.x, y: o.y, w: o.w });
+  for (const o of allDecor()) L.push({ k: o.k, x: o.x, y: o.y, w: o.w });
   for (const f of FAC) L.push({ k: f.ready ? (f.img || f.id) : 'c_' + f.id, x: f.x, y: f.y, w: f.w, fac: f, flat: f.flat });
   L.push({ k: 'tree', x: TREE.x, y: TREE.y, w: TREE.w, big: true });
   for (const g of GATES) if (g.dir === 'n' || g.dir === 's') L.push({ k: 'gate', x: g.x, y: g.y, w: 360, gate: g });
@@ -290,7 +441,7 @@ const BULB = ['#ffd77a', '#ffb36b', '#fff0b0', '#ff9c8a', '#bfe8ff'];
 export function drawLights(g, vx0, vx1, vy0, vy1, t, bright = 1) {
   decor(); if (!LIGHTS) return;
   const TOP = 172;
-  for (const [a, b] of LIGHTS) {
+  for (const [a, b] of LIGHTS.concat(...DIST.filter((d) => d.open).map((d) => (ddecor(d), d.lights)))) {
     if (Math.max(a.x, b.x) < vx0 || Math.min(a.x, b.x) > vx1 || Math.max(a.y, b.y) < vy0 || Math.min(a.y, b.y) - TOP > vy1) continue;
     const ax = a.x, ay = a.y - TOP, bx = b.x, by = b.y - TOP, n = Math.max(3, Math.round(Math.hypot(bx - ax, by - ay) / 55)), sag = Math.min(90, 20 + Math.hypot(bx - ax, by - ay) * 0.08), pts = [];
     for (let i = 0; i <= n; i++) { const u = i / n; pts.push([ax + (bx - ax) * u, ay + (by - ay) * u + sag * 4 * u * (1 - u)]); }
@@ -328,7 +479,7 @@ export function drawGlow(g, vx0, vx1, vy0, vy1, t, ph) {
   if (ph.night < 0.05) return;
   g.save(); g.globalCompositeOperation = 'lighter';
   const a = ph.night;
-  for (const o of decor()) {
+  for (const o of allDecor()) {
     if (o.x < vx0 || o.x > vx1 || o.y < vy0 || o.y > vy1) continue;
     if (o.k === 'lamp') {
       let rg = g.createRadialGradient(o.x + 14, o.y - 170, 0, o.x + 14, o.y - 170, 46); rg.addColorStop(0, `rgba(255,220,150,${0.8 * a})`); rg.addColorStop(1, 'rgba(255,200,120,0)'); g.fillStyle = rg; g.fillRect(o.x - 40, o.y - 220, 110, 100);
@@ -351,9 +502,9 @@ export function drawSigns(g, vx0, vx1, vy0, vy1, near) {
     if (f === near || f.x < vx0 || f.x > vx1 || f.y < vy0 || f.y > vy1) continue;
     const im = IMG[f.ready ? (f.img || f.id) : 'c_' + f.id], h = im ? f.w * im.height / im.width : f.w * 0.8;
     const y = f.flat ? f.y - h - 18 : f.y - h * 0.97 - 16, txt = (f.ready ? f.icon + ' ' : '🚧 ') + f.name, w = g.measureText(txt).width + 22;
-    g.fillStyle = f.ready ? 'rgba(16,20,30,.78)' : 'rgba(60,46,20,.72)'; g.beginPath(); g.roundRect(f.x - w / 2, y - 14, w, 28, 14); g.fill();
-    if (f.ready) { g.strokeStyle = 'rgba(45,226,230,.7)'; g.lineWidth = 1.5; g.stroke(); }
-    g.fillStyle = f.ready ? '#fff' : '#ffd98a'; g.fillText(txt, f.x, y + 1);
+    g.fillStyle = f.ready && !f.block ? 'rgba(16,20,30,.78)' : 'rgba(60,46,20,.72)'; g.beginPath(); g.roundRect(f.x - w / 2, y - 14, w, 28, 14); g.fill();
+    if (f.ready) { g.strokeStyle = f.lm ? 'rgba(255,210,60,.85)' : f.block ? 'rgba(255,190,60,.7)' : 'rgba(45,226,230,.7)'; g.lineWidth = 1.5; g.stroke(); }
+    g.fillStyle = f.lm ? '#ffe9a8' : f.ready && !f.block ? '#fff' : '#ffd98a'; g.fillText(txt, f.x, y + 1);
   }
 }
 // 噴水池的水花
@@ -385,16 +536,18 @@ export function facilityAt(x, y) {
 }
 // 小地圖（右上角）：設施與自己的位置
 export function drawMini(g, x, y, w, me, peers) {
-  const h = w * LH / LW, s = w / LW;
-  g.save(); g.globalAlpha = 0.92; g.fillStyle = '#d6d0c4'; g.strokeStyle = 'rgba(0,0,0,.5)'; g.lineWidth = 2; g.beginPath(); g.roundRect(x, y, w, h, 8); g.fill(); g.stroke();
-  g.translate(x, y); g.scale(s, s);
+  const B = worldBox(), s = w / (B.x1 - B.x0), h = (B.y1 - B.y0) * s;
+  g.save(); g.globalAlpha = 0.92; g.fillStyle = '#eef0f3'; g.strokeStyle = 'rgba(0,0,0,.5)'; g.lineWidth = 2; g.beginPath(); g.roundRect(x, y, w, h, 8); g.fill(); g.stroke();
+  g.translate(x, y); g.scale(s, s); g.translate(-B.x0, -B.y0);
+  g.fillStyle = '#d6d0c4'; g.fillRect(WALL - 60, WALL - 60, LW - WALL * 2 + 120, LH - WALL * 2 + 120);
+  for (const d of DIST) if (d.open) { const G = d.ground; g.fillStyle = '#d6d0c4'; g.fillRect(G.x0, G.y0, G.x1 - G.x0, G.y1 - G.y0); g.fillStyle = d.id === 'south' ? '#8cc46a' : '#b9a58c'; if (d.id === 'south') { g.fillRect(G.x0 + 60, 2780, G.x1 - G.x0 - 120, 860); g.fillStyle = '#4aa3b8'; g.fillRect(G.x0, 3660, G.x1 - G.x0, G.y1 - 3660); g.fillStyle = '#e9c9a4'; g.beginPath(); g.ellipse(2700, 3250, 580, 370, 0, 0, 6.283); g.fill(); } else g.fillRect(G.x0, 1375, G.x1 - G.x0, 170); }
   g.fillStyle = '#8cc46a'; g.fill(LAWN);
   g.fillStyle = '#4aa3b8'; g.fillRect(CANAL.x0, CANAL.y0, CANAL.x1 - CANAL.x0, CANAL.y1 - CANAL.y0);
   g.strokeStyle = '#6b6a70'; g.lineWidth = ROAD_W * 1.2; g.lineCap = 'round'; g.stroke(ROAD);
   g.fillStyle = '#e9c9a4'; g.fill(SQ);
   g.beginPath(); g.arc(TREE.x, TREE.y - 200, 200, 0, 6.283); g.fillStyle = '#4f9a45'; g.fill();
   g.font = '900 150px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
-  for (const f of FAC) { g.fillStyle = f.ready ? 'rgba(255,255,255,.95)' : 'rgba(255,214,120,.9)'; g.beginPath(); g.arc(f.x, f.y - 90, 110, 0, 6.283); g.fill(); g.fillStyle = '#28303f'; g.fillText(f.icon, f.x, f.y - 84); }
+  for (const f of FAC) { if (f.lm) { g.fillStyle = '#ffd23c'; g.beginPath(); g.arc(f.x, f.y - 60, 70, 0, 6.283); g.fill(); continue; } g.fillStyle = f.ready ? 'rgba(255,255,255,.95)' : 'rgba(255,214,120,.9)'; g.beginPath(); g.arc(f.x, f.y - 90, 110, 0, 6.283); g.fill(); g.fillStyle = '#28303f'; g.fillText(f.icon, f.x, f.y - 84); }
   g.fillStyle = '#ff9f5a'; for (const p of peers) { g.beginPath(); g.arc(p.x, p.y, 45, 0, 6.283); g.fill(); }
   g.fillStyle = '#2de2e6'; g.strokeStyle = '#063'; g.lineWidth = 20; g.beginPath(); g.arc(me.x, me.y, 80, 0, 6.283); g.fill(); g.stroke();
   g.restore();
