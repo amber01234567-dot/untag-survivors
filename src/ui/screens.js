@@ -111,6 +111,7 @@ export class Screens {
     if (name === 'lobby') this.drawTopo();
     if (name === 'home') { startLogoFire(this.el); welcome(this); }
     if (name === 'backup') googleMount(this);
+    if (name === 'region') { const sc = this.el.querySelector('.rv3'), nx = this.el.querySelector('.rpad.sel') || this.el.querySelector('.rpad.next'); if (sc && nx && sc.scrollWidth > sc.clientWidth) sc.scrollLeft = Math.max(0, nx.offsetLeft - sc.clientWidth / 2); }      // 直向手機：選關地圖捲到下一關
     if (!this.wbRe) clearInterval(this.wbT);
     if (name === 'wboss' && !this.wbRe) { wbInfo.load(true).then(() => { if (this.cur === 'wboss') this.refresh(); }); this.wbT = setInterval(() => { if (this.cur !== 'wboss') return clearInterval(this.wbT); const w = wbInfo.st; if (!w || Date.now() - wbInfo.at > 15e3) { if (!this.wbBusy) { this.wbBusy = 1; wbInfo.load().then(() => { if (this.cur === 'wboss' && wbInfo.st && wbInfo.st !== w) this.refresh(); }).finally(() => { this.wbBusy = 0; }); } return; } const was = this.wbOpen, s = this.el.querySelector('.wbstate'); if (was !== (w.open && wbInfo.now() < w.end) || (!w.open && wbInfo.now() >= w.next)) { wbInfo.load(true).then(() => this.cur === 'wboss' && this.refresh()); return; } if (s) s.innerHTML = this.wbState(); }, 1000); }
     if (name === 'supply' && this.supTab === 'don') { const was = world.st; world.load().then((st) => { if (this.cur === 'supply' && st && st !== was) this.refresh(); }); }

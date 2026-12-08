@@ -267,7 +267,7 @@ export class Plaza {
       if (!this.camT) { g.font = '900 18px "Noto Sans TC", sans-serif'; g.textAlign = 'center'; g.lineWidth = 5; g.strokeStyle = 'rgba(5,6,10,.9)'; g.strokeText('從這裡出擊', hf.x, y0 - 12); g.fillText('從這裡出擊', hf.x, y0 - 12); }
     } }
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
-    const mw = Math.min(220, cw * 0.28); drawMini(g, cw - mw - 12, 54, mw, me, this.peers.values());
+    const low = ch < 500, mw = low ? Math.min(150, cw * 0.2) : Math.min(220, cw * 0.28); drawMini(g, cw - mw - (low ? 8 : 12), low ? 8 : 54, mw, me, this.peers.values());      // 橫向手機：小地圖縮小、貼齊上緣
   }
   drawPrompt(g, f, t) {
     const y = f.y - (f.flat ? 60 : f.w * 0.75) - 30 + Math.sin(t * 3) * 4, txt = !f.ready ? '🚧 ' + f.name + '（施工中）' : !gateOpen(f.act) ? '🔒 ' + f.name : (this.touchUI ? '' : '［E］') + f.name;

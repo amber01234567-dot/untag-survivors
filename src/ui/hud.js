@@ -86,7 +86,7 @@ export class Hud {
   tutText(step, prog, need) {
     const touch = document.body.classList.contains('touch'), sk = this.skill.name, ult = (this.ultDef || this.def.ult).name;
     const T = [
-      ['移動', touch ? '用<b>左手</b>在畫面左半邊按住、拖曳，就能移動。走到發光的圈圈裡。' : '用 <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 或方向鍵移動，走到發光的圈圈裡。'],
+      ['移動', touch ? '手指在畫面空白處<b>按住、拖曳</b>就能移動（左下角有提示）。走到發光的圈圈裡。' : '用 <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 或方向鍵移動，走到發光的圈圈裡。'],
       ['自動攻擊', `武器會<b>自動攻擊</b>附近的敵人，不用按任何鍵。靠近野貓，把牠們打倒！<span class="tp">${prog} / ${need}</span>`],
       ['撿經驗、升級', '敵人倒下會掉出<b>經驗晶片</b>，走近就會吸過來。最上方的經驗條集滿就升級——從卡片裡選一張：強化武器，或拿新能力。'],
       ['技能', `${touch ? '按右下角的<b>「技」</b>按鈕' : '按 <kbd>空白鍵</kbd>'}放出技能「${esc(sk)}」。用完要等冷卻，按鈕上的灰色退掉就能再放。`],
@@ -134,7 +134,7 @@ export class Hud {
     // 技能鈕每幀更新，其餘 8Hz
     const mute = (me.tg | 0) & 4;      // 區域十：被貼上「沉默」標籤時技能和寶具都不能用
     r.skcd.style.height = (mute ? 100 : me.cdP) + '%'; r.sk.classList.toggle('ready', !mute && me.cdP <= 0 && !(me.fl & 1));
-    r.ultf.style.height = me.ult + '%'; r.ult.classList.toggle('ready', !mute && me.ult >= 100); r.ult.classList.toggle('off', !!mute || me.ult < 100);
+    r.ultf.style.height = me.ult + '%'; r.sk.style.setProperty('--cd', mute ? 100 : me.cdP); r.ult.style.setProperty('--ul', me.ult);      // 手機版的圓形冷卻／充能圈 r.ult.classList.toggle('ready', !mute && me.ult >= 100); r.ult.classList.toggle('off', !!mute || me.ult < 100);
     if (this._mute !== mute) { this._mute = mute; r.sk.classList.toggle('muted', !!mute); r.ult.classList.toggle('muted', !!mute); }
     if (h.st === 1) this.seenLv = true;
     if (this.choices && this.seenLv && h.st !== 1 && this.mode === 'lvup') { this.choices = null; this.closeModal(); }   // 快照比選項訊息晚到，要等看過升級狀態才關
@@ -225,7 +225,7 @@ export class Hud {
     this.mode = 'pause'; this.rt.setPaused(true);
     const solo = this.app.session.mode === 'solo';
     this.showModal(`<div class="panel pausebox"><h2>${solo ? '暫停' : '選單'}</h2>
-      <div class="help"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 移動（攻擊全自動）<br><kbd>空白鍵</kbd> 技能：${this.skill.name}<br><kbd>Q</kbd> 寶具：${(this.ultDef || this.def.ult).name}<br>倒地的隊友：靠近約 3 秒即可救起（同一場倒越多次，救起越久）</div>
+      <div class="help">${document.body.classList.contains('touch') ? `手指按住拖曳：移動（攻擊全自動）<br>右下「技」：${this.skill.name}<br>右下「寶」：${(this.ultDef || this.def.ult).name}<br>` : `<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 移動（攻擊全自動）<br><kbd>空白鍵</kbd> 技能：${this.skill.name}<br><kbd>Q</kbd> 寶具：${(this.ultDef || this.def.ult).name}<br>`}倒地的隊友：靠近約 3 秒即可救起（同一場倒越多次，救起越久）</div>
       ${solo ? '' : '<div class="dim" style="font-size:11px">連線遊戲不會暫停</div>'}
       ${window.__TEST ? `<div class="settest"><span>測試套裝：</span>${[['', '無'], ['ice', '冰'], ['fire', '火'], ['poison', '毒'], ['gold', '金'], ['wind', '風'], ['earth', '土'], ['thunder', '雷']].map(([v, n]) => `<button class="btn sm${(window.__SET || '') === v ? ' on' : ''}" data-a="settest" data-v="${v}">${n}</button>`).join('')}</div>` : ''}
       ${solo && window.__TEST ? `<div class="settest"><span>測試御守：</span>${[['', '無'], ['charge:1', '蓄力 1★'], ['charge:5', '蓄力 5★'], ['heal:1', '癒療 1★'], ['heal:5', '癒療 5★']].map(([v, n]) => `<button class="btn sm${(this.charmTest || '') === v ? ' on' : ''}" data-a="charmtest" data-v="${v}">${n}</button>`).join('')}</div>` : ''}

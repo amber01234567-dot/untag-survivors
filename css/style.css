@@ -1210,3 +1210,101 @@ body.touch #chat .cbtn span { display: none; }
 .tourbox .to-bt { display: flex; gap: 8px; align-items: center; justify-content: flex-end; }
 .tourbox .to-n { flex: 1; font-size: 12px; color: var(--dim); }
 .plazaquick .btn.gated { opacity: .55; }
+
+/* ───────── 手機版：戰鬥介面 ───────── */
+/* 觸控：圓形大按鈕，冷卻與寶具充能改成圓圈 */
+body.touch #hud .skills { gap: 16px; align-items: flex-end; }
+body.touch .skbtn { width: 76px; height: 76px; border-radius: 50% !important; overflow: visible; }
+body.touch .skbtn.ult { width: 88px; height: 88px; }
+body.touch .skbtn .cd, body.touch .skbtn .fill { display: none; }
+body.touch .skbtn::after { content: ""; position: absolute; inset: -2px; border-radius: 50%; pointer-events: none; background: conic-gradient(rgba(0,0,0,.72) calc(var(--cd, 0) * 1%), transparent 0); }
+body.touch .skbtn.ult::after { background: conic-gradient(transparent calc(var(--ul, 0) * 1%), rgba(0,0,0,.62) 0); }
+body.touch .skbtn.ult::before { content: ""; position: absolute; inset: -6px; border-radius: 50%; pointer-events: none; background: conic-gradient(var(--c) calc(var(--ul, 0) * 1%), rgba(255,255,255,.08) 0); -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 4px), #000 calc(100% - 3px)); mask: radial-gradient(farthest-side, transparent calc(100% - 4px), #000 calc(100% - 3px)); }
+body.touch .skbtn img.ic { border-radius: 50%; }
+body.touch .skbtn .nm { bottom: -18px; font-size: 10px; white-space: nowrap; overflow: visible; left: 50%; right: auto; transform: translateX(-50%); }
+body.touch .skbtn.ready::after { background: none; }
+/* 搖桿：還沒按的時候在左下角顯示淡淡的提示 */
+body.touch #touch .stickhint { position: absolute; left: max(40px, env(safe-area-inset-left)); bottom: max(40px, env(safe-area-inset-bottom)); width: 110px; height: 110px; border-radius: 50%; border: 2px dashed rgba(255,255,255,.18); display: grid; place-items: center; font-size: 11px; color: rgba(255,255,255,.4); }
+#touch .stickhint { display: none; }
+
+/* 直向手機 */
+@media (max-width: 600px) {
+  #hud .me { top: 14px; left: 8px; padding: 5px 8px 5px 5px; gap: 6px; }
+  #hud .me canvas { width: 38px !important; height: 38px !important; }
+  #hud .me .nm { font-size: 11px; margin-bottom: 2px; max-width: 150px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #hud .hpbar { width: 128px; height: 14px; }
+  #hud .build { max-width: 150px; gap: 2px; margin-top: 3px; } #hud .build .glyph { width: 18px; height: 18px; font-size: 10px; }
+  #hud .tr { top: 14px; right: 8px; padding: 4px 9px 6px; line-height: 1.35; font-size: 11px; }
+  #hud .tr .time { font-size: 18px; } #hud .tr .dim { display: none; }
+  #hud .objs { top: 108px; width: calc(100vw - 16px); gap: 4px; }
+  #hud .objv { padding: 4px 10px 6px; } #hud .objv .r { font-size: 11.5px; letter-spacing: .04em; }
+  #hud .boss .bn { font-size: 14px; letter-spacing: .15em; }
+  #hud .team { top: 150px; }
+  .elchip { top: 160px; max-width: calc(100vw - 16px); white-space: normal; text-align: center; }
+  .tutbox { top: auto; bottom: 150px; padding: 8px 10px 10px; }
+  .tutbox .tb { font-size: 13px; line-height: 1.55; } .tutbox .th b { font-size: 16px; }
+  .lvup .cards3 { grid-template-columns: 1fr; gap: 8px; margin: 10px 0; }
+  .lvup .upc.panel { min-height: 0; padding: 10px 12px; display: grid; grid-template-columns: 56px 1fr; grid-template-areas: "ic nm" "ic ds"; text-align: left; align-items: center; column-gap: 12px; row-gap: 2px; }
+  .lvup .upc .glyph { grid-area: ic; margin: 6px; width: 40px; height: 40px; } .lvup .upc .tag { position: absolute; right: 8px; top: 6px; } .lvup .upc .nm { grid-area: nm; } .lvup .upc .ds { grid-area: ds; }
+  .lvup .upc .new, .lvup .upc .mat, .lvup .upc > .dim { grid-column: 2; }
+  .result { padding: 14px 10px; } .result table { font-size: 11px; } .result th:nth-child(4), .result td:nth-child(4), .result th:nth-child(5), .result td:nth-child(5) { display: none; }
+}
+/* 橫向手機（高度很矮） */
+@media (max-height: 500px) {
+  #hud .me { top: 12px; left: max(8px, env(safe-area-inset-left)); padding: 4px 8px 4px 4px; gap: 6px; }
+  #hud .me canvas { width: 36px !important; height: 36px !important; }
+  #hud .me .nm { font-size: 11px; margin-bottom: 2px; }
+  #hud .hpbar { width: 140px; height: 13px; }
+  #hud .build { max-width: 200px; gap: 2px; margin-top: 3px; } #hud .build .glyph { width: 18px; height: 18px; font-size: 10px; }
+  #hud .team { top: 76px; }
+  #hud .tr { top: 12px; right: max(8px, env(safe-area-inset-right)); padding: 3px 10px 5px; line-height: 1.3; font-size: 11px; display: grid; grid-template-columns: auto auto; column-gap: 10px; align-items: center; }
+  #hud .tr .time { font-size: 17px; grid-column: 1 / -1; } #hud .tr .dim { display: none; } #hud .tr .pausebtn { grid-column: 1 / -1; margin-top: 3px; padding: 2px 8px; }
+  #hud .objs { top: 14px; width: min(320px, 38vw); gap: 3px; }
+  #hud .objv { padding: 3px 8px 5px; } #hud .objv .r { font-size: 11px; letter-spacing: .02em; margin-bottom: 2px; }
+  #hud .boss .bn { font-size: 13px; letter-spacing: .1em; } #hud .boss { width: min(420px, 50vw); }
+  .elchip { top: 70px; font-size: 11px; }
+  body.touch #hud .skills { bottom: max(26px, env(safe-area-inset-bottom)); gap: 12px; }
+  body.touch .skbtn { width: 64px; height: 64px; } body.touch .skbtn.ult { width: 76px; height: 76px; }
+  .tutbox { top: auto; bottom: 10px; width: min(400px, 48vw); padding: 6px 10px 8px; }
+  .tutbox .th { margin-bottom: 2px; } .tutbox .th b { font-size: 14px; } .tutbox .tb { font-size: 12px; line-height: 1.5; }
+  #modal { padding: 8px; place-items: start center; overflow-y: auto; }
+  .lvup .sub { display: none; } .lvup h2 { font-size: 22px; } .lvup .cards3 { margin: 6px 0; gap: 8px; }
+  .lvup .upc.panel { min-height: 0; padding: 10px 8px; gap: 4px; } .lvup .upc .glyph { width: 40px; height: 40px; margin: 6px 0; } .lvup .upc .nm { font-size: 14px; } .lvup .upc .ds { font-size: 11.5px; }
+  .result { max-height: none; padding: 12px 16px; } .result h1 { font-size: 30px; }
+  .pausebox { padding: 14px 20px; gap: 6px; } .pausebox .help { font-size: 12px; }
+}
+@media (max-width: 600px) { .lvup .upc .glyph.big, .lvup .upc .glyph.big:has(img) { width: 48px; height: 48px; margin: 4px; } }
+@media (max-height: 500px) { .lvup .upc .glyph.big, .lvup .upc .glyph.big:has(img) { width: 48px; height: 48px; margin: 2px 0; } }
+
+/* ───────── 手機版：選單與大廳 ───────── */
+body.touch .plazahint { display: none; }
+@media (max-width: 600px) {
+  .page.home { justify-content: flex-start; overflow-y: auto; padding-bottom: 20px; }
+  .home .foot { position: static; margin-top: 14px; }
+  .home .heroes { height: 84px; margin-top: 8px; }
+  /* 選關地圖：直向時地圖放大，左右滑動看 */
+  .rv3 { overflow-x: auto; overflow-y: hidden; justify-content: flex-start; container-type: normal; -webkit-overflow-scrolling: touch; }
+  .rv3in { width: 760px; flex: none; container-type: inline-size; }
+  .rpad { --s: 40px; } .rpad.rp-boss { --s: 54px; }
+  .rpad b { font-size: 12px; } .rpad small { font-size: 10px; top: calc(100% + 22px); } .rpad em { font-size: 11px; }
+}
+@media (max-height: 500px) {
+  .plazatop { left: max(8px, env(safe-area-inset-left)); top: 6px; gap: 6px; right: auto; }
+  .plazatop .btn.small { padding: 3px 8px; font-size: 12px; }
+  .plazahint { display: none; }
+  .ptpanel { top: 42px; left: max(8px, env(safe-area-inset-left)); width: min(250px, 34vw); font-size: 12px; padding: 4px 6px; }
+  .plazaquick { right: max(8px, env(safe-area-inset-right)); bottom: 8px; flex-direction: row; flex-wrap: wrap; justify-content: flex-end; width: 260px; gap: 4px; }
+  .plazaquick .btn { min-width: 0; padding: 4px 8px; font-size: 12px; }
+  .plazaemo { bottom: auto; top: 112px; left: auto; right: max(8px, env(safe-area-inset-right)); transform: none; flex-direction: column; gap: 3px; }
+  .plazaemo .btn { font-size: 15px; padding: 1px 5px; }
+  .plazachat { left: max(8px, env(safe-area-inset-left)); bottom: 8px; width: min(300px, 38vw); }
+  #plazalog { max-height: 64px; }
+  .plazause { bottom: 10px; }
+  .tourbox { bottom: 8px; width: min(520px, 62vw); padding: 8px 10px; } .tourbox .to-por { display: none; } .tourbox .to-t { font-size: 12.5px; line-height: 1.5; margin: 2px 0 4px; }
+  .home .heroes { display: none; }
+}
+@media (max-width: 600px) {
+  .tourbox { bottom: 120px; padding: 8px 10px; } .tourbox .to-por canvas { width: 54px !important; height: 54px !important; } .tourbox .to-t { font-size: 13px; line-height: 1.55; }
+}
+@media (max-width: 600px) { .plazachat { width: calc(60vw - 30px); } .ptpanel { white-space: nowrap; } }
+body.touch .lvup .upc > .dim:last-child { display: none; }
