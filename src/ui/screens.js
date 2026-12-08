@@ -13,7 +13,7 @@ import { memInfo } from '../net/memorial.js';
 import { itemName } from '../data/equip.js';
 import '../data/wboss.js';
 import { TRAINING_ID, HORDE_ID } from '../data/chapters.js';
-import { REGIONS, GOAL_NAME, WORLD, BASE_POS, INTERLUDES, regionNodes } from '../data/regions.js';
+import { TUT_ID, REGIONS, GOAL_NAME, WORLD, BASE_POS, INTERLUDES, regionNodes } from '../data/regions.js';
 import { previewStats } from '../sim/player.js';
 import { WEAPONS, EVO_NEED, SUB_WEAPONS } from '../data/weapons.js';
 import { PASSIVES } from '../data/upgrades.js';
@@ -42,6 +42,7 @@ import { gInfo, embHtml } from '../net/guild.js';
 // 裝備圖示：圖還沒載入 / 沒有圖時退回文字圓框
 const gicon = (el, slot, glyph) => `<span class="gic"><img alt="" src="${U('icons/g_' + el + '_' + slot)}" onerror="this.remove()"><span class="gg">${glyph}</span></span>`;
 import { startLogoFire } from './logofire.js';
+import { welcome, gateOpen, gateMsg } from './guide.js';
 
 const KIND_COL = { normal: '#2de2e6', elite: '#ff3d8b', bonus: '#ffd76b', boss: '#ff5a6b' };
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -108,7 +109,7 @@ export class Screens {
     if (name === 'plaza') { this.plazaRun = new Plaza(this.app); this.plazaRun.start(this.el, save.data.char + '|' + (save.skinFor ? (save.skinFor(save.data.char) || '') : '')); }
     mount(this.el);
     if (name === 'lobby') this.drawTopo();
-    if (name === 'home') startLogoFire(this.el);
+    if (name === 'home') { startLogoFire(this.el); welcome(this); }
     if (name === 'backup') googleMount(this);
     if (!this.wbRe) clearInterval(this.wbT);
     if (name === 'wboss' && !this.wbRe) { wbInfo.load(true).then(() => { if (this.cur === 'wboss') this.refresh(); }); this.wbT = setInterval(() => { if (this.cur !== 'wboss') return clearInterval(this.wbT); const w = wbInfo.st; if (!w || Date.now() - wbInfo.at > 15e3) { if (!this.wbBusy) { this.wbBusy = 1; wbInfo.load().then(() => { if (this.cur === 'wboss' && wbInfo.st && wbInfo.st !== w) this.refresh(); }).finally(() => { this.wbBusy = 0; }); } return; } const was = this.wbOpen, s = this.el.querySelector('.wbstate'); if (was !== (w.open && wbInfo.now() < w.end) || (!w.open && wbInfo.now() >= w.next)) { wbInfo.load(true).then(() => this.cur === 'wboss' && this.refresh()); return; } if (s) s.innerHTML = this.wbState(); }, 1000); }
@@ -125,6 +126,7 @@ export class Screens {
   // 從大廳的設施或快捷鈕打開功能，關掉後回到大廳
   fromPlaza(a) {
     const ses = this.app.session;
+    if (!gateOpen(a)) { this.app.toast(gateMsg(a)); return; }      // 新手：功能照進度開放
     if (a === 'world' && ses.party && !ses.isHost()) { this.app.toast('隊長會在出擊傳送門選關，全隊一起出發；先把角色準備好、按「準備」吧'); if (this.plazaRun) this.plazaRun.party(true); return; }
     if (a === 'world') { if (!IS_TEST) { this.act('solo'); return; } this.worldBack = 'plaza'; this.il = null; this.show('world'); return; }
     if (a === 'party') { if (this.plazaRun) this.plazaRun.openBoard(); return; }      // 組隊告示板：在大廳裡打開，不離開大廳
@@ -143,6 +145,8 @@ export class Screens {
     const app = this.app, ses = app.session;
     try {
       switch (a) {
+        case 'tut': if (ses.party) { app.toast('新手教學是單人的：請先在隊伍面板離開隊伍'); break; } ses.startSolo(); ses.select(TUT_ID, 0); ses.launch(); break;
+        case 'tutno': if (!save.data.tut) { save.data.tut = 1; save.write(); } this.afterTut(true); break;
         case 'training': if (!IS_TEST || ses.party) { if (ses.party) app.toast('訓練場是單人的：請先離開隊伍'); break; } ses.startSolo(); ses.select(TRAINING_ID, 0); ses.launch(); break;
         case 'horde': if (!IS_TEST || ses.party) break; ses.startSolo(); ses.select(HORDE_ID, 0); ses.launch(); break;
         case 'world': if (!IS_TEST) break; this.worldBack = null; this.il = null; this.show('world'); break;
@@ -339,6 +343,7 @@ export class Screens {
         ${IS_TEST ? '<button class="btn ghost testbtn" data-a="training">訓練場（測試）</button><button class="btn ghost testbtn" data-a="world">世界地圖（測試）</button>' : ''}
         <button class="btn ghost" data-a="shop">商城</button>
         <button class="btn ghost" data-a="help">遊戲說明</button>
+        <button class="btn ghost" data-a="tut">新手教學</button>
         ${cloud.on ? `<button class="btn ghost" data-a="backup">帳號・存檔${googleReady() && !cloud.google ? '（綁定 Google）' : ''}</button>` : ''}
       </div>
       <div class="sound"><button class="btn small ghost" data-a="vol" data-v="music">♪ 音樂：${lv(st.music)}</button><button class="btn small ghost" data-a="vol" data-v="sfx">🔊 音效：${lv(st.sfx)}</button></div>
@@ -639,6 +644,12 @@ export class Screens {
     return '';
   }
   // 打完一場正式版關卡：回到區域頁；第一次通關而且有通關劇情，直接打開那一關的通關劇情
+  // 新手教學結束（或略過）：有連線就進大廳（第一次會開始導覽），沒有就回首頁
+  afterTut(skipped) {
+    if (skipped && !save.data.tut) { save.data.tut = 1; save.write(); }
+    save.lastRes = null;
+    if (cloud.on) { this.back = 'home'; this.show('plaza'); } else this.show('home');
+  }
   afterV3() {
     const r = save.lastRes; save.lastRes = null;
     if (r && r.stage === 'WB') { this.back = 'plaza'; this.show('wboss'); return; }
@@ -876,7 +887,7 @@ export class Screens {
       <canvas id="plazacv"></canvas>
       <div class="plazatop"><button class="btn small ghost" data-a="back">← 離開大廳</button><button class="btn small plazach" id="plazach" hidden>頻道 –</button><span id="plazastat" class="dim">連線中…</span><span class="dim plazahint">WASD／方向鍵或點地面移動・E 使用設施・1～6 表情・Enter 聊天</span></div>
       <button class="btn plazause" id="plazause" hidden></button>
-      <div class="plazaquick"><button class="btn small" data-a="pq" data-v="world">⚔ 出擊</button><button class="btn small" data-a="pq" data-v="loadout">⚒ 角色</button><button class="btn small" data-a="pq" data-v="gacha">◎ 轉蛋</button><button class="btn small" data-a="pq" data-v="shop">⚗ 商店</button><button class="btn small" data-a="pq" data-v="party">☰ 告示板</button><button class="btn small" data-a="pq" data-v="post">✉ 好友<em class="fbadge" id="frbadge" hidden></em></button></div>
+      <div class="plazaquick"><button class="btn small" data-a="pq" data-v="world">⚔ 出擊</button><button class="btn small" data-a="pq" data-v="loadout">⚒ 角色</button><button class="btn small${gateOpen('gacha') ? '' : ' gated'}" data-a="pq" data-v="gacha">${gateOpen('gacha') ? '' : '🔒'}◎ 轉蛋</button><button class="btn small" data-a="pq" data-v="shop">⚗ 商店</button><button class="btn small${gateOpen('party') ? '' : ' gated'}" data-a="pq" data-v="party">${gateOpen('party') ? '' : '🔒'}☰ 告示板</button><button class="btn small" data-a="pq" data-v="post">✉ 好友<em class="fbadge" id="frbadge" hidden></em></button></div>
       <div class="ptpanel" id="ptpanel"></div>
       <div class="plazaemo">${EMO.map((e, i) => `<button class="btn small" data-emo="${i}" title="表情（鍵盤 ${i + 1}）">${e}</button>`).join('')}</div>
       <div class="plazachat"><div id="plazalog"></div><input class="field" id="plazain" maxlength="60" placeholder="說點什麼…（Enter 送出）"></div>

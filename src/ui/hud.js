@@ -39,14 +39,15 @@ export class Hud {
   start(rt, msg) {
     this.rt = rt; this.roster = msg.players; this.myId = rt.myId; this.choices = null; this.mode = null;
     const mi = Math.max(0, msg.players.findIndex((p) => p.id === rt.myId)), me = msg.players[mi], def = CHARS[me.charId], st = STAGES[msg.stage];
-    { const mb = me.bonus || save.bonusFor(me.charId); this.skill = branchSkill(me.charId, mb.br, mb.bsk) || def.skill; }      // 開場訊息不帶加成資料，自己的就從存檔取 this.def = def; this.build = [{ k: 'w', id: def.weapon, lv: 1 }]; this.ultDef = null;
+    { const mb = me.bonus || save.bonusFor(me.charId); this.skill = branchSkill(me.charId, mb.br, mb.bsk) || def.skill; }      // 開場訊息不帶加成資料，自己的就從存檔取
+    this.def = def; this.build = [{ k: 'w', id: def.weapon, lv: 1 }]; this.ultDef = null;
     const mates = msg.players.map((p, i) => (p.id === rt.myId ? '' : `<div class="mate" id="mate${p.id}" style="--c:${SLOT_COLORS[i]}"><span>${esc(p.name)}</span><div class="mb"><i></i></div></div>`)).join('');
     this.el.innerHTML = `<div class="vig"></div><div class="lowhp"></div>
       <div class="xp"><i></i></div><div class="lv"></div>
       <div class="me" style="--c:${SLOT_COLORS[mi]}"><span id="hp-port"></span><div><div class="nm">${esc(me.name)}・${def.name}</div><div class="hpbar"><i></i><u></u><span></span></div><div class="build"></div></div></div>
       <div class="team">${mates}</div>
       <div class="objs"></div>
-      <div class="tr"><div class="time">0:00</div><div class="dim" style="font-size:11px">${st.id} ${st.name}・${DIFFS[msg.diff].name}</div><div>擊殺 <span class="kills">0</span></div><div class="coin gold coins">0</div><div class="net"></div>
+      <div class="tr"><div class="time">0:00</div><div class="dim" style="font-size:11px">${st.tut ? '' : st.id + ' '}${st.name}・${DIFFS[msg.diff].name}</div><div>擊殺 <span class="kills">0</span></div><div class="coin gold coins">0</div><div class="net"></div>
         <button class="btn small ghost pausebtn" id="btn-pause">選單<span> (Esc)</span></button></div>
       <div class="skills">
         <button class="skbtn" id="btn-skill" style="--c:#2de2e6"><img class="ic" alt="" src="${ICON(this.skill.id)}" onerror="this.remove()"><div class="g">技</div><div class="cd"></div><div class="key">空白鍵</div><div class="nm">${this.skill.name}</div></button>
@@ -75,6 +76,25 @@ export class Hud {
     { const sw = save.evoSel(def.id); if (sw && WEAPONS[sw]) { this.build = [{ k: 'w', id: sw, lv: 1 }]; this.setUlt(WEAPONS[sw]); } }      // 開場就帶進化武器
     this.renderBuild(); this.objKey = '';
     this.trainEl = null; if (st.training && rt.world) this.buildTrain(rt, me.charId);
+    this.tutEl = null; this.tutKey = ''; if (st.tut) this.buildTut();
+  }
+  // ───────── 新手教學：教練框 ─────────
+  buildTut() {
+    const el = document.createElement('div'); el.className = 'tutbox'; this.el.appendChild(el); this.tutEl = el;
+    el.addEventListener('click', (e) => { if (e.target.closest('[data-a="tutskip"]') && confirm('確定要略過新手教學嗎？之後可以在首頁的「新手教學」重新玩。')) this.app.quitGame(); });
+  }
+  tutText(step, prog, need) {
+    const touch = document.body.classList.contains('touch'), sk = this.skill.name, ult = (this.ultDef || this.def.ult).name;
+    const T = [
+      ['移動', touch ? '用<b>左手</b>在畫面左半邊按住、拖曳，就能移動。走到發光的圈圈裡。' : '用 <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 或方向鍵移動，走到發光的圈圈裡。'],
+      ['自動攻擊', `武器會<b>自動攻擊</b>附近的敵人，不用按任何鍵。靠近野貓，把牠們打倒！<span class="tp">${prog} / ${need}</span>`],
+      ['撿經驗、升級', '敵人倒下會掉出<b>經驗晶片</b>，走近就會吸過來。最上方的經驗條集滿就升級——從卡片裡選一張：強化武器，或拿新能力。'],
+      ['技能', `${touch ? '按右下角的<b>「技」</b>按鈕' : '按 <kbd>空白鍵</kbd>'}放出技能「${esc(sk)}」。用完要等冷卻，按鈕上的灰色退掉就能再放。`],
+      ['寶具', `寶具能量滿了！${touch ? '按右下角金色的<b>「寶」</b>按鈕' : '按 <kbd>Q</kbd>'}放出寶具「${esc(ult)}」。平常打怪會慢慢充能，危急時拿來翻盤。`],
+      ['小頭目', '巡邏隊長來了！把學到的招式全用上，打倒牠就完成教學。教學中不會倒下，放心打。'],
+    ];
+    const [h, b] = T[step] || T[0];
+    return `<div class="th"><span>新手教學 ${step + 1} / ${T.length}</span><b>${h}</b><button class="btn small ghost" data-a="tutskip">略過</button></div><div class="tb">${b}</div>`;
   }
   // ───────── 訓練場面板（測試環境） ─────────
   buildTrain(rt, charId) {
@@ -134,6 +154,11 @@ export class Hud {
         this.erChip.innerHTML = `<b style="color:${cur.color}">${cur.name}</b>屬性浪潮：怪物${FOE[cur.id].text}${d ? `（你的傷害 <b>${d > 0 ? '+' : ''}${d}%</b>）` : ''}　｜　下一波 <b style="color:${nx.color}">${nx.name}</b>${left < 1000 ? ` ${left} 秒` : ``}`;
       }
     }
+    if (this.tutEl && h.L.tut) {
+      const [st, pg, nd] = h.L.tut, k = st + ',' + pg + ',' + nd + ',' + document.body.classList.contains('touch');
+      if (k !== this.tutKey) { const step = this.tutKey.split(',')[0]; this.tutKey = k; this.tutEl.innerHTML = this.tutText(st, pg, nd); if (step !== String(st)) { this.tutEl.classList.remove('pop'); void this.tutEl.offsetWidth; this.tutEl.classList.add('pop'); sfx('click'); }
+        r.sk.classList.toggle('tuthl', st === 3); r.ult.classList.toggle('tuthl', st === 4); }
+    }
     // 目標
     const key = JSON.stringify(h.L.o) + (h.L.b ? h.L.b[1] : '');
     if (key !== this.objKey) {
@@ -141,7 +166,7 @@ export class Hud {
       let html = '';
       if (h.L.b) html += `<div class="boss"><div class="bn">${ENEMY_LIST[h.L.b[0]].name}</div><div class="bar"><i style="width:${h.L.b[1] / h.L.b[2] * 100}%"></i></div></div>`;
       for (const o of h.L.o) { if (o[1] === 'boss') continue; const tm = o[1] === 'survive' || o[1] === 'goblins' || o[1] === 'horde'; if (o[1] === 'exit') { html += `<div class="objv"><div class="r"><span>${OBJ_TEXT.exit}</span><span>${o[2]} m</span></div></div>`; continue; } html += `<div class="objv"><div class="r"><span>${OBJ_TEXT[o[1]]}</span><span>${tm ? Math.max(0, o[3] - o[2]) + ' 秒' : o[2] + ' / ' + o[3]}</span></div><div class="bar"><i style="width:${Math.min(100, o[2] / o[3] * 100)}%"></i></div></div>`; }
-      if (!h.L.o.length && !h.L.b && h.st === 0) html = '<div class="objv" style="text-align:center;font-weight:700;border-left-color:var(--teal)">跟著箭頭前往下一個區域</div>';
+      if (!h.L.o.length && !h.L.b && h.st === 0 && !h.L.tut) html = '<div class="objv" style="text-align:center;font-weight:700;border-left-color:var(--teal)">跟著箭頭前往下一個區域</div>';
       r.objs.innerHTML = html;
     }
   }
@@ -205,7 +230,7 @@ export class Hud {
       ${window.__TEST ? `<div class="settest"><span>測試套裝：</span>${[['', '無'], ['ice', '冰'], ['fire', '火'], ['poison', '毒'], ['gold', '金'], ['wind', '風'], ['earth', '土'], ['thunder', '雷']].map(([v, n]) => `<button class="btn sm${(window.__SET || '') === v ? ' on' : ''}" data-a="settest" data-v="${v}">${n}</button>`).join('')}</div>` : ''}
       ${solo && window.__TEST ? `<div class="settest"><span>測試御守：</span>${[['', '無'], ['charge:1', '蓄力 1★'], ['charge:5', '蓄力 5★'], ['heal:1', '癒療 1★'], ['heal:5', '癒療 5★']].map(([v, n]) => `<button class="btn sm${(this.charmTest || '') === v ? ' on' : ''}" data-a="charmtest" data-v="${v}">${n}</button>`).join('')}</div>` : ''}
       ${solo && window.__TEST ? '<button class="btn" data-a="evotest" style="border-color:#ffd23c;color:#ffd23c">測試：直接達成進化條件</button>' : ''}
-      <button class="btn primary" data-a="resume">繼續</button><button class="btn danger" data-a="quit">${this.app.session.party ? (this.app.session.isHost() ? '放棄關卡（全隊回大廳）' : '先回大廳（留在隊伍）') : this.app.session.mode === 'client' ? '離開房間' : '放棄關卡'}</button></div>`);
+      <button class="btn primary" data-a="resume">繼續</button><button class="btn danger" data-a="quit">${this.app.session.party ? (this.app.session.isHost() ? '放棄關卡（全隊回大廳）' : '先回大廳（留在隊伍）') : this.app.session.mode === 'client' ? '離開房間' : this.app.isTut() ? '略過教學' : '放棄關卡'}</button></div>`);
   }
 
   // ───────── 結算 ─────────
@@ -217,7 +242,7 @@ export class Hud {
     const host = this.app.session.isHost();
     const wb = res.wb, wbKill = wb && /打倒/.test(wb.why || '');
     this.showModal(`<div class="panel result ${won ? 'won' : 'lost'} scroll"><div class="sub">${wb ? 'WORLD BOSS' : won ? 'STAGE CLEAR' : 'DEFEATED'}</div><h1>${wb ? (wbKill ? '世界王倒下了！' : esc(wb.why || '離開戰場')) : won ? '關卡完成' : '作戰失敗'}</h1>
-      <div class="dim" style="margin-top:4px">${res.stage} ${STAGES[res.stage].name}・${DIFFS[res.diff].name}　時間 ${Math.floor(res.time / 60)}:${String(res.time % 60).padStart(2, '0')}　隊伍等級 ${res.level}　擊殺 ${res.kills}</div>
+      <div class="dim" style="margin-top:4px">${STAGES[res.stage].tut ? '' : res.stage + ' '}${STAGES[res.stage].name}・${DIFFS[res.diff].name}　時間 ${Math.floor(res.time / 60)}:${String(res.time % 60).padStart(2, '0')}　隊伍等級 ${res.level}　擊殺 ${res.kills}</div>
       ${wb ? `<div class="wbres">對世界王造成傷害 <b>${fmt(wb.dmg || 0)}</b>${wbKill ? '<br>依傷害名次的獎勵（金幣＋裝備）請到「世界王戰場入口」領取' : '<br>王還沒倒，傷害會一直累積；打倒後就能到「世界王戰場入口」領獎'}</div>` : ''}
       <table><tr><th>隊員</th><th>傷害</th><th>擊殺</th><th>治療</th><th>承傷</th><th>倒地</th></tr>${rows}</table>
       ${dropsHtml(rw.drops)}

@@ -124,6 +124,12 @@ export class Renderer {
     for (const p of f.players) if (!(p.fl & 32)) this.playerLabel(g, p, t);
     if (this.bubbles && this.bubbles.size) for (const p of f.players) if (!(p.fl & 32)) this.bubble(g, p);
     if (f.hud && f.hud.L && f.hud.L.w) this.gust(g, f.hud.L.w, t);
+    if (f.hud && f.hud.L && f.hud.L.tut && f.hud.L.tg) {      // 新手教學：要走過去的標記
+      const [mx, my] = f.hud.L.tg, r = 70 + Math.sin(t * 4) * 8;
+      g.lineWidth = 4; g.strokeStyle = 'rgba(61,242,210,.9)'; g.setLineDash([14, 10]); g.lineDashOffset = -t * 40; g.beginPath(); g.ellipse(mx, my, r, r * 0.6, 0, 0, TAU); g.stroke(); g.setLineDash([]);
+      g.fillStyle = 'rgba(61,242,210,.18)'; g.beginPath(); g.ellipse(mx, my, r * 0.8, r * 0.48, 0, 0, TAU); g.fill();
+      g.font = `900 18px ${FONT}`; g.textAlign = 'center'; g.fillStyle = '#3df2d2'; g.strokeStyle = 'rgba(5,6,10,.9)'; g.lineWidth = 4; g.strokeText('走到這裡', mx, my - r * 0.6 - 14 + Math.sin(t * 5) * 4); g.fillText('走到這裡', mx, my - r * 0.6 - 14 + Math.sin(t * 5) * 4);
+    }
     if (fx.tint) { const k = fx.tint.life / fx.tint.max, a = Math.min(1, k * 5, (1 - k) * 8) * 0.5; g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = `rgba(20,0,40,${a})`; g.fillRect(0, 0, this.cv.width, this.cv.height); g.fillStyle = `rgba(255,30,60,${a * 0.18})`; g.fillRect(0, 0, this.cv.width, this.cv.height); g.setTransform(sc, 0, 0, sc, Math.round(-cam.x * sc), Math.round(-cam.y * sc)); }
     fx.drawTexts(g);
     for (const c of fx.casts) { const p = f.players.find((x) => x.id === c.id); if (!p) continue; const k = c.life / c.max; g.globalAlpha = Math.min(1, k * 3); g.font = `900 ${c.ult ? 17 : 13}px ${FONT}`; g.textAlign = 'center'; g.strokeStyle = 'rgba(5,6,10,.9)'; g.lineWidth = 4; g.strokeText(c.name, p.x, p.y - 96 - (1 - k) * 16); g.fillStyle = c.ult ? '#ffd23c' : '#9fe8ff'; g.fillText(c.name, p.x, p.y - 96 - (1 - k) * 16); g.globalAlpha = 1; }
@@ -1232,7 +1238,7 @@ export class Renderer {
     if (L.horde) {                                // 割草關：指向目標點（出口 / 據點）
       const tg = this.hudL && this.hudL.tg; if (!tg) return;
       const d = Math.hypot(tg[0] - me.x, tg[1] - me.y); if (d < 420) return;
-      return this.arrowTo(g, Math.atan2(tg[1] - me.y, tg[0] - me.x), t, ['出口', '據點', '通行卡'][tg[2]]);
+      return this.arrowTo(g, Math.atan2(tg[1] - me.y, tg[0] - me.x), t, this.hudL.tut ? '目標' : ['出口', '據點', '通行卡'][tg[2]]);
     }
     if (zi >= 0 && L.zones[zi].state === 'active') return;
     let best = null, bd = Infinity;

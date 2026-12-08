@@ -54,7 +54,9 @@ const app = {
   stopGame() { if (this.wb) { this.wb.close(); this.wb = null; } music('menu'); this.input.enabled = false; this.hud.stop(); this.rt = null; this.renderer = null; this.frame = null; const g = this.canvas.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, this.canvas.width, this.canvas.height); },
   // 結算後回大廳
   endGame() { if (this.session.party) { this.stopGame(); this.session.backToLobby(); save.lastRes = null; this.screens.show('plaza'); return; }      // 大廳組隊：打完回大廳，隊伍保留
+    if (this.isTut()) { this.stopGame(); this.session.backToLobby(); this.screens.afterTut(); return; }      // 新手教學打完：回大廳開始導覽
     const v3 = this.isV3(); this.stopGame(); this.session.backToLobby(); if (v3) { this.screens.afterV3(); return; } if (!this.screens.cur) this.screens.show('lobby'); },
+  isTut() { const st = STAGES[this.session.lobby.sel && this.session.lobby.sel.stage]; return !!(st && st.tut); },
   isV3() { const st = STAGES[this.session.lobby.sel && this.session.lobby.sel.stage]; return !!(st && st.v3 && this.session.mode !== 'client'); },
   // 中途離開
   quitGame() {
@@ -64,6 +66,7 @@ const app = {
       if (this.session.isHost()) this.session.backToLobby(); else { this.session.stopRt(); const me = this.session.me(); if (me) me.ready = false; }
       this.screens.show('plaza'); return;
     }
+    if (this.isTut()) { this.stopGame(); save.lastRes = null; this.session.backToLobby(); this.screens.afterTut(true); return; }      // 中途略過教學
     const v3 = this.isV3(); this.stopGame();
     if (v3 && this.session.lobby.sel.stage === 'WB') { save.lastRes = null; this.session.backToLobby(); this.screens.back = 'plaza'; this.screens.show('wboss'); return; }
     if (v3) { save.lastRes = null; this.session.backToLobby(); this.screens.rsel = null; this.screens.show('region'); return; }
@@ -91,7 +94,7 @@ app.session.on('lobby', () => {
     if (app.rt) { app.stopGame(); app.screens.show('plaza'); app.toast('隊長結束了這一場'); return; }
     if (app.screens.cur === 'plaza' && app.screens.plazaRun) app.screens.plazaRun.party(); else if (app.screens.cur === 'lobby') app.screens.show('plaza'); else if (app.screens.cur === 'region' && app.session.isHost()) app.screens.refresh();      // 隊長在選關：隊員按準備後更新出發按鈕
     return;
-  } if (app.rt) app.stopGame(); if (app.isV3()) return; if (app.screens.cur === 'lobby' || !app.screens.cur) { app.screens.tabFromSel(); app.screens.show('lobby'); } });
+  } if (app.rt) app.stopGame(); if (app.isV3() || app.isTut()) return; if (app.screens.cur === 'lobby' || !app.screens.cur) { app.screens.tabFromSel(); app.screens.show('lobby'); } });
 app.session.on('start', (rt, msg) => { const go = () => { if (app.session.rt === rt) app.startGame(rt, msg); }; if (app.assetsLoaded) go(); else { app.toast('載入中…'); (app.assetsReady || Promise.resolve()).then(() => { app.assetsLoaded = true; go(); }); } });
 app.session.on('note', (s) => { app.toast(s); if (app.chat.where) app.chat.system(s); });
 app.session.on('chat', (id, s) => app.chat.onMsg(id, s));

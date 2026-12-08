@@ -10,6 +10,7 @@ import { spawnEnemy, updateEnemy, warn, iceFloor, burnFloor, belt, lavaPool, tox
 import { StageCtl } from './stagectl.js';
 import { HordeCtl } from './horde.js';
 import { WbCtl } from './wb.js';
+import { TutCtl } from './tutorial.js';
 import { ACC, FOE, CHAPTER_EL, advMul, BEATS } from '../data/gear.js';
 import { gearFx } from './gearfx.js';
 
@@ -80,7 +81,7 @@ export class World {
     const devB = Math.min(0.5, Math.max(0, ...this.players.map((p) => p.bonus.dev || 0)));
     this.devPow = 1 + devB; this.devCd = 1 - devB;
     this.devices = this.L.devices.map((d) => ({ idx: d.idx, kind: d.kind, x: d.x, y: d.y, zone: d.zone, st: 0, t: 0, tk: 0 }));
-    this.ctl = stage.wb ? new WbCtl(this) : stage.horde ? new HordeCtl(this) : new StageCtl(this);
+    this.ctl = stage.wb ? new WbCtl(this) : stage.tut ? new TutCtl(this) : stage.horde ? new HordeCtl(this) : new StageCtl(this);
     if (stage.training) trainInit(this);
     this.flow.compute(this.players);
   }

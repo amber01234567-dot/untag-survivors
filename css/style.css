@@ -1177,3 +1177,36 @@ body.touch #chat .cbtn span { display: none; }
 .gcol b { font-size: 16px; color: #fff; } .gcol .btn { margin-top: 8px; }
 .gtag { font-size: 11px; color: #8ab4ff; letter-spacing: .1em; }
 @media (max-width: 560px) { .gcols { grid-template-columns: 1fr; } }
+
+/* ───────── 新手教學 ───────── */
+.tutbox { position: absolute; left: 50%; top: 92px; transform: translateX(-50%); z-index: 7; width: min(520px, calc(100vw - 24px)); background: rgba(8,12,20,.92); border: 2px solid #3df2d2; border-radius: 10px; padding: 10px 14px 12px; pointer-events: auto; box-shadow: 0 0 24px rgba(61,242,210,.25); }
+.tutbox.pop { animation: tutpop .45s ease-out; }
+@keyframes tutpop { 0% { transform: translateX(-50%) scale(.9); opacity: .3; } 60% { transform: translateX(-50%) scale(1.03); opacity: 1; } 100% { transform: translateX(-50%) scale(1); } }
+.tutbox .th { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; }
+.tutbox .th span { font-size: 11px; color: var(--dim); letter-spacing: 1px; }
+.tutbox .th b { font-size: 18px; color: #3df2d2; flex: 1; }
+.tutbox .th .btn { min-height: 0; padding: 3px 10px; font-size: 12px; }
+.tutbox .tb { font-size: 14.5px; line-height: 1.65; color: #e8eef7; }
+.tutbox .tb b { color: #ffd76b; }
+.tutbox .tb kbd { display: inline-block; min-width: 20px; padding: 0 5px; margin: 0 1px; border: 1px solid #8aa; border-radius: 4px; font-size: 12px; text-align: center; background: #1a2230; }
+.tutbox .tp { display: inline-block; margin-left: 8px; padding: 0 8px; border-radius: 9px; background: #3df2d2; color: #061016; font-weight: 900; }
+.skbtn.tuthl { animation: tuthl 1s ease-in-out infinite; }
+@keyframes tuthl { 0%,100% { box-shadow: 0 0 0 0 var(--c); } 50% { box-shadow: 0 0 0 8px transparent, 0 0 26px 6px var(--c); } }
+.tutwel { position: fixed; inset: 0; z-index: 60; display: flex; align-items: center; justify-content: center; background: rgba(3,5,10,.72); padding: 16px; }
+.tutwel .panel { display: flex; gap: 18px; align-items: center; max-width: 560px; width: 100%; padding: 20px 22px; border: 2px solid #3df2d2; border-radius: 12px; background: #0b111b; }
+.tutwel .tw-por canvas { display: block; }
+.tutwel h2 { margin: 0 0 8px; color: #3df2d2; font-size: 22px; }
+.tutwel p { margin: 0 0 14px; line-height: 1.7; font-size: 14.5px; }
+.tutwel .tw-bt { display: flex; gap: 10px; flex-wrap: wrap; }
+@media (max-width: 520px) { .tutwel .panel { flex-direction: column; text-align: center; } .tutwel .tw-bt { justify-content: center; } }
+.tourbox { position: absolute; left: 50%; bottom: 84px; transform: translateX(-50%); z-index: 30; width: min(600px, calc(100vw - 24px)); display: flex; gap: 12px; align-items: flex-start; padding: 12px 14px; border: 2px solid #3df2d2; border-radius: 12px; background: rgba(8,12,20,.94); box-shadow: 0 0 30px rgba(61,242,210,.25); }
+.tourbox .to-por canvas { display: block; }
+.tourbox .to-tx { flex: 1; min-width: 0; }
+.tourbox .to-tx > b { color: #ffd76b; font-size: 14px; }
+.tourbox .to-t { font-size: 14.5px; line-height: 1.7; margin: 4px 0 8px; }
+.tourbox .to-t b { color: #3df2d2; }
+.tourbox .to-lock, .tourbox .to-gift { display: block; margin-top: 6px; font-size: 13px; color: #ffb52f; }
+.tourbox .to-gift { color: #ffd76b; font-weight: 800; font-size: 14px; }
+.tourbox .to-bt { display: flex; gap: 8px; align-items: center; justify-content: flex-end; }
+.tourbox .to-n { flex: 1; font-size: 12px; color: var(--dim); }
+.plazaquick .btn.gated { opacity: .55; }

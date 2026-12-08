@@ -451,6 +451,9 @@ for (const R of REGIONS) {
     });
   }
 }
+// 新手教學關：用霓虹後巷的地圖，步驟由 sim/tutorial.js 控制。不算通關、不回報全服進度
+export const TUT_ID = 'TUT';
+STAGES[TUT_ID] = Object.assign({}, STAGES['R1-1'], { id: TUT_ID, name: '新手教學', v3: false, tut: true, goal: 'tut', kind: 'normal', region: 0, coins: 0, xpMul: 0.6, story: null, clearStory: null, mini: 'r1captain', dur: 9999 });
 // 選關地圖上 15 個關卡平台的位置（百分比）：三段地圖由左到右，每段第 5 個是首領平台。區域可以用 R.nodes 自己指定。
 export function regionNodes(R) {
   if (R.nodes) return R.nodes;

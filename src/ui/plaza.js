@@ -5,7 +5,7 @@ import { SERVER } from '../core/config.js';
 import { cloud } from '../net/cloud.js';
 import { drawChar, charHeight, loadSet } from '../render/chibi.js';
 import { CHARS } from '../data/characters.js';
-import { LW as W, LH as H, BOUND, SPAWN, loadLobby, drawGround, sprites, drawSprite, drawFlat, drawShadows, drawLights, drawGrade, drawGlow, drawSigns, drawFountain, drawLeaves, dayPhase, facilityAt, blocked, nearFacility, drawMini, setGrowth, worldBox, flagItems } from './lobbymap.js';
+import { FAC, LW as W, LH as H, BOUND, SPAWN, loadLobby, drawGround, sprites, drawSprite, drawFlat, drawShadows, drawLights, drawGrade, drawGlow, drawSigns, drawFountain, drawLeaves, dayPhase, facilityAt, blocked, nearFacility, drawMini, setGrowth, worldBox, flagItems } from './lobbymap.js';
 import { Residents } from './residents.js';
 import { save } from '../core/save.js';
 import { MATS } from '../data/supply.js';
@@ -18,6 +18,7 @@ import { gInfo } from '../net/guild.js';
 import { cardHtml } from './friendsui.js';
 import { portrait } from '../render/chibi.js';
 import { PartyUI } from './party.js';
+import { Tour, gateOpen, gateMsg, newGates } from './guide.js';
 
 // 表情（鍵盤 1～6）。伺服器只轉發這幾種
 export const EMOTES = ['👋', '❤️', '😂', '🎉', '👍', '😢'];
@@ -49,6 +50,11 @@ export class Plaza {
     this.cv.addEventListener('pointerup', end); this.cv.addEventListener('pointercancel', end);
     this.pt = new PartyUI(this);      // 第 14 項：大廳組隊
     this.connect();
+    // 新手引導：第一次進大廳跑導覽；剛開放的功能提示一次；還沒打過第一關就指向傳送門
+    this.camT = null; this.camP = null; this.tour = null; this.hint = null;
+    if (!save.data.tour && !save.data.open) setTimeout(() => { if (this.on && !this.tour) new Tour(this).start(); }, 700);
+    else if (!save.data.open && !(save.data.cleared || {})['R1-1']) this.hint = FAC.find((f) => f.id === 'portal') || null;
+    { const ng = newGates(); if (ng.length) setTimeout(() => { if (this.on) { this.app.toast('新功能開放：' + ng.join('、')); this.sys('新功能開放：' + ng.join('、')); } }, 900); }
     this.last = performance.now();
     const loop = (now) => { if (!this.on) return; const dt = Math.min(0.05, (now - this.last) / 1000); this.last = now; this.update(dt, now); this.draw(now / 1000); this.raf = requestAnimationFrame(loop); };
     this.raf = requestAnimationFrame(loop);
@@ -183,6 +189,7 @@ export class Plaza {
     let mx = 0, my = 0;
     if (!typing) { const k = this.app.input.keys; mx = (k.has('KeyD') || k.has('ArrowRight') ? 1 : 0) - (k.has('KeyA') || k.has('ArrowLeft') ? 1 : 0); my = (k.has('KeyS') || k.has('ArrowDown') ? 1 : 0) - (k.has('KeyW') || k.has('ArrowUp') ? 1 : 0); }
     if (!mx && !my) { mx = this.touch.mx; my = this.touch.my; }
+    if (this.tour) { mx = my = 0; this.goal = null; }      // 導覽中：角色先不動
     if (mx || my) this.goal = null;
     const l = Math.hypot(mx, my); if (l > 1) { mx /= l; my /= l; }
     // 方向量化成 8 向，避免搖桿的微小抖動一直觸發回報
@@ -199,7 +206,7 @@ export class Plaza {
     if (memInfo.st !== this.gst) { this.gst = memInfo.st; const pl = (this.gst && this.gst.plaques) || []; if (setGrowth(pl)) this.L = sprites(); this.res.sync(new Set(pl.map((q) => +q.region))); }
     this.res.update(dt);
     const f = nearFacility(me.x, me.y), npc = this.res.near(me.x, me.y);
-    if (f !== this.fac || npc !== this.npc) { this.fac = f; this.npc = npc; if (this.useBtn) { this.useBtn.hidden = !f && !npc; if (npc) this.useBtn.textContent = '和' + npc.name + '說話'; else if (f) this.useBtn.textContent = f.ready ? f.name : f.name + '（施工中）'; } }
+    if (f !== this.fac || npc !== this.npc) { this.fac = f; this.npc = npc; if (this.useBtn) { this.useBtn.hidden = !f && !npc; if (npc) this.useBtn.textContent = '和' + npc.name + '說話'; else if (f) this.useBtn.textContent = !f.ready ? f.name + '（施工中）' : gateOpen(f.act) ? f.name : '🔒 ' + f.name; } }
     if (Math.abs(qx) > 0.15) me.face = qx > 0 ? 1 : -1;
     if (Math.abs(qx - me.dx) > 0.01 || Math.abs(qy - me.dy) > 0.01) { me.dx = qx; me.dy = qy; this.sendMove(false); }
     else if (this.pend && now - this.lastSent.at >= SEND_GAP) this.sendMove(false);
@@ -222,7 +229,10 @@ export class Plaza {
     if (cv.width !== Math.round(cw * dpr) || cv.height !== Math.round(ch * dpr)) { cv.width = Math.round(cw * dpr); cv.height = Math.round(ch * dpr); }
     const sc = Math.max(cw / 1280, ch / 720) * (cw < 700 ? 1.25 : 1), vw = cw / sc, vh = ch / sc, me = this.me;
     const B = worldBox(), clamp = (v, a, b) => (a > b ? (a + b) / 2 : Math.max(a, Math.min(b, v)));
-    const cx = clamp(me.x, B.x0 + vw / 2, B.x1 - vw / 2), cy = clamp(me.y - 40, B.y0 + vh / 2, B.y1 - vh / 2);
+    // 鏡頭：平常跟著自己；導覽時平滑移到要介紹的建築
+    const fx = this.camT ? this.camT.x : me.x, fy = this.camT ? this.camT.y : me.y - 40;
+    if (!this.camP) this.camP = { x: fx, y: fy }; else if (this.camT || Math.hypot(this.camP.x - fx, this.camP.y - fy) > 4) { const k = Math.min(1, (this.dt || 0.016) * 4); this.camP.x += (fx - this.camP.x) * k; this.camP.y += (fy - this.camP.y) * k; } else { this.camP.x = fx; this.camP.y = fy; }
+    const cx = clamp(this.camP.x, B.x0 + vw / 2, B.x1 - vw / 2), cy = clamp(this.camP.y, B.y0 + vh / 2, B.y1 - vh / 2);
     g.setTransform(dpr * sc, 0, 0, dpr * sc, 0, 0); g.fillStyle = '#07090f'; g.fillRect(0, 0, vw, vh);
     g.translate(vw / 2 - cx, vh / 2 - cy); this.view = { sc, cx, cy, vw, vh };
     drawGround(g, cx - vw / 2, cy - vh / 2, vw, vh, t);
@@ -249,11 +259,18 @@ export class Plaza {
     drawSigns(g, vx0, vx1, vy0, vy1 + 400, this.npc ? null : this.fac);
     this.res.drawTags(g, me, this.npc, this.touchUI, t);
     if (this.fac && !this.npc) this.drawPrompt(g, this.fac, t);
+    { const hf = (this.camT && this.camT.f) || this.hint; if (hf) {      // 導覽中介紹的建築／新手要去的傳送門：腳下發光圈＋上方箭頭
+      if (this.hint && (save.data.cleared || {})['R1-1']) this.hint = null;
+      const r = hf.w * 0.42 + Math.sin(t * 4) * 6, y0 = hf.y - (hf.flat ? 60 : hf.w * 0.75) - 70 + Math.sin(t * 5) * 8;
+      g.strokeStyle = 'rgba(61,242,210,.9)'; g.lineWidth = 4; g.setLineDash([16, 10]); g.lineDashOffset = -t * 40; g.beginPath(); g.ellipse(hf.x, hf.y, r, r * 0.38, 0, 0, 6.283); g.stroke(); g.setLineDash([]);
+      g.fillStyle = '#3df2d2'; g.beginPath(); g.moveTo(hf.x, y0 + 26); g.lineTo(hf.x - 18, y0); g.lineTo(hf.x + 18, y0); g.closePath(); g.fill();
+      if (!this.camT) { g.font = '900 18px "Noto Sans TC", sans-serif'; g.textAlign = 'center'; g.lineWidth = 5; g.strokeStyle = 'rgba(5,6,10,.9)'; g.strokeText('從這裡出擊', hf.x, y0 - 12); g.fillText('從這裡出擊', hf.x, y0 - 12); }
+    } }
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     const mw = Math.min(220, cw * 0.28); drawMini(g, cw - mw - 12, 54, mw, me, this.peers.values());
   }
   drawPrompt(g, f, t) {
-    const y = f.y - (f.flat ? 60 : f.w * 0.75) - 30 + Math.sin(t * 3) * 4, txt = f.ready ? (this.touchUI ? '' : '［E］') + f.name : '🚧 ' + f.name + '（施工中）';
+    const y = f.y - (f.flat ? 60 : f.w * 0.75) - 30 + Math.sin(t * 3) * 4, txt = !f.ready ? '🚧 ' + f.name + '（施工中）' : !gateOpen(f.act) ? '🔒 ' + f.name : (this.touchUI ? '' : '［E］') + f.name;
     g.font = '800 17px "Noto Sans TC", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
     const w = g.measureText(txt).width + 26;
     g.fillStyle = 'rgba(16,20,30,.88)'; g.beginPath(); g.roundRect(f.x - w / 2, y - 17, w, 34, 17); g.fill();
@@ -265,6 +282,7 @@ export class Plaza {
     if (!f) { const c = this.life.catNear(this.me.x, this.me.y); if (c) this.life.pet(c); return; }
     if (f.flavor) { this.app.toast(f.flavor); return; }
     if (!f.ready) { this.app.toast(`${f.name}：施工中，功能完成後就會蓋好`); return; }
+    if (!gateOpen(f.act)) { this.app.toast(gateMsg(f.act)); return; }
     this.app.screens.fromPlaza(f.act);
   }
   drawOne(g, p, t, mine) {

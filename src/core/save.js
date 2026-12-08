@@ -22,10 +22,11 @@ const DEV = new URLSearchParams(location.search).get('dev') === '1' || (typeof w
 
 function fresh() {
   return { v: SAVE_VERSION, name: '', coins: 0, talents: {}, chars: {}, gear: {}, equip: {}, evos: {}, evoSel: {}, subSel: [], mats: {}, sups: {}, supSel: [], gift: { day: '', res: [], crate: '' }, charms: {}, charmSel: '', bag: [], bagN: 1, wear: {}, shards: 0, gacha: { n: 0, e: 0, l: 0 }, skins: [], skinSel: {}, branch: {}, stats2: {}, unlocked: [], cleared: {}, seen: {}, char: 'tingge',
-    settings: { sfx: 0.5, music: 0.35, shake: true, dmgNum: true }, stats: { runs: 0, wins: 0, kills: 0 } };
+    settings: { sfx: 0.5, music: 0.35, shake: true, dmgNum: true }, stats: { runs: 0, wins: 0, kills: 0 }, tut: 0, tour: 0, open: 0, gk: 0 };
 }
 function migrate(s) {
   const f = fresh();
+  if (s.tut === undefined) { s.tut = 9; s.tour = 9; s.open = 1; }      // 新手引導上線前就有的存檔：不再跑教學，功能全部開放
   if ((s.v || 1) < 2 && Array.isArray(s.unlocked)) {        // v2：角色全面免費，退還先前花在解鎖上的金幣
     const PRICY = ['xia', 'yingzhang', 'tk', 'moumou', 'laojin', 'nongfu'];
     for (const id of s.unlocked) s.coins = (s.coins || 0) + (PRICY.includes(id) ? 900 : 600);
@@ -81,6 +82,7 @@ function sanitize(s) {
   const f = fresh(), obj = (v) => v && typeof v === 'object' && !Array.isArray(v), int = (v, lo, hi) => Math.max(lo, Math.min(hi, Math.floor(+v) || 0));
   for (const k of ['talents', 'chars', 'gear', 'equip', 'evos', 'evoSel', 'cleared', 'settings', 'stats']) if (!obj(s[k])) s[k] = f[k];
   for (const k of ['subSel', 'unlocked']) if (!Array.isArray(s[k])) s[k] = [];
+  s.tut = int(s.tut, 0, 9); s.tour = int(s.tour, 0, 9); s.gk = int(s.gk, 0, 1 << 20); s.open = s.open ? 1 : 0;
   s.coins = int(s.coins, 0, 99999999); s.name = String(s.name || '').slice(0, 12);
   if (!CHARS[s.char]) s.char = 'tingge';
   const tl = {}; for (const t of TALENTS) if (s.talents[t.id]) tl[t.id] = int(s.talents[t.id], 0, t.max); s.talents = tl;
@@ -438,6 +440,14 @@ export const save = {
   // 結算：回傳這一場拿到的東西
   settle(res) {
     const d = this.data, st = STAGES[res.stage], diff = DIFFS[res.diff], won = res.state === 'won';
+    if (st.tut) {      // 新手教學：不算通關，只記下教過了；第一次完成給一點金幣與經驗
+      const first = won && !d.tut, coins = first ? 300 : 0, xp = first ? 40 : 0;
+      this.lastRes = { stage: res.stage, won, firstClear: first };
+      if (won) d.tut = Math.max(d.tut || 0, 1);
+      d.coins += coins; const ranksUp = xp ? this.addCharXp(res.myChar, xp) : 0;
+      this.write();
+      return { coins, xp, first, ranksUp, rank: this.rank(res.myChar), drops: [], newSubs: [], charms: [], mats: {} };
+    }
     const first = won && !st.wb && !((d.cleared[res.stage] || 0) > res.diff);
     this.lastRes = { stage: res.stage, won, firstClear: won && !d.cleared[res.stage] };      // 回選單時用來接劇情（不存檔）
     const b = this.bonusFor(res.myChar);
