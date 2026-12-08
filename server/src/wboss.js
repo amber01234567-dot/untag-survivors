@@ -64,6 +64,11 @@ export class WBoss extends DurableObject {
   async fetch(req) {
     const url = new URL(req.url), now = Date.now(), w = this.win(now), b = this.boss(now);
     const id = req.headers.get('x-player-id'), name = decodeURIComponent(req.headers.get('x-player-name') || '');
+    if (url.pathname === '/wb/rank') {      // 排行榜用（只有帳號服務會呼叫）：每週、總累計、上週前三。週依王出生的時間算
+      const wk = +url.searchParams.get('w') || 7 * 86400e3, ep = +url.searchParams.get('e') || 0, cur = Math.floor((now - ep) / wk), t0 = ep + cur * wk;
+      const q = (where, n, ...a) => this.sql(`SELECT d.id, MAX(d.name) AS name, SUM(d.dmg) AS v FROM wb_dmg d JOIN wb_boss b ON b.gen = d.gen ${where} GROUP BY d.id ORDER BY v DESC LIMIT ${n}`, ...a).map((r) => [r.id, r.name || '玩家', '', Math.round(r.v)]);
+      return Response.json({ week: q('WHERE b.born >= ?', 50, t0), all: q('', 50), last: q('WHERE b.born >= ? AND b.born < ?', 3, t0 - wk, t0) });
+    }
     if (url.pathname === '/wb') {      // 狀態：開放時段、王、前五名、我的傷害
       const me = id && this.dmg.get(id);
       return Response.json({ now, open: w.open, start: w.start, end: w.end, next: w.next, boss: this.pub(b), top: this.top(), n: this.ctx.getWebSockets().length, mine: me ? Math.round(me.dmg) : 0, rewards: id ? this.sql('SELECT COUNT(*) AS n FROM wb_dmg d JOIN wb_boss b ON b.gen = d.gen WHERE d.id = ? AND d.claimed = 0 AND b.killed IS NOT NULL', id)[0].n : 0 });

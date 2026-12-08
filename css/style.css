@@ -947,3 +947,38 @@ body.touch #chat .cbtn span { display: none; }
 .wboss .wbtop { display: flex; flex-wrap: wrap; gap: 6px 14px; } .wboss .wbtop b { color: #ffd9a0; }
 .wboss .wbbtns { display: flex; gap: 10px; }
 .wboss .wbgot { position: fixed; left: 50%; top: 50%; transform: translate(-50%,-50%); background: #151b2a; border: 2px solid #ffd23c; border-radius: 12px; padding: 18px 22px; z-index: 50; display: flex; flex-direction: column; gap: 6px; min-width: 260px; }
+/* ───────── 排行榜塔 ───────── */
+.rankp .rktabs { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 8px 16px 0; }
+.rankp .rktabs .btn.on { border-color: #ffd23c; color: #ffd23c; background: rgba(255,210,60,.1); }
+.rankp .rper { margin-left: auto; display: flex; gap: 4px; }
+.rankp .rbox { display: flex; gap: 14px; padding: 10px 16px 16px; min-height: 0; flex: 1; }
+.rankp .rmain { flex: 1; min-width: 0; display: flex; flex-direction: column; min-height: 0; }
+.rankp .rsub { font-size: 12px; color: #9fb2d8; margin-bottom: 6px; }
+.rankp .rlist { flex: 1; min-height: 0; max-height: calc(100vh - 210px); overflow-y: auto; border: 1px solid rgba(255,255,255,.08); border-radius: 8px; background: rgba(8,12,22,.55); }
+.rankp .rrow { display: flex; align-items: center; gap: 10px; padding: 6px 12px; border-bottom: 1px solid rgba(255,255,255,.05); cursor: pointer; }
+.rankp .rrow:hover { background: rgba(255,255,255,.04); }
+.rankp .rrow.top { background: linear-gradient(90deg, rgba(255,210,60,.1), transparent 60%); }
+.rankp .rrow.me { outline: 1px solid #2de2e6; outline-offset: -1px; }
+.rankp .rk { width: 30px; text-align: center; font-size: 18px; }
+.rankp .rk .rn { font-style: normal; font-size: 14px; color: #9fb2d8; }
+.rankp .rface { flex: none; display: inline-flex; width: 34px; height: 34px; border-radius: 50%; background: rgba(255,255,255,.06); align-items: center; justify-content: center; color: #667; }
+.rankp .rname { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; }
+.rankp .rv { color: #ffd9a0; font-size: 14px; text-align: right; }
+.rankp .rdiff { margin-left: 6px; font-size: 11px; padding: 1px 6px; border-radius: 8px; background: rgba(255,90,61,.18); color: #ffb36b; }
+.rankp .rttl { margin-left: 6px; font-size: 11px; color: #ffd23c; border: 1px solid rgba(255,210,60,.45); border-radius: 8px; padding: 0 6px; }
+.rankp .rcard { display: flex; gap: 14px; align-items: center; padding: 8px 16px 10px 52px; background: rgba(45,226,230,.06); border-bottom: 1px solid rgba(255,255,255,.06); font-size: 13px; line-height: 1.7; }
+.rankp .rcard b { font-size: 16px; }
+.rankp .rmine { margin-top: 8px; padding: 8px 12px; border-radius: 8px; background: rgba(45,226,230,.08); border: 1px solid rgba(45,226,230,.3); font-size: 13px; }
+.rankp .rmine b { color: #2de2e6; font-size: 16px; }
+.rankp .rside { width: 250px; flex: none; display: flex; flex-direction: column; gap: 8px; }
+.rankp .rsh { font-size: 13px; color: #ffd23c; letter-spacing: .1em; }
+.rankp .rlast { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 8px; background: rgba(255,210,60,.08); border: 1px solid rgba(255,210,60,.25); font-size: 13px; }
+.rankp .rlast span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rankp .rlast b { color: #ffd9a0; font-size: 12px; }
+.rankp .rnote { font-size: 12px; color: #9fb2d8; line-height: 1.6; }
+.rankp .rhall { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-bottom: 1px solid rgba(255,255,255,.06); }
+.rankp .rhall > i { font-style: normal; width: 36px; height: 36px; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: rgba(255,210,60,.15); color: #ffd23c; font-weight: 700; }
+.rankp .rhall .rteam { margin-left: auto; display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
+.rankp .rhall .rteam span { padding: 2px 10px; border-radius: 10px; background: rgba(255,255,255,.07); font-size: 13px; }
+@media (max-width: 760px) { .rankp .rbox { flex-direction: column; } .rankp .rside { width: auto; } .rankp .rlist { max-height: 55vh; } .rankp .rper { margin-left: 0; } }
+.rankp .rlast span.rface { flex: none; width: 34px; }

@@ -7,6 +7,7 @@ import { drawChar, charHeight, loadSet } from '../render/chibi.js';
 import { CHARS } from '../data/characters.js';
 import { LW as W, LH as H, BOUND, SPAWN, loadLobby, drawGround, sprites, drawSprite, drawFlat, drawShadows, drawLights, drawGrade, drawGlow, drawSigns, drawFountain, drawLeaves, dayPhase, facilityAt, blocked, nearFacility, drawMini } from './lobbymap.js';
 import { Life } from './lobbylife.js';
+import { rankInfo } from '../net/rank.js';
 
 // 表情（鍵盤 1～6）。伺服器只轉發這幾種
 export const EMOTES = ['👋', '❤️', '😂', '🎉', '👍', '😢'];
@@ -17,7 +18,7 @@ const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&l
 export class Plaza {
   constructor(app) { this.app = app; this.on = false; this.peers = new Map(); this.me = null; this.ws = null; this.sent = 0; }
   start(root, look) {
-    this.root = root; this.on = true; this.look = look; this.peers.clear(); this.retry = 0;
+    this.root = root; this.on = true; this.look = look; this.peers.clear(); this.retry = 0; rankInfo.load();
     this.cv = root.querySelector('#plazacv'); this.g = this.cv.getContext('2d'); this.log = root.querySelector('#plazalog'); this.inp = root.querySelector('#plazain'); this.stat = root.querySelector('#plazastat');
     this.me = { id: cloud.id, name: this.app.saveName(), x: SPAWN.x + (Math.random() - 0.5) * 300, y: SPAWN.y + (Math.random() - 0.5) * 100, dx: 0, dy: 0, face: 1, t: 0, look, say: '', sayT: 0 };
     this.lastSent = { dx: 0, dy: 0, at: 0 }; this.pend = false;
@@ -185,6 +186,8 @@ export class Plaza {
     const dist = Math.hypot(p.x - me.x, p.y - me.y), talk = p.sayT > 0 || p.emoT > 0;
     const na = mine || talk || !crowd ? 1 : Math.max(0, Math.min(1, (420 - dist) / 160));
     if (na > 0) { g.globalAlpha = na; g.font = '700 13px "Noto Sans TC", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'alphabetic'; g.lineWidth = 3; g.strokeStyle = 'rgba(0,0,0,.8)'; g.strokeText(p.name || '玩家', p.x, top); g.fillStyle = mine ? '#2de2e6' : '#e9eef5'; g.fillText(p.name || '玩家', p.x, top); g.globalAlpha = 1; }
+    const ttl = rankInfo.titles(p.id)[0];      // 上週排行榜前三的稱號
+    if (ttl && na > 0) { g.globalAlpha = na; g.font = '700 11px "Noto Sans TC", sans-serif'; g.textAlign = 'center'; g.lineWidth = 3; g.strokeStyle = 'rgba(0,0,0,.85)'; g.strokeText('♛ ' + ttl, p.x, top - 16); g.fillStyle = '#ffd23c'; g.fillText('♛ ' + ttl, p.x, top - 16); g.globalAlpha = 1; }
     if (p.emoT > 0 && p.emo) {
       const k = 2.6 - p.emoT, s = k < 0.2 ? k / 0.2 * 1.25 : k < 0.35 ? 1.25 - (k - 0.2) / 0.15 * 0.25 : 1, y = top - (p.sayT > 0 ? 64 : 22) - Math.min(8, k * 20);
       g.globalAlpha = Math.min(1, p.emoT * 2); g.fillStyle = 'rgba(255,255,255,.95)'; g.beginPath(); g.arc(p.x, y, 19 * s, 0, 6.283); g.fill();

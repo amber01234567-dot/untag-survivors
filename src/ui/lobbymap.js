@@ -15,7 +15,7 @@ export const FAC = [
   { id: 'command', name: '戰況指揮所', x: 1560, y: 560, w: 480, cw: 0.85, cd: 170, act: 'command', icon: '⚑' },
   { id: 'portal', name: '出擊傳送門', x: 2400, y: 590, w: 380, cw: 0.8, cd: 140, act: 'world', icon: '⚔' },
   { id: 'board', name: '組隊告示板', x: 3180, y: 560, w: 290, cw: 0.9, cd: 50, act: 'party', icon: '☰' },
-  { id: 'rank', name: '排行榜塔', x: 3780, y: 600, w: 190, cw: 0.55, cd: 50, icon: '♛' },
+  { id: 'rank', name: '排行榜塔', x: 3780, y: 600, w: 190, cw: 0.55, cd: 50, act: 'rank', icon: '♛' },
   { id: 'forge', img: 'workshop', name: '工坊（角色・裝備）', x: 520, y: 1080, w: 430, cw: 0.9, cd: 140, act: 'loadout', icon: '⚒' },
   { id: 'gacha', name: '轉蛋屋', x: 1230, y: 1060, w: 370, cw: 0.9, cd: 120, act: 'gacha', icon: '◎' },
   { id: 'shop', img: 'store', name: '商店', x: 560, y: 1780, w: 400, cw: 0.9, cd: 130, act: 'shop', icon: '⚗' },

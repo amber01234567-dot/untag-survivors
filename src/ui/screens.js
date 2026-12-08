@@ -7,6 +7,7 @@ import { BRANCHES, BRANCH_MAX, SKILL_REQ, branchPoints, nodeOpen as brOpen } fro
 import { Plaza, EMOTES as EMO } from './plaza.js';
 import { world } from '../net/world.js';
 import { wbInfo } from '../net/wbnet.js';
+import { rankInfo } from '../net/rank.js';
 import { itemName } from '../data/equip.js';
 import '../data/wboss.js';
 import { TRAINING_ID, HORDE_ID } from '../data/chapters.js';
@@ -101,6 +102,7 @@ export class Screens {
     if (name === 'home') startLogoFire(this.el);
     if (!this.wbRe) clearInterval(this.wbT);
     if (name === 'wboss' && !this.wbRe) { wbInfo.load(true).then(() => { if (this.cur === 'wboss') this.refresh(); }); this.wbT = setInterval(() => { if (this.cur !== 'wboss') return clearInterval(this.wbT); const w = wbInfo.st; if (!w || Date.now() - wbInfo.at > 15e3) { if (!this.wbBusy) { this.wbBusy = 1; wbInfo.load().then(() => { if (this.cur === 'wboss' && wbInfo.st && wbInfo.st !== w) this.refresh(); }).finally(() => { this.wbBusy = 0; }); } return; } const was = this.wbOpen, s = this.el.querySelector('.wbstate'); if (was !== (w.open && wbInfo.now() < w.end) || (!w.open && wbInfo.now() >= w.next)) { wbInfo.load(true).then(() => this.cur === 'wboss' && this.refresh()); return; } if (s) s.innerHTML = this.wbState(); }, 1000); }
+    if (name === 'rank') { const was = rankInfo.st; rankInfo.load().then((st) => { if (this.cur === 'rank' && st && st !== was) this.refresh(); }); }      // 只有拿到新資料才重畫（重畫會再進來這裡）
     if (name === 'world' || name === 'region' || name === 'command') { world.onChange = () => { if (['world', 'region', 'command'].includes(this.cur)) this.refresh(); }; world.load(); }
   }
   refresh() { if (this.cur) { const sc = this.el.querySelector('.scroll'); const y = sc ? sc.scrollTop : 0; this.wbRe = this.cur === 'wboss'; try { this.show(this.cur); } finally { this.wbRe = false; } const s2 = this.el.querySelector('.scroll'); if (s2) s2.scrollTop = y; } }
@@ -114,6 +116,7 @@ export class Screens {
     if (a === 'shop') { this.back = 'plaza'; this.show('shop'); return; }
     if (a === 'command') { this.back = 'plaza'; this.cmdBack = null; this.show('command'); return; }
     if (a === 'wboss') { this.back = 'plaza'; this.show('wboss'); return; }
+    if (a === 'rank') { this.back = 'plaza'; this.show('rank'); return; }
   }
   async act(a, v) {
     const app = this.app, ses = app.session;
@@ -130,6 +133,9 @@ export class Screens {
         case 'rsel': this.rsel = v; this.rclear = false; this.refresh(); break;
         case 'rclear': this.rclear = !this.rclear; this.refresh(); break;
         case 'cmd': this.cmdBack = this.cur; this.show('command'); break;
+        case 'rtab': this.rtab = v; this.rpick = null; this.refresh(); break;
+        case 'rper': this.rper = v; this.rpick = null; this.refresh(); break;
+        case 'rpick': this.rpick = this.rpick === v ? null : v; this.refresh(); break;
         case 'wbgo': { const w = wbInfo.st; if (!w || !w.open) { this.app.toast('戰場還沒開放'); break; } if (w.boss.killed) { this.app.toast('這個時段的世界王已經被打倒了'); break; } this.app.startWB(); break; }
         case 'wbclaim': { const list = await wbInfo.claim(); if (!list.length) { this.app.toast('沒有可以領的獎勵'); break; } const r = save.wbClaim(list); this.wbGot = { list, r }; wbInfo.load(true).then(() => this.cur === 'wboss' && this.refresh()); this.refresh(); break; }
         case 'wbok': this.wbGot = null; this.refresh(); break;
@@ -245,7 +251,7 @@ export class Screens {
     const tabs = chOf(serId).map((c) => `<button class="rtab ${c.id === this.tab ? 'on' : ''}" data-a="tab" data-v="${c.id}" ${nodeOpen(c.nodes[0].id, cleared) ? '' : 'disabled'}><i>第 ${c.id} 章</i>${c.name}</button>`).join('');
     // 每一章有自己的主視覺（assets/ui/chapter/c<章>.jpg）；圖還沒載到時底下墊著系列主視覺
     const chArt = `background-image:linear-gradient(180deg,rgba(6,8,13,.2),rgba(6,8,13,.72)),url(assets/ui/chapter/c${ch.id}.jpg),url(assets/ui/series/s${serId}.jpg)`;
-    const route = `<div class="route" style="${chArt}"><div class="rtabs">${tabs}</div><svg>${roads}</svg>${nodes}<div class="intro">${ch.intro}</div></div>`;
+    const route = `<div class="route" style="${chArt}"><div class="rktabs">${tabs}</div><svg>${roads}</svg>${nodes}<div class="intro">${ch.intro}</div></div>`;
     if (!this.mapZoom) {
       const marks = SERIES.map((x) => { const [n, t] = prog(x.id), un = open(x.id), [mx, my] = SER_POS[x.id] || [50, 50];
         return `<button class="wmark ${un ? '' : 'locked'} ${x.id === serId ? 'cur' : ''}" style="left:${mx}%;top:${my}%;--c:${col(x)}" data-a="wzoom" data-v="${x.id}" ${un ? '' : 'disabled'}>
@@ -664,6 +670,43 @@ export class Screens {
       <div class="topbar"><button class="btn small ghost" data-a="back">← 返回</button><div class="title">⚑ 戰況指揮所</div><div class="dim" style="font-size:12px">全服一起把世界拿回來。前線：區域${CN[W.front - 1]}・${nextTxt}</div><div class="sp"></div>${IS_TEST ? '<button class="btn small" data-a="wgo">打開世界地圖</button>' : ''}</div>
       <div class="cmhelp">在開放中的區域通關就會替那區加全服進度（首領關加得多、難度越高越多；同一天在同一區打越多，之後加得越少）。進度條滿了，區域首領才能挑戰；第一支打倒它的隊伍刻名紀念碑。前線那一區被攻克後，下一區開放（最快每週一區）。</div>
       <div class="cmlist scroll">${rows}</div></div>`;
+  }
+  // ───────── 排行榜塔 ─────────
+  rank() {
+    const R = rankInfo.st, top = '<div class="topbar"><button class="btn small ghost" data-a="back">← 返回</button><div class="title">♛ 排行榜塔</div></div>';
+    if (!R) return `<div class="page">${top}<div class="panel" style="margin:20px;padding:20px">${cloud.on ? '正在讀取排行榜…' : '離線中，連上伺服器才能看排行榜'}</div></div>`;
+    const tab = this.rtab || 'wb', per = this.rper || 'week', me = R.me || {}, myId = me.id || cloud.id;
+    const TABS = [['wb', '☠ 世界王傷害'], ['prog', '⚔ 主線進度'], ['lv', '★ 角色等級'], ['kills', '✖ 擊殺'], ['hall', '⚑ 攻克名人堂']];
+    const progTxt = (v) => { const [id, d] = String(v).split(':'), st = STAGES[id], m = /^R(\d+)-(\d+)$/.exec(id || ''); if (!m) return esc(v); return `區域${CN[+m[1] - 1]}・第 ${m[2]} 關${st ? `「${esc(st.name)}」` : ''}<span class="rdiff">${(DIFFS[(+d || 1) - 1] || DIFFS[0]).name}</span>`; };
+    const val = { wb: (v) => Math.round(v).toLocaleString(), prog: progTxt, lv: (v) => 'Lv ' + v, kills: (v) => (+v).toLocaleString() }[tab === 'hall' ? 'wb' : tab];
+    const weekly = tab === 'wb' || tab === 'kills';
+    let list = [], last = [], mine = null, unit = '';
+    if (tab === 'wb') { list = per === 'week' ? R.wb.week : R.wb.all; last = R.wb.last || []; unit = '對世界王造成的傷害'; }
+    if (tab === 'prog') { list = R.prog; mine = me.prog; unit = '打到最遠的主線關卡（同關看難度）'; }
+    if (tab === 'lv') { list = R.lv; mine = me.lv; unit = '自己最高等級的角色'; }
+    if (tab === 'kills') { list = per === 'week' ? R.kweek : R.kills; last = R.klast || []; mine = me && (per === 'week' ? me.kweek : me.kills); unit = per === 'week' ? '本週打倒的敵人數' : '累計打倒的敵人數'; }
+    if (tab === 'wb' && myId) { const i = (list || []).findIndex((r) => r[0] === myId); mine = i >= 0 ? [i + 1, list[i][3]] : null; }
+    const medal = (i) => ['🥇', '🥈', '🥉'][i] || `<i class="rn">${i + 1}</i>`;
+    const face = (look) => { const [c, set] = String(look || '').split('|'); return CHARS[c] ? `<i data-p="${c}" data-s="34" data-set="${esc(set || '')}"></i>` : '<span class="rface">?</span>'; };
+    const ttl = (id) => rankInfo.titles(id).map((t) => `<span class="rttl">♛ ${esc(t)}</span>`).join('');
+    const row = (r, i) => {
+      const [id, name, look, v] = r, pick = this.rpick === id, [c, set] = String(look || '').split('|');
+      return `<div class="rrow${id === myId ? ' me' : ''}${i < 3 ? ' top' : ''}" data-a="rpick" data-v="${esc(id)}"><b class="rk">${medal(i)}</b>${face(look)}<span class="rname">${esc(name)}${ttl(id)}</span><b class="rv">${val(v)}</b></div>
+        ${pick ? `<div class="rcard">${CHARS[c] ? `<i data-p="${c}" data-s="120" data-set="${esc(set || '')}"></i>` : ''}<div><b>${esc(name)}</b><div class="dim">${CHARS[c] ? `目前使用：${esc(CHARS[c].name)}` : '還沒有角色資料'}</div>${ttl(id) ? `<div>${ttl(id)}</div>` : ''}</div></div>` : ''}`;
+    };
+    let body;
+    if (tab === 'hall') {
+      body = R.hall.length ? R.hall.map((h) => { const reg = REGIONS.find((x) => x.id === h.region); return `<div class="rhall"><i>${h.region}</i><div><b>區域${CN[h.region - 1]}${reg ? `・${esc(reg.name)}` : ''}</b><div class="dim">首次攻克 ${fmtDate(h.at)}</div></div><div class="rteam">${h.team.map((n) => `<span>${esc(n)}</span>`).join('')}</div></div>`; }).join('')
+        : '<div class="dim" style="padding:20px">還沒有任何區域被攻克。全服進度條滿了之後，第一支打倒區域首領的隊伍會永久刻在這裡。</div>';
+    } else body = (list || []).length ? list.map(row).join('') : '<div class="dim" style="padding:20px">還沒有人上榜，現在就是搶第一的好機會</div>';
+    const left = Math.max(0, R.weekEnd - Date.now());
+    const side = weekly ? `<div class="rside"><div class="rsh">上週前三名</div>${last.length ? last.map((r, i) => `<div class="rlast">${medal(i)} ${face(r[2])}<span>${esc(r[1])}</span><b>${val(r[3])}</b></div>`).join('') : '<div class="dim">上週沒有紀錄</div>'}
+        <div class="rnote">每週一 00:00 重新計算（本週還剩 ${fmtLeft(left)}）。週榜前三名會拿到一週的稱號，顯示在大廳頭上。</div></div>` : '';
+    const my = tab === 'hall' ? '' : `<div class="rmine">我：${mine && mine[0] ? `第 <b>${mine[0]}</b> 名・${val(mine[1])}` : (tab === 'wb' ? '前 50 名外，或還沒有傷害紀錄' : '還沒有紀錄（打完一關存檔後就會上榜）')}</div>`;
+    return `<div class="page rankp">${top}
+      <div class="rktabs">${TABS.map(([k, n]) => `<button class="btn small${k === tab ? ' on' : ''}" data-a="rtab" data-v="${k}">${n}</button>`).join('')}
+        ${weekly ? `<span class="rper">${[['week', '本週'], ['all', '總累計']].map(([k, n]) => `<button class="btn small${k === per ? ' on' : ''}" data-a="rper" data-v="${k}">${n}</button>`).join('')}</span>` : ''}</div>
+      <div class="rbox"><div class="rmain"><div class="rsub">${tab === 'hall' ? '每個區域第一支打倒區域首領的隊伍' : unit + '・前 50 名・每分鐘更新'}</div><div class="rlist scroll">${body}</div>${my}</div>${side}</div></div>`;
   }
   // ───────── 世界王戰場入口 ─────────
   wboss() {
