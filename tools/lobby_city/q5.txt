@@ -1,0 +1,10 @@
+c_command|c|
+c_rank|c|
+c_supply|c|
+c_guild|c|
+c_memorial|c|The memorial base is built but the tower fragment is still wrapped in tarp and ropes with a small crane.
+c_post|c|
+c_stage|c|The stage platform is half-assembled pallets and a bare truss.
+c_arena|c|The court is half painted, fence posts without the mesh yet, rolls of fence mesh lying around. Floor stays FLAT and walkable.
+c_dock|c|Only half of the planks are laid, the rest is bare frame with planks stacked. FLAT pier, transparent water area.
+c_stalls|c|Only bare wooden frames of the stalls with canopies still folded on the ground.

@@ -1,12 +1,12 @@
-// 據點大廳：大樹聚落。可以走動、看到其他玩家、聊天，走到設施前按 E（手機點按鈕）使用設施。
-// 省伺服器用量：位置只在改變方向 / 停下時送出，而且最快每 0.6 秒一次；其他人的位置由各自畫面依方向推算。
+// 據點大廳：城市祕密據點。可以走動、看到其他玩家、聊天，走到設施前按 E（手機點按鈕）使用設施。
+// 省伺服器用量：位置只在改變方向 / 停下時送出，而且最快每 2 秒一次；其他人的位置由各自畫面依方向推算（含碰撞），收到新位置再平滑修正。
 import { SERVER } from '../core/config.js';
 import { cloud } from '../net/cloud.js';
 import { drawChar, charHeight, loadSet } from '../render/chibi.js';
 import { CHARS } from '../data/characters.js';
-import { LW as W, LH as H, BOUND, SPAWN, loadLobby, drawGround, sprites, drawSprite, drawFlat, blocked, nearFacility, drawMini } from './lobbymap.js';
+import { LW as W, LH as H, BOUND, SPAWN, loadLobby, drawGround, sprites, drawSprite, drawFlat, drawShadows, drawLights, drawGrade, blocked, nearFacility, drawMini } from './lobbymap.js';
 
-const SPEED = 260, SEND_GAP = 600;
+const SPEED = 260, SEND_GAP = 2000;      // 免費額度：50 人測試約每人每分鐘 11 則（含聊天）
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 export class Plaza {
@@ -51,11 +51,11 @@ export class Plaza {
     if (m.t === 'hello') { this.peers.clear(); for (const p of m.peers) this.addPeer(p, now); this.sendMove(true); this.count(); }
     else if (m.t === 'join') { this.addPeer(m.p, now); this.sys(`${m.p.name || '玩家'} 進入大廳`); this.count(); }
     else if (m.t === 'leave') { const p = this.peers.get(m.id); if (p) { this.sys(`${p.name || '玩家'} 離開了`); this.peers.delete(m.id); this.count(); } }
-    else if (m.t === 'mv') { const p = this.peers.get(m.id); if (p) { p.tx = m.x; p.ty = m.y; p.dx = m.dx; p.dy = m.dy; p.at = now; if (Math.abs(m.dx) > 0.15) p.face = m.dx > 0 ? 1 : -1; } }
+    else if (m.t === 'mv') { const p = this.peers.get(m.id); if (p) { p.sx = m.x; p.sy = m.y; p.dx = m.dx; p.dy = m.dy; p.at = now; if (Math.abs(m.dx) > 0.15) p.face = m.dx > 0 ? 1 : -1; } }
     else if (m.t === 'say') { const p = m.id === this.me.id ? this.me : this.peers.get(m.id); if (p) { p.say = m.text; p.sayT = 4.5; this.line(p.name || '玩家', m.text, p === this.me); } }
   }
   loadLook(look) { const [c, set] = String(look || '').split('|'); if (set && CHARS[c]) loadSet(c, set); }
-  addPeer(p, now) { if (p.id === this.me.id) return; this.loadLook(p.look); this.peers.set(p.id, { id: p.id, name: p.name, x: p.x, y: p.y, tx: p.x, ty: p.y, dx: p.dx || 0, dy: p.dy || 0, at: now, face: 1, t: Math.random() * 9, look: p.look || '', say: '', sayT: 0 }); }
+  addPeer(p, now) { if (p.id === this.me.id) return; this.loadLook(p.look); this.peers.set(p.id, { id: p.id, name: p.name, x: p.x, y: p.y, sx: p.x, sy: p.y, dx: p.dx || 0, dy: p.dy || 0, at: now, face: 1, t: Math.random() * 9, look: p.look || '', say: '', sayT: 0 }); }
   count() { this.setStat(`大廳：${this.peers.size + 1} 人`); }
   line(name, text, mine) { const d = document.createElement('div'); d.innerHTML = `<b${mine ? ' class="me"' : ''}>${esc(name)}</b> ${esc(text)}`; this.log.appendChild(d); while (this.log.children.length > 40) this.log.firstChild.remove(); this.log.scrollTop = 1e6; }
   sys(text) { const d = document.createElement('div'); d.className = 'sys'; d.textContent = text; this.log.appendChild(d); while (this.log.children.length > 40) this.log.firstChild.remove(); this.log.scrollTop = 1e6; }
@@ -82,11 +82,11 @@ export class Plaza {
     else if (this.pend && now - this.lastSent.at >= SEND_GAP) this.sendMove(false);
     me.t += dt; if (me.sayT > 0) me.sayT -= dt;
     for (const p of this.peers.values()) {
-      // 依最後回報的位置與方向推算目前位置，再平滑靠過去
-      const el = Math.min(1.2, (now - p.at) / 1000);      // 超過 1.2 秒沒更新就不再往前推，避免斷線的人一直走
-      const ex = Math.max(BOUND.x0, Math.min(BOUND.x1, p.tx + p.dx * SPEED * el)), ey = Math.max(BOUND.y0, Math.min(BOUND.y1, p.ty + p.dy * SPEED * el));
-      const k = Math.min(1, dt * 10); p.x += (ex - p.x) * k; p.y += (ey - p.y) * k;
-      p.moving = (Math.abs(p.dx) + Math.abs(p.dy) > 0.1) && el < 1.2;
+      // 依最後回報的位置與方向往前推算（跟自己一樣會被建築擋住），畫面上的位置再平滑靠過去
+      const el = (now - p.at) / 1000, go = el < 12;      // 超過 12 秒沒消息就停下，避免斷線的人一直走
+      if (go && (p.dx || p.dy)) { const nx = p.sx + p.dx * SPEED * dt, ny = p.sy + p.dy * SPEED * dt; if (!blocked(nx, p.sy)) p.sx = nx; if (!blocked(p.sx, ny)) p.sy = ny; }
+      const k = Math.min(1, dt * 6); p.x += (p.sx - p.x) * k; p.y += (p.sy - p.y) * k;
+      p.moving = go && (Math.abs(p.dx) + Math.abs(p.dy) > 0.1);
       p.t += dt; if (p.sayT > 0) p.sayT -= dt;
     }
   }
@@ -100,8 +100,13 @@ export class Plaza {
     drawGround(g, cx - vw / 2, cy - vh / 2, vw, vh, t);
     drawFlat(g, this.L);
     const vx0 = cx - vw / 2 - 600, vx1 = cx + vw / 2 + 600, vy0 = cy - vh / 2 - 100, vy1 = cy + vh / 2 + 900;
+    drawShadows(g, this.L, vx0, vx1, vy0, vy1);
+    for (const p of [...this.peers.values(), me]) { g.fillStyle = 'rgba(26,20,48,.28)'; g.beginPath(); g.ellipse(p.x + 10, p.y + 2, 24, 8, -0.2, 0, 6.283); g.fill(); }
     const all = [...this.peers.values(), me].map((p) => ({ p, y: p.y })).concat(this.L.filter((s) => !s.flat && s.x > vx0 && s.x < vx1 && s.y + (s.oy || 0) > vy0 && s.y + (s.oy || 0) < vy1)).sort((a, b) => a.y - b.y);
     for (const o of all) { if (o.p) this.drawOne(g, o.p, t, o.p === me); else drawSprite(g, o, me); }
+    drawLights(g, vx0, vx1, vy0 - 300, vy1, t);
+    g.setTransform(dpr, 0, 0, dpr, 0, 0); drawGrade(g, cw, ch);
+    g.setTransform(dpr * sc, 0, 0, dpr * sc, 0, 0); g.translate(vw / 2 - cx, vh / 2 - cy);
     if (this.fac) this.drawPrompt(g, this.fac, t);
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     const mw = Math.min(220, cw * 0.28); drawMini(g, cw - mw - 12, 54, mw, me, this.peers.values());
@@ -120,7 +125,6 @@ export class Plaza {
   }
   drawOne(g, p, t, mine) {
     const [charId, set] = String(p.look || '').split('|'), id = CHARS[charId] ? charId : 'tingge', moving = mine ? (Math.abs(p.dx) + Math.abs(p.dy) > 0.1) : p.moving;
-    g.fillStyle = 'rgba(0,0,0,.35)'; g.beginPath(); g.ellipse(p.x, p.y + 2, 20, 7, 0, 0, 6.283); g.fill();
     g.save(); g.translate(p.x, p.y); drawChar(g, id, { t: p.t, moving, atk: 0, aim: 0, flip: p.face < 0, set: set || '-' }); g.restore();
     const top = p.y - charHeight(id) * 1.15 - 14;
     g.font = '700 13px "Noto Sans TC", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'alphabetic'; g.lineWidth = 3; g.strokeStyle = 'rgba(0,0,0,.8)'; g.strokeText(p.name || '玩家', p.x, top); g.fillStyle = mine ? '#2de2e6' : '#e9eef5'; g.fillText(p.name || '玩家', p.x, top);

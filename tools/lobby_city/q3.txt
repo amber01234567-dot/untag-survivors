@@ -1,0 +1,6 @@
+streettree|s|one medium city street TREE about 7 m tall with a round full leafy canopy and a visible trunk, growing from a small square tree grate in the pavement, no planter box.
+hedge|s|a long low rectangular concrete PLANTER box about 3 m long filled with a trimmed green HEDGE and a few small flowers.
+trash|s|a small set of city RECYCLING BINS: three colour-coded bins (blue, green, grey) about 1 m tall side by side, one with a sticker.
+gate|s|the HIDEOUT GATE: a city ALLEY ENTRANCE ARCH about 7 m wide: two brick pillars with a steel arch sign on top showing the word 'LUHAI', festoon lights, a rolled-up shutter, a few potted plants and graffiti of a torn barcode. Open, players walk through it.
+rowA|s|the BACK BOUNDARY of the hideout: a wide row of THREE-storey old city apartment buildings side by side (about 20 m wide in total) with balconies, laundry lines, AC units, plants, shutters and a few lit windows; a long simple facade that can be repeated side by side as a backdrop.
+rowB|s|the BACK BOUNDARY of the hideout: a wide row of old WAREHOUSE and shophouse facades about 20 m wide, two to three storeys, closed rusty shutters, murals of cats and stars, fire escapes, vines, a water tower on the roof; a long backdrop that can be repeated side by side.

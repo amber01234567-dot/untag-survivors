@@ -1,0 +1,6 @@
+containers|s|a stack of old SHIPPING CONTAINERS used as a boundary wall: three containers (teal, rust-red, cream) about 6 m long, two at the bottom and one on top, with graffiti of hearts and stars, a ladder and some vines.
+fence|s|a straight section of a tall green CHAIN-LINK FENCE about 6 m long and 2.5 m tall on concrete footings, with vines and a few colourful ribbons, seen from the front.
+grass|t|a city PARK LAWN: short healthy green grass with subtle variation, a few tiny clovers and daisies, no paths.
+water|t|a calm city CANAL WATER surface: muted teal-blue water with soft cel-shaded ripples and light highlights, no objects.
+mural|s|a freestanding painted CONCRETE WALL panel about 6 m wide and 3 m tall with a bright friendly MURAL of chibi animal heroes tearing off barcode tags under a sunrise, colourful but in the game's muted cel-shaded style.
+busstop|s|a city BUS STOP shelter about 4 m wide with a bench, a glass back panel with a poster of a cat, and a route sign pole; converted into a rest spot with a cushion and a potted plant.

@@ -1,10 +1,10 @@
-// 大廳房間（原型）：一個房間一個 Durable Object，最多 30 人。
+// 大廳房間：一個房間一個 Durable Object，最多 100 人（超過的之後由分流處理）。
 // 省用量的做法：
 //   1. 用 WebSocket 休眠（沒人講話時物件不佔運算時間）
 //   2. 位置只在「改變方向 / 停下」時回報，其餘由各自畫面推算
 //   3. 聊天有頻率限制
 import { DurableObject } from 'cloudflare:workers';
-const MAX = 30;
+const MAX = 100;
 export class Lobby extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
@@ -21,7 +21,7 @@ export class Lobby extends DurableObject {
     for (const old of this.peers()) if (this.info(old).id === id) { try { old.close(4001, 'replaced'); } catch (e) { /* 同帳號重複連線：踢掉舊的 */ } }
     const pair = new WebSocketPair();
     this.ctx.acceptWebSocket(pair[1]);
-    const me = { id, name, x: 2250 + Math.floor(Math.random() * 300), y: 1770 + Math.floor(Math.random() * 100), dx: 0, dy: 0, look: (url.searchParams.get('look') || '').replace(/[^a-z0-9_|]/gi, '').slice(0, 40), t: Date.now(), cn: 4, ct: Date.now() };
+    const me = { id, name, x: 2300 + Math.floor(Math.random() * 200), y: 1790 + Math.floor(Math.random() * 80), dx: 0, dy: 0, look: (url.searchParams.get('look') || '').replace(/[^a-z0-9_|]/gi, '').slice(0, 40), t: Date.now(), cn: 4, ct: Date.now() };
     pair[1].serializeAttachment(me);
     pair[1].send(JSON.stringify({ t: 'hello', you: id, now: Date.now(), peers: this.peers().filter((w) => w !== pair[1]).map((w) => { const p = this.info(w); return { id: p.id, name: p.name, x: p.x, y: p.y, dx: p.dx, dy: p.dy, look: p.look, t: p.t }; }) }));
     this.cast({ t: 'join', p: { id, name, x: me.x, y: me.y, dx: 0, dy: 0, look: me.look, t: me.t } }, pair[1]);
@@ -32,7 +32,7 @@ export class Lobby extends DurableObject {
     let m; try { m = JSON.parse(raw); } catch (e) { return; }
     const me = this.info(ws), now = Date.now();
     if (m.t === 'mv') {            // { t:'mv', x, y, dx, dy }：改變移動方向時送一次
-      if (now - (me.mt || 0) < 250) return;      // 防洪：太密集的直接丟掉
+      if (now - (me.mt || 0) < 400) return;      // 防洪：太密集的直接丟掉
       me.mt = now;
       me.x = Math.max(0, Math.min(6000, +m.x || 0)); me.y = Math.max(0, Math.min(6000, +m.y || 0));
       me.dx = Math.max(-1, Math.min(1, +m.dx || 0)); me.dy = Math.max(-1, Math.min(1, +m.dy || 0)); me.t = now;
