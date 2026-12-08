@@ -12,6 +12,7 @@
 const REGIONS = 10, FIRST_OPEN = 3;
 const GOAL_PTS = { survive: 1, hunt: 1.5, boss: 2, final: 3 };
 const DIFF_MUL = [1, 1.3, 1.6];
+const DON = { pts: 0.6, ptsCap: 0.5, weak: 0.01, weakMax: 0.3, perDay: 5 };      // 跟 src/data/supply.js 的 DONATE 一致
 const NAMES = ['', '下城區', '區域二', '區域三', '區域四', '區域五', '區域六', '區域七', '區域八', '區域九', '區域十'];
 
 export class World {
@@ -23,6 +24,8 @@ export class World {
       : { gap: 7 * 86400e3, day: 86400e3, need: 400, clearGapSec: 60 };
     const sql = ctx.storage.sql;
     sql.exec(`CREATE TABLE IF NOT EXISTS world_region (id INTEGER PRIMARY KEY, opened INTEGER NOT NULL, pts REAL NOT NULL DEFAULT 0, mile INTEGER NOT NULL DEFAULT 0, conquered INTEGER, team TEXT)`);
+    try { sql.exec('ALTER TABLE world_region ADD COLUMN sup INTEGER NOT NULL DEFAULT 0'); } catch (e) { /* 已經有了 */ }
+    sql.exec(`CREATE TABLE IF NOT EXISTS world_don (id TEXT PRIMARY KEY, day INTEGER NOT NULL, n INTEGER NOT NULL)`);
     sql.exec(`CREATE TABLE IF NOT EXISTS world_contrib (region INTEGER NOT NULL, id TEXT NOT NULL, name TEXT NOT NULL, total REAL NOT NULL, day INTEGER NOT NULL, today REAL NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (region, id))`);
   }
   rows() { return this.ctx.storage.sql.exec('SELECT * FROM world_region ORDER BY id').toArray(); }
@@ -46,7 +49,7 @@ export class World {
       now, gap: this.cfg.gap, front: front.id, total: REGIONS,
       nextAt: front.id < REGIONS ? last + this.cfg.gap : null,      // 最快什麼時候能開下一區（還要前線那區被攻克）
       regions: rs.map((r) => ({
-        id: r.id, opened: r.opened, pts: Math.round(r.pts * 10) / 10, need: this.need(r, now), conquered: r.conquered || null, team: r.team ? JSON.parse(r.team) : [],
+        id: r.id, opened: r.opened, pts: Math.round(r.pts * 10) / 10, need: this.need(r, now), conquered: r.conquered || null, team: r.team ? JSON.parse(r.team) : [], sup: r.sup | 0, weak: this.weak(r),
         top: sql.exec('SELECT name, total FROM world_contrib WHERE region = ? ORDER BY total DESC LIMIT 5', r.id).toArray().map((c) => ({ name: c.name, pts: Math.round(c.total * 10) / 10 })),
       })),
     };
@@ -64,6 +67,27 @@ export class World {
     sql.exec('UPDATE world_region SET pts = ?, mile = ? WHERE id = ?', pts, Math.max(mile, r.mile), id);
     if (mile > r.mile) this.news(mile === 100 ? `${NAMES[id]}的全服進度滿了！區域首領現在可以挑戰` : `${NAMES[id]}的全服進度到 ${mile}%`, mile === 100 ? 'full' : 'mile');
     return { ok: true, added: Math.round(add * 10) / 10, pts: Math.round(pts * 10) / 10, need };
+  }
+  // 第 11 項：捐補給給前線。每個補給加一點全服進度（跟通關一樣記在貢獻裡）、並削弱這區的區域首領（最多 −30% 血量）。
+  // 每人每天最多捐 5 個（補給在玩家存檔裡，伺服器驗不到，所以靠每日上限擋灌水）
+  weak(r) { return Math.min(DON.weakMax, (r.sup | 0) * (this.env && this.env.WORLD_FAST ? 0.05 : DON.weak)); }
+  donate(me, body, now) {
+    const rs = this.tick(now), id = body.region | 0, r = rs.find((x) => x.id === id), sql = this.ctx.storage.sql;
+    if (!r) return { ok: false, error: 'not_open' };
+    if (r.conquered) return { ok: false, error: 'conquered' };
+    if (!/^[a-z0-9_]{1,12}$/.test(String(body.sup || ''))) return { ok: false, error: 'bad_sup' };
+    const day = Math.floor(now / this.cfg.day), d = sql.exec('SELECT * FROM world_don WHERE id = ?', me.id).toArray()[0], n = d && d.day === day ? d.n : 0;
+    if (n >= DON.perDay) return { ok: false, error: 'daily_limit', left: 0 };
+    sql.exec('INSERT OR REPLACE INTO world_don (id, day, n) VALUES (?, ?, ?)', me.id, day, n + 1);
+    const c = sql.exec('SELECT * FROM world_contrib WHERE region = ? AND id = ?', id, me.id).toArray()[0], cd = Math.floor(now / this.cfg.day), today = c && c.day === cd ? c.today : 0;
+    sql.exec('INSERT OR REPLACE INTO world_contrib (region, id, name, total, day, today, at) VALUES (?, ?, ?, ?, ?, ?, ?)', id, me.id, me.name || '玩家', (c ? c.total : 0) + add, cd, today + add, now);
+    const need0 = this.need(r, now), add = (r.sup | 0) * DON.pts < need0 * DON.ptsCap ? DON.pts : 0;      // 捐贈最多只能推滿進度條的一半，其餘要靠打關卡
+    const pts = r.pts + add, need = need0, pct = Math.min(100, Math.floor(pts / need * 100)), mile = [25, 50, 75, 100].filter((m) => pct >= m).pop() || 0;
+    sql.exec('UPDATE world_region SET pts = ?, mile = ?, sup = sup + 1 WHERE id = ?', pts, Math.max(mile, r.mile), id);
+    if (mile > r.mile) this.news(mile === 100 ? `${NAMES[id]}的全服進度滿了！區域首領現在可以挑戰` : `${NAMES[id]}的全服進度到 ${mile}%`, mile === 100 ? 'full' : 'mile');
+    const sup = (r.sup | 0) + 1;
+    if (sup % 25 === 0) this.news(`大家已經捐了 ${sup} 份補給給${NAMES[id]}的前線，區域首領變弱了！`, 'mile');
+    return { ok: true, added: add, left: DON.perDay - n - 1, sup, weak: this.weak({ sup }), pts: Math.round(pts * 10) / 10, need };
   }
   // 打倒區域首領：進度條要先滿。第一個回報的人算首次攻克，兩分鐘內同隊的隊友回報也一起刻名（最多 4 人）
   conquer(me, body, now) {

@@ -7,7 +7,7 @@ import { EL, EL_IDS, FOE } from '../data/gear.js';
 export function spawnEnemy(W, id, x, y, o = {}) {
   const def = ENEMIES[id];
   const el = o.elite ? 1 : 0;
-  const hp = def.hp * W.hpMul * (el ? 10 : 1) * (o.hpMul || 1) * (def.boss ? (1 + 0.38 * (W.n - 1)) / (1 + 0.55 * (W.n - 1)) : 1 + W.ctl.cleared * 0.12);   // 首領血量隨人數的加成較緩
+  const hp = def.hp * W.hpMul * (el ? 10 : 1) * (o.hpMul || 1) * (def.boss ? (1 + 0.38 * (W.n - 1)) / (1 + 0.55 * (W.n - 1)) * (1 - (W.weak || 0)) : 1 + W.ctl.cleared * 0.12);   // 首領血量隨人數的加成較緩
   const e = {
     id: (W.eid = (W.eid % 65000) + 1), def, x, y, r: def.r * (el ? 1.45 : 1), hp, maxHp: hp,
     speed: def.speed * (el ? 1.12 : 1) * W.rng.range(0.92, 1.08) * (1 + ((W.foe && W.foe.speed) || 0)), dmg: def.dmg * W.dmgMul * (el ? 1.3 : 1), elite: !!el,

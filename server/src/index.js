@@ -9,6 +9,7 @@
 //   /lobby?room=..     大廳 WebSocket
 //   /world GET         （需登入）全服進度：前線、各區進度條、攻克紀錄、貢獻排行
 //   /world/clear POST  （需登入）通關一關，替該區加全服進度 { region, goal, diff }
+//   /world/donate POST （需登入）捐一個補給給前線：加進度、削弱區域首領 { region, sup }（每人每天 5 個）
 //   /world/conquer POST（需登入）打倒區域首領：首次攻克 { region }
 //   /wb GET            （需登入）世界王：開放時段、血量、前五名、我的傷害、待領獎數
 //   /wb/claim POST     （需登入）領世界王獎勵（打倒的王裡有出手、還沒領的）
@@ -137,6 +138,10 @@ export class Hub extends DurableObject {
     if (p === '/world/clear' && req.method === 'POST') {
       if (this.limited('wclear:' + me.id, 1, this.world.cfg.clearGapSec)) return json({ error: 'rate_limited' }, 429);      // 一關至少要打幾分鐘：太密集的不算
       return json(this.world.clear(me, body, now));
+    }
+    if (p === '/world/donate' && req.method === 'POST') {
+      if (this.limited('wdon:' + me.id, 30, 3600)) return json({ error: 'rate_limited' }, 429);
+      return json(this.world.donate(me, body, now));
     }
     if (p === '/world/conquer' && req.method === 'POST') {
       if (this.limited('wconq:' + me.id, 3, 600)) return json({ error: 'rate_limited' }, 429);

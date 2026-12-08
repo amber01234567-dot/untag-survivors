@@ -12,6 +12,7 @@ import { equipSummary } from '../data/equip.js';
 import { gearTick } from './gearfx.js';
 import { branchMods, branchSkill, BRANCHES } from '../data/branches.js';
 import { tuneFor } from '../data/balance.js';
+import { applySupplies } from '../data/supply.js';
 
 export function makePlayer(W, info, slot) {
   const def = CHARS[info.charId] || CHARS.tingge;
@@ -29,6 +30,7 @@ export function makePlayer(W, info, slot) {
     atkN: 0, atkA: 0, castN: 0, dash: null, jump: null, jumpZ: 0, assets: 0, assetHit: 0,
     stats: { dmg: 0, kills: 0, heal: 0, taken: 0, downs: 0 },
   };
+  applySupplies(p, W.stage);      // 第 11 項：帶進來的補給（只在這一場有效）
   p.bm = branchMods(def.id, p.bonus.br); p.bf = p.bm.f; p.skill = branchSkill(def.id, p.bonus.br, p.bonus.bsk) || def.skill;      // 打法分支：數值、武器改動、旗標
   p.es = equipSummary(Array.isArray(p.bonus.gear) ? p.bonus.gear : []); p.gs = p.es;      // 裝備摘要：數值、旗標、特效、飾品屬性、克制、抗性
   { const f = Object.assign({}, p.bf); for (const k in p.es.f) f[k] = (f[k] || 0) + p.es.f[k]; p.bf = f; }

@@ -10,6 +10,7 @@ import { snapOf, encode, decode, PROTO } from './protocol.js';
 import { View } from './view.js';
 import { openHost, connect, makeCode, NET_KIND } from './transport.js';
 import { save, DEV } from '../core/save.js';
+import { world } from './world.js';
 import { CHAPTER_EL, TEST_EL } from '../data/gear.js';
 // 關卡屬性：系列三每章一種；測試模式下讓現有第 1–6 章暫時帶屬性
 const stageEl = (id) => { if (STAGES[id].v3) return STAGES[id].el || null; const ch = STAGES[id].chapter; return CHAPTER_EL[ch] || (DEV ? TEST_EL[ch] : null) || null; };
@@ -229,7 +230,7 @@ export class Session {
   canLaunch() { return this.isHost() && this.lobby.players.every((p) => p.host || (p.ready && !p.away)); }
   launch() {
     if (!this.canLaunch() || this.rt) return;
-    const msg = { t: 'start', stage: this.lobby.sel.stage, diff: this.lobby.sel.diff, seed: (Math.random() * 2e9) | 0, el: stageEl(this.lobby.sel.stage),
+    const msg = { t: 'start', stage: this.lobby.sel.stage, diff: this.lobby.sel.diff, seed: (Math.random() * 2e9) | 0, el: stageEl(this.lobby.sel.stage), weak: world.weakFor(this.lobby.sel.stage),
       players: this.lobby.players.map((p) => ({ id: p.id, name: p.name, charId: p.charId })) };
     this.broadcast(JSON.stringify(msg));
     const full = Object.assign({}, msg, { players: this.lobby.players.map((p) => ({ id: p.id, name: p.name, charId: p.charId, bonus: p.bonus })) });
@@ -264,7 +265,7 @@ export class Session {
 export class HostRuntime {
   constructor(session, msg) {
     this.session = session; this.myId = session.myId; this.info = msg; this.stage = STAGES[msg.stage];
-    this.world = new World({ stage: this.stage, diff: msg.diff, seed: msg.seed, players: msg.players, el: msg.el });
+    this.world = new World({ stage: this.stage, diff: msg.diff, seed: msg.seed, players: msg.players, el: msg.el, weak: msg.weak });
     this.view = new View(buildLevel(this.stage, msg.seed), this.myId, 0.028);
     this.acc = 0; this.n = 0; this.evAcc = []; this.sent = {}; this.paused = false; this.ended = false;
     this.onChoices = null; this.onEnd = null; this.onPicked = null; this.lastState = 'play';

@@ -19,6 +19,16 @@ export const world = {
   open(rid) { return !this.st || rid <= this.st.front; },
   // 區域首領能不能打：這區已被攻克，或全服進度條滿了
   bossOpen(rid) { const r = this.reg(rid); return !this.st || !r ? true : !!r.conquered || r.pts >= r.need; },
+  // 區域首領被全服補給削弱多少（只有那一區最後一關、而且還沒被攻克時）
+  weakFor(stageId) {
+    for (const R of REGIONS) if (this.finalOf(R.id) === stageId) { const r = this.reg(R.id); return r && !r.conquered ? +r.weak || 0 : 0; }
+    return 0;
+  },
+  // 捐補給給前線
+  async donate(region, sup) {
+    if (!cloud.on || !cloud.token) return { error: 'offline' };
+    try { const r = await cloud.api('/world/donate', { method: 'POST', body: { region, sup } }); if (r.s === 200 && r.j.ok) this.load(true); return r.j || { error: 'fail' }; } catch (e) { return { error: 'offline' }; }
+  },
   pct(rid) { const r = this.reg(rid); return r ? Math.min(100, Math.floor(r.pts / r.need * 100)) : 0; },
   // 伺服器時間的「現在」
   now() { return Date.now() - ((this.st && this.st.skew) || 0); },

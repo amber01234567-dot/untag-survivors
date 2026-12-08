@@ -1,5 +1,6 @@
 // 進入點：把存檔、連線、畫面、輸入串起來。
 import { save, DEV } from './core/save.js';
+import { SUP } from './data/supply.js';
 import { sfx, setVolume, setMusicVolume, music, unlockAudio } from './core/audio.js';
 import { Session } from './net/session.js';
 import { Renderer } from './render/renderer.js';
@@ -42,6 +43,7 @@ const app = {
     this.renderer.fx.opts.shake = save.data.settings.shake; this.renderer.fx.opts.dmgNum = save.data.settings.dmgNum;
     rt.view.onEvent = (ev) => { if (ev[0] === 'evo' && ev[1] === rt.myId && ev[3]) { const c = (msg.players.find((q) => q.id === rt.myId) || {}).charId; if (c && save.unlockEvo(c, ev[3])) this.toast('已永久解鎖進化武器：' + ev[2] + '（可在角色頁切換）'); } this.renderer.fx.event(ev, this.frame && this.frame.players); };
     rt.onEnd = (res) => { if (this.wb) { res.wb = { dmg: this.wb.mine, why: this.wb.why }; this.wb.close(); } this.hud.showResult(res); };
+    { const used = save.useSupplies(msg.stage); if (used.length) setTimeout(() => this.toast('補給生效：' + used.map((id) => SUP[id].name).join('、')), 600); }      // 第 11 項：帶進來的補給開場用掉
     if (msg.stage === 'WB') this.wb = new WbNet(this, rt, save.data.char + '|' + (save.skinFor(save.data.char) || ''));
     this.hud.start(rt, msg);
     this.input.enabled = true;

@@ -46,7 +46,8 @@ class Hash {
 const SUPPLY_BASE = 12;
 const TAG_NAMES = ['緩慢', '脆弱', '沉默'];      // 區域十的三種標籤
 export class World {
-  constructor({ stage, diff = 0, seed, players, el }) {
+  constructor({ stage, diff = 0, seed, players, el, weak }) {
+    this.weak = Math.max(0, Math.min(0.3, +weak || 0));      // 第 11 項：全服捐的補給削弱區域首領（血量）
     this.rot = el === 'mix';      // 區域九：混合屬性，每波大怪潮輪替（HordeCtl 會改 this.el / this.foe）
     this.el = el === 'none' || this.rot ? null : el || CHAPTER_EL[stage.chapter] || null; this.foe = this.el ? FOE[this.el] : null;      // 章節屬性：這一關所有怪物的屬性
     this.stage = stage; this.diffIdx = diff; this.diff = DIFFS[diff]; this.seed = seed;
@@ -547,6 +548,7 @@ export class World {
   }
   playerDebuff(p, kind, a, b) {
     if (!p || p.down || p.gone || !p.buffs) return;      // 敵人鎖定的可能是誘餌、小坦克等召喚物
+    if (p.ward) { const w = p.ward[kind.startsWith('tag') ? 'tag' : kind] || p.ward['*']; if (w && this.rng.next() < w) { if (!(p.wardTxt > this.time)) { p.wardTxt = this.time + 3; this.emit('t', p.x | 0, (p.y - 60) | 0, '補給擋下了！', 2); } return; } }      // 第 11 項：克制藥劑
     if (kind.startsWith('tag')) return this.tagPlayer(p, kind.length > 3 ? +kind[3] : -1);      // 區域十：被貼標籤
     if (kind === 'format') {                         // 區域十：格式化，清掉身上的增益與護盾
       let n = p.shield > 0 ? 1 : 0; p.shield = 0;

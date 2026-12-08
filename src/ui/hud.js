@@ -1,4 +1,5 @@
 // 遊戲內介面：血條、經驗、目標、隊友、技能鈕、升級三選一、暫停、結算。
+import { MAT } from '../data/supply.js';
 import { branchSkill, BRANCHES, SKILL_REQ } from '../data/branches.js';
 import { trainDps, trainReset, trainMaxWeapon } from '../sim/training.js';
 import { CHARM, charmDesc } from '../data/charms.js';
@@ -221,6 +222,7 @@ export class Hud {
       <table><tr><th>隊員</th><th>傷害</th><th>擊殺</th><th>治療</th><th>承傷</th><th>倒地</th></tr>${rows}</table>
       ${dropsHtml(rw.drops)}
       ${rw.charms && rw.charms.length ? `<div class="drops">${rw.charms.map((c) => `<div style="--c:${CHARM[c.id].color}">★ 首領掉落御守　${CHARM[c.id].name}${c.isNew ? '（新取得，可在商城裝備）' : `　升到 ${c.star} 星`}</div>`).join('')}</div>` : ''}
+      ${rw.mats && Object.keys(rw.mats).length ? `<div class="drops">${Object.entries(rw.mats).map(([k, n]) => `<div style="--c:${MAT[k].col}">▣ 補給材料　${MAT[k].name} ×${n}（到大廳補給站製作補給）</div>`).join('')}</div>` : ''}
       ${rw.newSubs && rw.newSubs.length ? `<div class="drops">${rw.newSubs.map((id) => `<div style="--c:#ff8ad8">★ 取得新副武器　${WEAPONS[id].name}（已加入抽卡池，可在角色頁調整）</div>`).join('')}</div>` : ''}
       <div class="rewards"><div><b>+${rw.coins}</b>${wb ? '金幣（戰場內拾取）' : '金幣'}${rw.first ? '（首次通關 ×2）' : ''}</div><div><b>+${rw.xp}</b>${CHARS[me.charId].name} 經驗</div><div><b style="color:var(--teal)">Lv ${rw.rank + 1}</b>${rw.ranksUp ? `升級！素質點 +${rw.ranksUp * 3}` : '目前等級'}</div></div>
       <button class="btn primary" data-a="lobby">${wb ? '回到世界王戰場入口' : host ? '返回大廳' : '返回大廳（等待房主）'}</button></div>`);

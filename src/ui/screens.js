@@ -32,6 +32,8 @@ import { sfx, setVolume, setMusicVolume } from '../core/audio.js';
 import { NET_KIND } from '../net/transport.js';
 import { icon, U } from './icons.js';
 import { gearTab, gearAct, gachaTab, gachaAct } from './gearui.js';
+import { supplyScreen, supplyAct, supIcon } from './supplyui.js';
+import { SUP, supActive } from '../data/supply.js';
 // 裝備圖示：圖還沒載入 / 沒有圖時退回文字圓框
 const gicon = (el, slot, glyph) => `<span class="gic"><img alt="" src="${U('icons/g_' + el + '_' + slot)}" onerror="this.remove()"><span class="gg">${glyph}</span></span>`;
 import { startLogoFire } from './logofire.js';
@@ -103,6 +105,7 @@ export class Screens {
     if (name === 'home') startLogoFire(this.el);
     if (!this.wbRe) clearInterval(this.wbT);
     if (name === 'wboss' && !this.wbRe) { wbInfo.load(true).then(() => { if (this.cur === 'wboss') this.refresh(); }); this.wbT = setInterval(() => { if (this.cur !== 'wboss') return clearInterval(this.wbT); const w = wbInfo.st; if (!w || Date.now() - wbInfo.at > 15e3) { if (!this.wbBusy) { this.wbBusy = 1; wbInfo.load().then(() => { if (this.cur === 'wboss' && wbInfo.st && wbInfo.st !== w) this.refresh(); }).finally(() => { this.wbBusy = 0; }); } return; } const was = this.wbOpen, s = this.el.querySelector('.wbstate'); if (was !== (w.open && wbInfo.now() < w.end) || (!w.open && wbInfo.now() >= w.next)) { wbInfo.load(true).then(() => this.cur === 'wboss' && this.refresh()); return; } if (s) s.innerHTML = this.wbState(); }, 1000); }
+    if (name === 'supply' && this.supTab === 'don') { const was = world.st; world.load().then((st) => { if (this.cur === 'supply' && st && st !== was) this.refresh(); }); }
     if (name === 'memorial') { const was = memInfo.st; memInfo.load(true).then((st) => { if (this.cur === 'memorial' && st && st !== was) this.refresh(); }); }
     if (name === 'rank') { const was = rankInfo.st; rankInfo.load().then((st) => { if (this.cur === 'rank' && st && st !== was) this.refresh(); }); }      // 只有拿到新資料才重畫（重畫會再進來這裡）
     if (name === 'world' || name === 'region' || name === 'command') { world.onChange = () => { if (['world', 'region', 'command'].includes(this.cur)) this.refresh(); }; world.load(); }
@@ -119,6 +122,7 @@ export class Screens {
     if (a === 'command') { this.back = 'plaza'; this.cmdBack = null; this.show('command'); return; }
     if (a === 'wboss') { this.back = 'plaza'; this.show('wboss'); return; }
     if (a === 'rank') { this.back = 'plaza'; this.show('rank'); return; }
+    if (a === 'supply') { this.back = 'plaza'; this.supGot = null; this.supMsg = ''; this.show('supply'); return; }
     if (a === 'memorial') { this.back = 'plaza'; this.memSel = null; this.memRes = null; this.show('memorial'); return; }
   }
   async act(a, v) {
@@ -136,6 +140,7 @@ export class Screens {
         case 'rsel': this.rsel = v; this.rclear = false; this.refresh(); break;
         case 'rclear': this.rclear = !this.rclear; this.refresh(); break;
         case 'cmd': this.cmdBack = this.cur; this.show('command'); break;
+        case 'suptab': case 'supcraft': case 'supcarry': case 'supcrate': case 'supdon': if (supplyAct(this, a, v, app)) { if (a === 'supcarry' && ses.lobby.players.length) ses.updateMe(); this.refresh(); } break;
         case 'memsel': this.memSel = this.memSel === +v ? null : +v; this.refresh(); break;
         case 'memoffer': { if (this.memBusy) break; const inp = this.el.querySelector('#memmsg'), msg = inp ? inp.value : ''; this.memBusy = true;
           memInfo.offer(msg).then((r) => { this.memBusy = false; this.memRes = r.ok ? (r.blocked ? 'blocked' : 'ok') : r.error === 'done_today' ? 'done' : 'fail'; if (r.ok) sfx('chest'); if (this.cur === 'memorial') this.refresh(); }); break; }
@@ -645,6 +650,7 @@ export class Screens {
         <div class="rlines">${lines.map(([who, t]) => `<div class="rl"><b>${esc(who)}</b><span>${esc(t)}</span></div>`).join('')}</div>
         ${sel.clearStory && cl[sel.id] ? `<button class="btn small ghost" data-a="rclear">${this.rclear ? '看開場劇情' : '看通關劇情'}</button>` : ''}
         <div class="rdiff">${DIFFS.map((x, i) => `<button class="btn small ${i === d ? 'primary' : 'ghost'}" data-a="rdiff" data-v="${i}">${x.name}</button>`).join('')}</div>
+        <div class="rsup">${this.supLine(sel.id)}</div>
         ${this.rOpen(sel.id) ? `<button class="btn primary wide" data-a="rgo" data-v="${sel.id}">出發（單人・角色：${esc(CHARS[save.data.char].name)}）</button>` : `<button class="btn wide" disabled>${this.rWhy(sel.id)}</button>`}
       </div></div>`;
     }
@@ -678,6 +684,13 @@ export class Screens {
       <div class="cmlist scroll">${rows}</div></div>`;
   }
   // ───────── 紀念碑 ─────────
+  supply() { return supplyScreen(this); }
+  // 出擊前顯示要帶的補給（這一關沒效的標灰：不會被用掉）
+  supLine(stageId) {
+    const st = STAGES[stageId], list = save.supCarry();
+    if (!list.length) return '<span class="dim">攜帶補給：無（到大廳的補給站製作、選擇）</span>';
+    return '攜帶補給：' + list.map((id) => { const s = SUP[id], on = supActive(s, st); return `<span class="rsupi ${on ? '' : 'off'}">${supIcon(id, 'xs')}${esc(s.name)}${on ? '' : '（這關無效，不會用掉）'}</span>`; }).join('');
+  }
   memorial() {
     const M = memInfo.st, top = '<div class="topbar"><button class="btn small ghost" data-a="back">← 返回</button><div class="title">✦ 紀念碑</div></div>';
     if (!M) return `<div class="page">${top}<div class="panel" style="margin:20px;padding:20px">${cloud.on ? '正在讀取紀念碑…' : '離線中，連上伺服器才能看紀念碑'}</div></div>`;
@@ -754,6 +767,7 @@ export class Screens {
           <div class="dim">每天 20:00、22:00 開戰，各 30 分鐘。全服共用一條血，跨場次保留。開戰越久王越虛弱（目前受到傷害 ×${b.wk}）。</div>
           <div class="wbtop">${w.top.length ? w.top.map((t, i) => `<span>${['🥇', '🥈', '🥉', '4.', '5.'][i]} ${esc(t[0])} <b>${t[1].toLocaleString()}</b></span>`).join('') : '<span class="dim">還沒有人出手</span>'}</div>
           <div>我的傷害：<b>${(w.mine || 0).toLocaleString()}</b>${w.open ? `　戰場人數：${w.n}` : ''}</div>
+          <div class="rsup">${this.supLine('WB')}</div>
           <div class="wbbtns"><button class="btn big" data-a="wbgo" ${w.open && !b.killed ? '' : 'disabled'}>進入戰場</button>${w.rewards ? `<button class="btn" data-a="wbclaim">領取獎勵（${w.rewards}）</button>` : ''}</div>
           <div class="dim" style="font-size:12px">戰場分成入口與王房：入口是安全區，先在入口選完強化再進去。王的大招看地上的預警圈；「集合分攤」要大家站進同一個圈，「散開」要離別人遠一點。倒地時旁邊的人可以救你，15 秒沒人救就回到入口。打倒後有出手的人都能領獎，傷害名次越前面越多。</div>
         </div>

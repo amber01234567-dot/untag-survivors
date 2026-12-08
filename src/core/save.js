@@ -15,12 +15,13 @@ import { STAT, STAT_CAP, statPoints, cleanStats, applyStats, levelNeed } from '.
 import { LEVEL_CAP } from '../data/stats.js';
 import { world } from '../net/world.js';
 import { wbPrepare, wbReward } from '../data/wboss.js';
+import { MATS, MAT, SUP, SUPPLIES, MAT_MAX, SUP_MAX, CARRY, supActive } from '../data/supply.js';
 const KEY = SAVE_KEY;      // v3：新的存檔名稱，不讀寫現行版本的存檔
 export const SAVE_VERSION = 3;
 const DEV = new URLSearchParams(location.search).get('dev') === '1' || (typeof window !== 'undefined' && !!window.__TEST);
 
 function fresh() {
-  return { v: SAVE_VERSION, name: '', coins: 0, talents: {}, chars: {}, gear: {}, equip: {}, evos: {}, evoSel: {}, subSel: [], charms: {}, charmSel: '', bag: [], bagN: 1, wear: {}, shards: 0, gacha: { n: 0, e: 0, l: 0 }, skins: [], skinSel: {}, branch: {}, stats2: {}, unlocked: [], cleared: {}, seen: {}, char: 'tingge',
+  return { v: SAVE_VERSION, name: '', coins: 0, talents: {}, chars: {}, gear: {}, equip: {}, evos: {}, evoSel: {}, subSel: [], mats: {}, sups: {}, supSel: [], gift: { day: '', res: [], crate: '' }, charms: {}, charmSel: '', bag: [], bagN: 1, wear: {}, shards: 0, gacha: { n: 0, e: 0, l: 0 }, skins: [], skinSel: {}, branch: {}, stats2: {}, unlocked: [], cleared: {}, seen: {}, char: 'tingge',
     settings: { sfx: 0.5, music: 0.35, shake: true, dmgNum: true }, stats: { runs: 0, wins: 0, kills: 0 } };
 }
 function migrate(s) {
@@ -107,6 +108,12 @@ function sanitize(s) {
     const wr = {}; if (obj(s.wear)) for (const c in s.wear) if (CHARS[c] && obj(s.wear[c])) { wr[c] = {}; for (const slot of ESLOT_IDS) { const it = s.bag.find((x) => x.u === s.wear[c][slot]); if (it && BASE[it.i[0]].slot === slot) wr[c][slot] = it.u; } } s.wear = wr;
     s.shards = int(s.shards, 0, 1e8);
     const g = obj(s.gacha) ? s.gacha : {}; s.gacha = { n: int(g.n, 0, 1e8), e: int(g.e, 0, 1e4), l: int(g.l, 0, 1e4) };
+  }
+  { // 第 11 項補給：材料、補給品、攜帶、每日贈送
+    const m = {}; if (obj(s.mats)) for (const k in s.mats) if (MAT[k]) m[k] = int(s.mats[k], 0, MAT_MAX); s.mats = m;
+    const u = {}; if (obj(s.sups)) for (const k in s.sups) if (SUP[k]) u[k] = int(s.sups[k], 0, SUP_MAX); s.sups = u;
+    s.supSel = Array.isArray(s.supSel) ? [...new Set(s.supSel.filter((k) => SUP[k]))].slice(0, CARRY) : [];
+    const g = obj(s.gift) ? s.gift : {}; s.gift = { day: String(g.day || '').slice(0, 12), res: Array.isArray(g.res) ? g.res.filter((x) => typeof x === 'string').slice(0, 30) : [], crate: String(g.crate || '').slice(0, 12) };
   }
   s.subSel = s.subSel.filter((id) => SUB_WEAPONS.includes(id)).slice(0, 4);
   s.unlocked = s.unlocked.filter((id) => CHARS[id]);
@@ -358,6 +365,62 @@ export const save = {
   },
   evoSel(charId) { const w = this.data.evoSel[charId]; return w && this.evoUnlocked(charId, w) ? w : ''; },
   setEvoSel(charId, wid) { this.data.evoSel[charId] = wid && this.evoUnlocked(charId, wid) ? wid : ''; this.write(); },
+  // ───── 補給（第 11 項）─────
+  mat(id) { return this.data.mats[id] | 0; },
+  addMat(id, n) { if (!MAT[id] || !(n > 0)) return; this.data.mats[id] = Math.min(MAT_MAX, this.mat(id) + n); },
+  matTotal() { return Object.values(this.data.mats).reduce((a, b) => a + b, 0); },
+  sup(id) { return this.data.sups[id] | 0; },
+  // 製作需要什麼、夠不夠。any＝任意材料：從最多的開始扣
+  craftPlan(id, times = 1) {
+    const s = SUP[id]; if (!s) return null;
+    const c = s.cost, take = {}, have = Object.assign({}, this.data.mats);
+    let ok = this.data.coins >= (c.coins || 0) * times && this.sup(id) + times <= SUP_MAX;
+    if (c.mat) { const [m, n] = c.mat; take[m] = n * times; if ((have[m] | 0) < n * times) ok = false; else have[m] -= n * times; }
+    if (c.any) {
+      let need = c.any * times;
+      while (need > 0) { const k = Object.keys(have).filter((x) => have[x] > 0).sort((a, b) => have[b] - have[a])[0]; if (!k) { ok = false; break; } have[k]--; take[k] = (take[k] || 0) + 1; need--; }
+    }
+    return { ok, coins: (c.coins || 0) * times, take };
+  },
+  craft(id, times = 1) {
+    const pl = this.craftPlan(id, times); if (!pl || !pl.ok) return false;
+    this.data.coins -= pl.coins; for (const k in pl.take) this.data.mats[k] -= pl.take[k];
+    this.data.sups[id] = this.sup(id) + times; this.write(); return true;
+  },
+  // 出擊要帶的補給（最多 2 個，沒有存貨的不算）
+  supCarry() { return (this.data.supSel || []).filter((id) => this.sup(id) > 0).slice(0, CARRY); },
+  toggleCarry(id) {
+    const a = this.data.supSel = (this.data.supSel || []).filter((x) => SUP[x]);
+    const i = a.indexOf(id); if (i >= 0) a.splice(i, 1); else { if (!SUP[id] || this.sup(id) <= 0) return false; if (a.length >= CARRY) a.shift(); a.push(id); }
+    this.write(); return true;
+  },
+  // 開場：把這一關有效的補給扣掉（克制藥劑只在對應區域扣、世界王用的只在世界王戰場扣）
+  useSupplies(stageId) {
+    const st = STAGES[stageId]; const used = [];
+    for (const id of this.supCarry()) if (supActive(SUP[id], st)) { this.data.sups[id]--; used.push(id); }
+    this.runSup = { stage: stageId, list: used };
+    if (used.length) this.write();
+    return used;
+  },
+  // 捐給前線：扣一個補給（伺服器那邊成功才扣）
+  takeSup(id) { if (this.sup(id) <= 0) return false; this.data.sups[id]--; if (!this.data.sups[id]) this.data.supSel = this.data.supSel.filter((x) => x !== id); this.write(); return true; },
+  // 每日贈送：今天（玩家電腦的日期）
+  giftDay() { const d = new Date(); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); },
+  giftReset() { const g = this.data.gift, day = this.giftDay(); if (g.day !== day) { g.day = day; g.res = []; } return g; },
+  // 居民：每位每天第一次聊天送 1～2 個那區的材料
+  residentGift(img, region) {
+    const g = this.giftReset(); if (g.res.includes(img) || !MATS[region - 1]) return 0;
+    const n = 1 + (Math.random() < 0.5 ? 1 : 0); g.res.push(img); this.addMat(MATS[region - 1].id, n); this.write(); return n;
+  },
+  // 補給站的每日捐贈箱：去過的區域裡隨機給材料（去過越多區給越多）
+  crateReady() { return this.data.gift.crate !== this.giftDay(); },
+  openCrate() {
+    if (!this.crateReady()) return null;
+    let far = 1; for (const id in this.data.cleared) { const st = STAGES[id]; if (st && st.v3 && st.region) far = Math.max(far, st.region); }
+    const out = {}, n = 4 + far;
+    for (let i = 0; i < n; i++) { const m = MATS[Math.floor(Math.random() * far)].id; out[m] = (out[m] || 0) + 1; this.addMat(m, 1); }
+    this.data.gift.crate = this.giftDay(); this.write(); return out;
+  },
   // 帶進戰場的加成 = 天賦 + 該角色熟練度 + 裝備
   bonusFor(charId) {
     const b = emptyBonus();
@@ -369,6 +432,7 @@ export const save = {
     b.gear = gear;
     { const cm = this.charmEquipped(); if (cm && cm[0] === 'treasure') b.drop += charmVal('treasure', cm[1]).a * 3; } b.evo = this.evoSel(charId); b.subs = this.subPool(); b.charm = this.charmEquipped(); b.cos = this.skinFor(charId);
     b.br = this.branch(charId); b.bsk = this.branchSkillSel(charId);
+    b.sup = this.supCarry();
     return b;
   },
   // 結算：回傳這一場拿到的東西
@@ -377,8 +441,9 @@ export const save = {
     const first = won && !st.wb && !((d.cleared[res.stage] || 0) > res.diff);
     this.lastRes = { stage: res.stage, won, firstClear: won && !d.cleared[res.stage] };      // 回選單時用來接劇情（不存檔）
     const b = this.bonusFor(res.myChar);
+    const rs = (this.runSup && this.runSup.stage === res.stage ? this.runSup.list : []).map((id) => SUP[id]).filter(Boolean), sb = (k) => rs.reduce((a, x) => a + ((x.b && x.b[k]) || 0), 0);
     let coins = res.coins + (won ? st.coins * diff.reward * (first ? 2 : 1) : st.coins * 0.12 * Math.max(0, res.zones));
-    coins = Math.round(coins * (1 + b.coin) * (st.coinMul || 1));      // 金系列：金幣 +50%
+    coins = Math.round(coins * (1 + b.coin + sb('coin')) * (st.coinMul || 1));      // 金系列：金幣 +50%
     const base = 60 + st.diff * 40, k = st.lv ? Math.max(1, levelNeed(st.lv - 1) * 0.6 / base) : 1;      // 經驗跟著關卡等級：主線依序打一遍，角色等級大約跟上關卡等級
     const xp = Math.round((won ? base : 15 + res.zones * 10) * k * diff.reward);
     d.coins += coins;
@@ -389,7 +454,7 @@ export const save = {
     d.stats.runs++; if (won) d.stats.wins++; d.stats.kills += res.kills;
     // 裝備掉落：精英與首領倒下時噴的裝備箱，結算時一次領（多人各拿各的）。幸運與老瑾的撒幣會提高掉寶與稀有度
     const drops = [], ch = st.chapter || 1, el = ch >= 7 && EL[res.el] ? res.el : '';
-    const luck = (b.drop || 0) + ((res.players || []).some((q) => q.charId === 'laojin') ? 0.1 : 0);
+    const luck = (b.drop || 0) + sb('drop') + ((res.players || []).some((q) => q.charId === 'laojin') ? 0.1 : 0);
     // 正式版關卡：裝備等級跟著關卡等級走（困難 +2、地獄 +4），掉落池換成該區散件、那張地圖的套裝、精英專屬
     const v3 = st.v3 ? { region: st.region, map: st.map, ilv: Math.min(ILV_MAX, st.lv + (res.diff | 0) * 2) } : {};
     const roll = (o) => drops.push(this.addItem(makeItem(Math.random, Object.assign({ chapter: ch, diff: res.diff, el, drop: luck }, v3, o))));
@@ -399,11 +464,18 @@ export const save = {
     if (won && st.v3 && BOSS_GEAR[res.stage] && Math.random() < Math.min(1, (first ? 0.6 : 0.2) * diff.reward * (1 + luck))) { const g = BOSS_GEAR[res.stage]; roll({ base: g[Math.floor(Math.random() * g.length)] }); }
     if (won && st.kind === 'boss' && UNIQUE_BY_STAGE[res.stage] && Math.random() < Math.min(1, (first ? 0.5 : 0.15) * diff.reward * (1 + luck))) roll({ base: UNIQUE_BY_STAGE[res.stage] });
     drops.splice(10);
+    // 補給材料：正式版關卡掉該區的材料（贏了較多、難度越高越多、首領關再多）；輸了照打到的區段給一點
+    const mats = {};
+    if (st.v3 && !st.wb && st.region && MATS[st.region - 1]) {
+      const id = MATS[st.region - 1].id, n = won ? 2 + (res.diff | 0) + (st.kind === 'boss' ? 2 : 0) + Math.min(3, Math.floor((res.elites | 0) / 2)) + (Math.random() < 0.5 ? 1 : 0) : Math.min(2, Math.max(0, res.zones | 0));
+      if (n > 0) { this.addMat(id, n); mats[id] = n; }
+    }
+    this.runSup = null;
     // 御守：打倒對應的首領有機率掉落（已滿星就不掉）
     const charms = [];
     if (won && st.kind === 'boss') for (const c of CHARMS) if (c.drop === res.stage && this.charmStar(c.id) < CHARM_MAX && Math.random() < Math.min(1, CHARM_DROP * diff.reward)) charms.push(this.addCharm(c.id));
     this.write();
-    return { coins, xp, first, ranksUp, rank: this.rank(res.myChar), drops, newSubs, charms };
+    return { coins, xp, first, ranksUp, rank: this.rank(res.myChar), drops, newSubs, charms, mats };
   },
   // 世界王被打倒後領獎：每一隻王依名次給金幣與裝備（裝備等級跟著自己的進度）
   wbClaim(list) {

@@ -7,6 +7,8 @@ import { drawChar, charHeight, loadSet } from '../render/chibi.js';
 import { CHARS } from '../data/characters.js';
 import { LW as W, LH as H, BOUND, SPAWN, loadLobby, drawGround, sprites, drawSprite, drawFlat, drawShadows, drawLights, drawGrade, drawGlow, drawSigns, drawFountain, drawLeaves, dayPhase, facilityAt, blocked, nearFacility, drawMini, setGrowth, worldBox, flagItems } from './lobbymap.js';
 import { Residents } from './residents.js';
+import { save } from '../core/save.js';
+import { MATS } from '../data/supply.js';
 import { Life } from './lobbylife.js';
 import { rankInfo } from '../net/rank.js';
 import { memInfo } from '../net/memorial.js';
@@ -180,7 +182,7 @@ export class Plaza {
   }
   use() {
     const f = this.fac;
-    if (this.npc) { this.res.talk(this.npc, this.me); return; }
+    if (this.npc) { const p = this.npc; this.res.talk(p, this.me); const n = save.residentGift(p.img, p.r); if (n) { const m = MATS[p.r - 1]; this.app.toast(`${p.name}送你 ${m.name} ×${n}（補給材料）`); } return; }
     if (!f) { const c = this.life.catNear(this.me.x, this.me.y); if (c) this.life.pet(c); return; }
     if (f.flavor) { this.app.toast(f.flavor); return; }
     if (!f.ready) { this.app.toast(`${f.name}：施工中，功能完成後就會蓋好`); return; }

@@ -19,7 +19,7 @@ export const FAC = [
   { id: 'forge', img: 'workshop', name: '工坊（角色・裝備）', x: 520, y: 1080, w: 430, cw: 0.9, cd: 140, act: 'loadout', icon: '⚒' },
   { id: 'gacha', name: '轉蛋屋', x: 1230, y: 1060, w: 370, cw: 0.9, cd: 120, act: 'gacha', icon: '◎' },
   { id: 'shop', img: 'store', name: '商店', x: 560, y: 1780, w: 400, cw: 0.9, cd: 130, act: 'shop', icon: '⚗' },
-  { id: 'supply', name: '補給站', x: 1220, y: 1780, w: 300, cw: 0.85, cd: 110, icon: '▣' },
+  { id: 'supply', name: '補給站', x: 1220, y: 1780, w: 300, cw: 0.85, cd: 110, act: 'supply', icon: '▣' },
   { id: 'guild', name: '公會會館', x: 4080, y: 1290, w: 520, cw: 0.88, cd: 180, icon: '⛨' },
   { id: 'memorial', name: '紀念碑', x: 4080, y: 1760, w: 200, cw: 0.7, cd: 70, act: 'memorial', icon: '✦' },
   { id: 'post', name: '郵局（信箱）', x: 560, y: 2400, w: 360, cw: 0.9, cd: 110, icon: '✉' },
@@ -48,7 +48,7 @@ const shop = (id, name, x, y, w, icon, flavor) => ({ id, img: id, name, x, y, w,
 // 新街區：area＝可走範圍、cor＝連到主大廳的入口通道、ground＝地面範圍、block＝還沒開放時入口的路障
 export const DIST = [
   { id: 'east', need: 3, name: '東街市集', area: { x0: 4850, y0: 1000, x1: 6480, y1: 1930 }, cor: { x0: 4560, y0: 1330, x1: 4900, y1: 1600 }, ground: { x0: 4740, y0: 940, x1: 6580, y1: 1990 }, block: { x: 4600, y: 1560 },
-    fac: [shop('gd_market', '東街市場', 5250, 1330, 440, '🍎', '東街市場：新鮮蔬果、冰品、二手零件，什麼都有。攤販說等補給站開始製作，這裡會進更多貨。'),
+    fac: [shop('gd_market', '東街市場', 5250, 1330, 440, '🍎', '東街市場：新鮮蔬果、冰品、二手零件，什麼都有。攤販說補給站做補給用的材料，很多都是從這裡批貨的。'),
       shop('gd_noodle', '深夜小吃攤', 6110, 1330, 360, '🍜', '深夜小吃攤：熱湯麵的香味飄滿整條街。老闆說：「吃飽了才有力氣撕標籤。」'),
       shop('gd_arcade', '街機店', 5600, 1800, 280, '🕹', '街機店：機台都是從系統倉庫救出來的。聽說最高分的人可以在牆上留名字。')] },
   { id: 'west', need: 6, name: '西巷文化街', area: { x0: -1700, y0: 1000, x1: -60, y1: 1930 }, cor: { x0: -100, y0: 1330, x1: 240, y1: 1600 }, ground: { x0: -1780, y0: 940, x1: 60, y1: 1990 }, block: { x: 200, y: 1560 },
