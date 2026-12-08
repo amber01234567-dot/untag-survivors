@@ -240,7 +240,21 @@ export class Screens {
   tabFromSel() { this.tab = STAGES[this.app.session.lobby.sel.stage].chapter; }
 
   // ───────── 主選單 ─────────
+  // 正式上線後第一次打開：瀏覽器裡有舊版存檔、還沒有新存檔 → 問玩家要不要匯入（只問一次）
+  offerLegacy() {
+    if (this.legacyAsked) return; this.legacyAsked = true;
+    const r = save.legacy(); if (!r) return;
+    const i = r.info;
+    setTimeout(() => {
+      const ok = confirm(`發現舊版的存檔，要帶進新版嗎？\n\n${i.name || '（未命名）'}｜金幣 ${i.coins}｜通關 ${i.cleared} 關｜裝備 ${i.gear} 件｜進化武器 ${i.evos} 把\n\n・金幣、天賦、副武器、進化武器、御守、造型、通關紀錄原樣保留\n・熟練度依累積經驗換算成角色等級\n・舊的屬性裝備換成新制裝備，放進背包並穿在原本的角色身上\n・舊版存檔不會被刪除\n\n按「取消」就從頭開始（之後也可以用舊版匯出的存檔碼匯入）。`);
+      if (!ok) { save.legacyDone(); return; }
+      const info = save.importLegacy(); if (!info) return;
+      const st = save.data.settings; setVolume(st.sfx); setMusicVolume(st.music);
+      this.sel = save.data.char; this.app.toast('舊版存檔已匯入'); this.show('home');
+    }, 300);
+  }
   home() {
+    this.offerLegacy();
     const room = new URLSearchParams(location.search).get('room') || '';
     const ids = CHAR_LIST.map((c) => c.id).filter(hasLook), heroes = ids.concat(ids).map((id) => P(id, 150)).join('');      // 排兩輪，跑馬燈才能無縫循環
     const st = save.data.settings, lv = (v) => (v <= 0 ? '關' : v < 0.3 ? '小' : v < 0.6 ? '中' : '大');

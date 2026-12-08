@@ -9,9 +9,10 @@ import { EL, EL_IDS, SLOTS, ARMOR_SLOTS, MAX_STAR, DROP, gearId, CHAPTER_EL as C
 import { ESLOT_IDS, BASE, BASES, RARITY, AFFIX, ILV_MAX, ENH_MAX, BAG_MAX, ENH_RATE, makeItem, rollAffixes, itemValid, reqLevel, stageIlv, enhCost, salvageShards, rerollCost, GACHA_W, GACHA_PITY, gachaPrice, UNIQUE_BY_STAGE, BOSS_GEAR, equipSummary } from '../data/equip.js';
 import { CHARMS, CHARM, CHARM_MAX, CHARM_PRICE, CHARM_DROP, charmVal } from '../data/charms.js';
 import { SKIN, skinOnSale } from '../data/skins.js';
-import { SAVE_KEY, IS_TEST } from './config.js';
+import { SAVE_KEY, IS_TEST, LEGACY_KEY, LEGACY_DONE_KEY } from './config.js';
 import { BRANCHES, branchPoints, cleanAlloc, allocSpent, nodeOpen, branchSkill } from '../data/branches.js';
 import { STAT, STAT_CAP, statPoints, cleanStats, applyStats, levelNeed } from '../data/stats.js';
+import { LEVEL_CAP } from '../data/stats.js';
 const KEY = SAVE_KEY;      // v3：新的存檔名稱，不讀寫現行版本的存檔
 export const SAVE_VERSION = 3;
 const DEV = new URLSearchParams(location.search).get('dev') === '1' || (typeof window !== 'undefined' && !!window.__TEST);
@@ -28,12 +29,26 @@ function migrate(s) {
     s.unlocked = [];
   }
   for (const k in f) if (s[k] === undefined) s[k] = f[k];
-  if ((s.v || 1) < 3) convertGear(s);
+  if ((s.v || 1) < 3) { convertChars(s); convertGear(s); }
   for (const k in f.settings) if (s.settings[k] === undefined) s.settings[k] = f.settings[k];
   s.v = SAVE_VERSION;
   return s;
 }
 
+// v3：舊的熟練度（0～10 階，每階要 80＋70×階 經驗）換成新的角色等級（1～100）。
+// 把這隻角色累積的經驗總量照新曲線重新換算；至少等於「舊熟練度＋1」級
+const OLD_NEED = (r) => 80 + r * 70;
+function convertChars(s) {
+  if (!s.chars || typeof s.chars !== 'object') return;
+  for (const id in s.chars) {
+    const c = s.chars[id]; if (!c || typeof c !== 'object') continue;
+    const r0 = Math.max(0, Math.min(10, Math.floor(+c.rank) || 0));
+    let total = Math.max(0, Math.floor(+c.xp) || 0); for (let r = 0; r < r0; r++) total += OLD_NEED(r);
+    let rank = 0; while (rank < LEVEL_CAP - 1 && total >= levelNeed(rank)) { total -= levelNeed(rank); rank++; }
+    if (rank < r0) { rank = r0; total = 0; }
+    s.chars[id] = { xp: total, rank };
+  }
+}
 // v3：舊的元素裝備（每角色各自、升星制）轉成新背包裡的套裝件。1～2 星→精良、3～4 星→稀有、5 星→史詩
 function convertGear(s) {
   if (!s.gear || typeof s.gear !== 'object' || (s.bag && s.bag.length)) return;
@@ -43,7 +58,8 @@ function convertGear(s) {
     for (const key in g) {
       const [el, slot] = key.split('_'), star = +g[key] || 0, bid = 's_' + el + '_' + slot;
       if (!BASE[bid] || !star) continue;
-      const ch = 8 + 3 * EL_IDS.indexOf(el), it = makeItem(Math.random, { base: bid, chapter: ch, rarity: star >= 5 ? 3 : star >= 3 ? 2 : 1 });
+      const ch = 8 + 3 * EL_IDS.indexOf(el), lv = ((s.chars && s.chars[c] && s.chars[c].rank) || 0) + 1;      // 物品等級不超過角色換算後的等級：匯入後馬上穿得上
+      const it = makeItem(Math.random, { base: bid, chapter: ch, ilv: Math.max(1, Math.min(stageIlv(ch, 0), lv + 5)), rarity: star >= 5 ? 3 : star >= 3 ? 2 : 1 });
       const u = s.bagN++; s.bag.push({ u, i: it, lk: 1, f: 0 });
       if (s.equip && s.equip[c] && s.equip[c][slot] === el) (s.wear[c] || (s.wear[c] = {}))[slot] = u;
     }
@@ -107,7 +123,8 @@ function summary(d) {
 export const save = {
   data: fresh(),
   load() {
-    try { const raw = localStorage.getItem(KEY); if (raw) this.data = migrate(JSON.parse(raw)); } catch (e) { this.data = fresh(); }
+    this.hadSave = false;
+    try { const raw = localStorage.getItem(KEY); if (raw) { this.data = migrate(JSON.parse(raw)); this.hadSave = true; } } catch (e) { this.data = fresh(); }
     if (DEV) { this.data.coins = Math.max(this.data.coins, 9999999); }      // 測試模式：金幣給足，商城的東西都買得起
     if (!this.data.name) this.data.name = '玩家' + Math.floor(100 + Math.random() * 900);
     if (!this.isUnlocked(this.data.char)) this.data.char = 'tingge';
@@ -183,6 +200,27 @@ export const save = {
     return r;
   },
   summary() { return summary(this.data); },
+  // ── 舊版存檔匯入（正式上線後）：新存檔還沒有、而且瀏覽器裡有舊版存檔時，問玩家要不要匯入。只讀舊存檔，不改也不刪 ──
+  legacy() {
+    if (!LEGACY_KEY || this.hadSave) return null;
+    try {
+      if (localStorage.getItem(LEGACY_DONE_KEY)) return null;
+      const raw = localStorage.getItem(LEGACY_KEY); if (!raw) return null;
+      const d = JSON.parse(raw);
+      if (!d || typeof d !== 'object' || Array.isArray(d) || typeof d.coins !== 'number' || (d.v || 1) >= 3) return null;
+      const data = sanitize(migrate(d));
+      return { data, info: summary(data) };
+    } catch (e) { return null; }
+  },
+  legacyDone() { try { localStorage.setItem(LEGACY_DONE_KEY, '1'); } catch (e) { /* 忽略 */ } },
+  importLegacy() {
+    const r = this.legacy(); if (!r) return null;
+    const keep = this.data.settings; this.data = r.data; if (!r.data.settings) this.data.settings = keep;
+    if (!this.data.name) this.data.name = '玩家' + Math.floor(100 + Math.random() * 900);
+    if (!this.isUnlocked(this.data.char)) this.data.char = 'tingge';
+    this.hadSave = true; this.write(); this.legacyDone();
+    return r.info;
+  },
   reset() { this.data = fresh(); this.data.name = '玩家' + Math.floor(100 + Math.random() * 900); this.write(); },
 
   // story = 劇情加入的角色：打倒指定關卡（例：封存者 = R2-15）後加入據點；測試站直接開放方便試玩
