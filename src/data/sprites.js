@@ -7119,5 +7119,245 @@ export const SPRITE_SHEETS = {
    364,
    261
   ]
+ },
+ "qixiang_cowboy": {
+  "px": 250,
+  "walk": [
+   185,
+   255
+  ],
+  "attack": [
+   407,
+   264
+  ],
+  "one": 1
+ },
+ "qixiang_earth": {
+  "px": 250,
+  "walk": [
+   228,
+   255
+  ],
+  "attack": [
+   359,
+   264
+  ],
+  "one": 1
+ },
+ "qixiang_fire": {
+  "px": 250,
+  "walk": [
+   209,
+   254
+  ],
+  "attack": [
+   317,
+   255
+  ],
+  "one": 1
+ },
+ "qixiang_gold": {
+  "px": 250,
+  "walk": [
+   226,
+   257
+  ],
+  "attack": [
+   339,
+   256
+  ],
+  "one": 1
+ },
+ "qixiang_heavy": {
+  "px": 250,
+  "walk": [
+   222,
+   256
+  ],
+  "attack": [
+   348,
+   290
+  ],
+  "one": 1
+ },
+ "qixiang_ice": {
+  "px": 250,
+  "walk": [
+   214,
+   254
+  ],
+  "attack": [
+   335,
+   276
+  ],
+  "one": 1
+ },
+ "qixiang_longcoat": {
+  "px": 250,
+  "walk": [
+   184,
+   255
+  ],
+  "attack": [
+   324,
+   255
+  ],
+  "one": 1
+ },
+ "qixiang_market": {
+  "px": 250,
+  "walk": [
+   189,
+   256
+  ],
+  "attack": [
+   248,
+   206
+  ],
+  "one": 1
+ },
+ "qixiang_pilot": {
+  "px": 250,
+  "walk": [
+   222,
+   254
+  ],
+  "attack": [
+   301,
+   271
+  ],
+  "one": 1
+ },
+ "qixiang_pjdino": {
+  "px": 250,
+  "walk": [
+   204,
+   255
+  ],
+  "attack": [
+   305,
+   254
+  ],
+  "one": 1
+ },
+ "qixiang_pjlazy": {
+  "px": 250,
+  "walk": [
+   220,
+   254
+  ],
+  "attack": [
+   374,
+   269
+  ],
+  "one": 1
+ },
+ "qixiang_pjstar": {
+  "px": 250,
+  "walk": [
+   239,
+   254
+  ],
+  "attack": [
+   378,
+   254
+  ],
+  "one": 1
+ },
+ "qixiang_poison": {
+  "px": 250,
+  "walk": [
+   272,
+   254
+  ],
+  "attack": [
+   342,
+   262
+  ],
+  "one": 1
+ },
+ "qixiang_school": {
+  "px": 250,
+  "walk": [
+   204,
+   254
+  ],
+  "attack": [
+   435,
+   254
+  ],
+  "one": 1
+ },
+ "qixiang_thunder": {
+  "px": 250,
+  "walk": [
+   243,
+   255
+  ],
+  "attack": [
+   329,
+   258
+  ],
+  "one": 1
+ },
+ "qixiang_untaga": {
+  "px": 250,
+  "walk": [
+   192,
+   256
+  ],
+  "attack": [
+   367,
+   254
+  ],
+  "one": 1
+ },
+ "qixiang_untagb": {
+  "px": 250,
+  "walk": [
+   202,
+   254
+  ],
+  "attack": [
+   382,
+   261
+  ],
+  "one": 1
+ },
+ "qixiang_untagc": {
+  "px": 250,
+  "walk": [
+   188,
+   255
+  ],
+  "attack": [
+   330,
+   266
+  ],
+  "one": 1
+ },
+ "qixiang_wind": {
+  "px": 250,
+  "walk": [
+   257,
+   254
+  ],
+  "attack": [
+   340,
+   279
+  ],
+  "one": 1
+ },
+ "qixiang_xmas": {
+  "px": 250,
+  "walk": [
+   195,
+   254
+  ],
+  "attack": [
+   416,
+   262
+  ],
+  "one": 1
  }
 };
