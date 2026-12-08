@@ -205,7 +205,7 @@ export class Hud {
       ${window.__TEST ? `<div class="settest"><span>測試套裝：</span>${[['', '無'], ['ice', '冰'], ['fire', '火'], ['poison', '毒'], ['gold', '金'], ['wind', '風'], ['earth', '土'], ['thunder', '雷']].map(([v, n]) => `<button class="btn sm${(window.__SET || '') === v ? ' on' : ''}" data-a="settest" data-v="${v}">${n}</button>`).join('')}</div>` : ''}
       ${solo && window.__TEST ? `<div class="settest"><span>測試御守：</span>${[['', '無'], ['charge:1', '蓄力 1★'], ['charge:5', '蓄力 5★'], ['heal:1', '癒療 1★'], ['heal:5', '癒療 5★']].map(([v, n]) => `<button class="btn sm${(this.charmTest || '') === v ? ' on' : ''}" data-a="charmtest" data-v="${v}">${n}</button>`).join('')}</div>` : ''}
       ${solo && window.__TEST ? '<button class="btn" data-a="evotest" style="border-color:#ffd23c;color:#ffd23c">測試：直接達成進化條件</button>' : ''}
-      <button class="btn primary" data-a="resume">繼續</button><button class="btn danger" data-a="quit">${this.app.session.mode === 'client' ? '離開房間' : '放棄關卡'}</button></div>`);
+      <button class="btn primary" data-a="resume">繼續</button><button class="btn danger" data-a="quit">${this.app.session.party ? (this.app.session.isHost() ? '放棄關卡（全隊回大廳）' : '先回大廳（留在隊伍）') : this.app.session.mode === 'client' ? '離開房間' : '放棄關卡'}</button></div>`);
   }
 
   // ───────── 結算 ─────────
@@ -225,7 +225,7 @@ export class Hud {
       ${rw.mats && Object.keys(rw.mats).length ? `<div class="drops">${Object.entries(rw.mats).map(([k, n]) => `<div style="--c:${MAT[k].col}">▣ 補給材料　${MAT[k].name} ×${n}（到大廳補給站製作補給）</div>`).join('')}</div>` : ''}
       ${rw.newSubs && rw.newSubs.length ? `<div class="drops">${rw.newSubs.map((id) => `<div style="--c:#ff8ad8">★ 取得新副武器　${WEAPONS[id].name}（已加入抽卡池，可在角色頁調整）</div>`).join('')}</div>` : ''}
       <div class="rewards"><div><b>+${rw.coins}</b>${wb ? '金幣（戰場內拾取）' : '金幣'}${rw.first ? '（首次通關 ×2）' : ''}</div><div><b>+${rw.xp}</b>${CHARS[me.charId].name} 經驗</div><div><b style="color:var(--teal)">Lv ${rw.rank + 1}</b>${rw.ranksUp ? `升級！素質點 +${rw.ranksUp * 3}` : '目前等級'}</div></div>
-      <button class="btn primary" data-a="lobby">${wb ? '回到世界王戰場入口' : host ? '返回大廳' : '返回大廳（等待房主）'}</button></div>`);
+      <button class="btn primary" data-a="lobby">${wb ? '回到世界王戰場入口' : this.app.session.party ? '回到據點大廳（隊伍保留）' : host ? '返回大廳' : '返回大廳（等待房主）'}</button></div>`);
     sfx(won ? 'chest' : 'down');
   }
 }

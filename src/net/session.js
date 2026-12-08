@@ -11,6 +11,7 @@ import { View } from './view.js';
 import { openHost, connect, makeCode, NET_KIND } from './transport.js';
 import { save, DEV } from '../core/save.js';
 import { world } from './world.js';
+import { cloud } from './cloud.js';
 import { CHAPTER_EL, TEST_EL } from '../data/gear.js';
 // 關卡屬性：系列三每章一種；測試模式下讓現有第 1–6 章暫時帶屬性
 const stageEl = (id) => { if (STAGES[id].v3) return STAGES[id].el || null; const ch = STAGES[id].chapter; return CHAPTER_EL[ch] || (DEV ? TEST_EL[ch] : null) || null; };
@@ -52,7 +53,9 @@ export class Session {
   }
   on(ev, cb) { this.handlers[ev] = cb; }
   fire(ev, ...a) { if (this.handlers[ev]) this.handlers[ev](...a); }
-  myInfo() { const c = save.data.char; return { name: save.data.name, charId: c, bonus: save.bonusFor(c), rank: save.rank(c) }; }
+  myInfo() { const c = save.data.char; return { name: save.data.name, charId: c, bonus: save.bonusFor(c), rank: save.rank(c), uid: cloud.id || '' }; }
+  // 大廳組隊（第 14 項）：隊伍就是一個 P2P 房間，房主＝隊長；隊伍留在大廳裡，隊長到出擊傳送門選關後全隊一起進
+  get party() { return this.mode !== 'solo' && !!this.lobby.party; }
   me() { return this.lobby.players.find((p) => p.id === this.myId); }
   isHost() { return this.mode !== 'client'; }
 
@@ -63,8 +66,8 @@ export class Session {
     this.lobby.cleared = save.data.cleared;
     this.fire('lobby');
   }
-  async startHost() {
-    this.leave(); this.mode = 'host'; this.myId = 0;
+  async startHost(party) {
+    this.leave(); this.mode = 'host'; this.myId = 0; this.lobby.party = !!party; this.lobby.st = '';
     for (let i = 0; i < 5; i++) {
       this.code = makeCode();
       try { this.host = await openHost(this.code); break; } catch (e) { if (e.message !== 'TAKEN' || i === 4) throw e; }
@@ -101,7 +104,7 @@ export class Session {
     this.conn = null; this.reconnecting = true;
     this.fire('note', '連線中斷，正在重新連線…');
     let spent = 0;
-    const giveUp = (why) => { this.reconnecting = false; if (this.mode !== 'client') return; this.stopRt(); this.mode = 'solo'; this.conn = null; this.fire('dropped', why); };
+    const giveUp = (why) => { this.reconnecting = false; if (this.mode !== 'client') return; const pt = !!this.lobby.party; this.stopRt(); this.mode = 'solo'; this.conn = null; this.lobby.party = false; this.fire('dropped', why, pt); };
     const attempt = async () => {
       if (this.mode !== 'client' || !this.reconnecting) return;
       if (typeof document !== 'undefined' && document.hidden) return setTimeout(attempt, 1000);
@@ -127,8 +130,25 @@ export class Session {
     this.awayT.clear(); this.toks.clear();
     if (this.host) { for (const c of this.conns.values()) c.close(); this.host.close(); this.host = null; }
     if (this.conn) { const c = this.conn; this.conn = null; this.mode = 'solo'; c.close(); }
-    this.conns.clear(); this.code = null;
+    this.conns.clear(); this.code = null; this.lobby.party = false; this.rec = null;
   }
+  // 隊長解散隊伍：先通知隊員再關連線（隊員才不會一直嘗試重連）
+  disband() {
+    if (this.mode === 'host' && this.conns.size) {
+      this.broadcast(JSON.stringify({ t: 'disband', why: '隊長解散了隊伍' }));
+      const h = this.host, cs = [...this.conns.values()]; this.host = null; this.conns.clear();
+      setTimeout(() => { for (const c of cs) c.close(); if (h) h.close(); }, 400);
+    } else if (this.mode === 'client' && this.conn && this.conn.open) this.conn.send(JSON.stringify({ t: 'bye' }));
+    this.leave(); this.mode = 'solo'; this.lobby.players = [];
+  }
+  // 隊長把隊員移出隊伍
+  kick(pid) {
+    const c = this.conns.get(pid); if (!this.isHost() || this.rt || !pid) return;
+    if (c) c.send(JSON.stringify({ t: 'disband', why: '你被移出了隊伍' }));
+    setTimeout(() => this.dropPlayer(pid), 300);
+  }
+  // 隊長目前在做什麼（選關中…），讓隊員的隊伍面板看得到
+  setSt(st) { if (this.party && this.isHost() && this.lobby.st !== st) { this.lobby.st = st; this.syncLobby(); } }
   stopRt() { if (this.rt) { this.rt.stop(); this.rt = null; } }
 
   // ── 房主端 ──
@@ -154,7 +174,7 @@ export class Session {
         if (why) { conn.send(JSON.stringify({ t: 'reject', why })); setTimeout(() => conn.close(), 300); return; }
         pid = [1, 2, 3].find((i) => !this.lobby.players.some((p) => p.id === i));
         this.conns.set(pid, conn); this.toks.set(pid, token());
-        this.lobby.players.push({ id: pid, name: String(m.name || '玩家').slice(0, 12), charId: m.charId, bonus: m.bonus, rank: m.rank | 0, ready: false });
+        this.lobby.players.push({ id: pid, name: String(m.name || '玩家').slice(0, 12), charId: m.charId, bonus: m.bonus, rank: m.rank | 0, uid: String(m.uid || '').slice(0, 40), ready: false });
         conn.send(JSON.stringify({ t: 'welcome', id: pid, tok: this.toks.get(pid), lobby: this.lobby }));
         this.syncLobby();
         return;
@@ -162,9 +182,10 @@ export class Session {
       if (pid < 0 || this.conns.get(pid) !== conn) return;
       const lp = this.lobby.players.find((p) => p.id === pid);
       if (m.t === 'chat') { this.relayChat(pid, m.s); return; }
+      if (m.t === 'bye') { this.dropPlayer(pid); return; }      // 隊員自己離開隊伍：馬上釋出位置
       if (m.t === 'away') { conn.grace(AWAY_MS); this.setAway(pid, true); }
       else if (m.t === 'fg') { conn.grace(0); this.setAway(pid, false); if (this.rt) this.rt.resync(pid); }
-      else if (m.t === 'me' && lp && !this.rt) { lp.charId = m.charId; lp.bonus = m.bonus; lp.rank = m.rank | 0; lp.ready = !!m.ready; lp.name = String(m.name || lp.name).slice(0, 12); this.syncLobby(); }
+      else if (m.t === 'me' && lp && !this.rt) { lp.charId = m.charId; lp.bonus = m.bonus; lp.rank = m.rank | 0; lp.ready = !!m.ready; lp.name = String(m.name || lp.name).slice(0, 12); lp.uid = String(m.uid || lp.uid || '').slice(0, 40); this.syncLobby(); }
       else if (this.rt) this.rt.clientMsg(pid, m);
     };
     conn.onClose = () => {                       // 先保留位置一段時間，等他重連
@@ -248,6 +269,7 @@ export class Session {
   clientMsg(m) {
     if (m.t === 'lobby') { this.lobby = m.lobby; if (!this.rt) this.fire('lobby'); }
     else if (m.t === 'note') this.fire('note', m.s);
+    else if (m.t === 'disband') { const c = this.conn; this.stopRt(); this.reconnecting = false; this.conn = null; this.mode = 'solo'; this.code = null; this.lobby.players = []; this.lobby.party = false; if (c) { c.onClose = null; c.close(); } this.fire('dropped', String(m.why || '隊伍解散了').slice(0, 40), true); }
     else if (m.t === 'chat') this.fire('chat', m.id | 0, cleanChat(m.s));
     else if (m.t === 'hostaway') { if (this.conn) this.conn.grace(AWAY_MS); this.fire('note', '房主切到背景了，畫面若停住請稍候…'); }
     else if (m.t === 'hostfg') { if (this.conn) { this.conn.grace(0); this.conn.probe(); } this.fire('note', '房主回來了'); }

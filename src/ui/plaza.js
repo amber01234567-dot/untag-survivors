@@ -17,6 +17,7 @@ import { frInfo, FR_ERR } from '../net/friends.js';
 import { gInfo } from '../net/guild.js';
 import { cardHtml } from './friendsui.js';
 import { portrait } from '../render/chibi.js';
+import { PartyUI } from './party.js';
 
 // 表情（鍵盤 1～6）。伺服器只轉發這幾種
 export const EMOTES = ['👋', '❤️', '😂', '🎉', '👍', '😢'];
@@ -35,7 +36,7 @@ export class Plaza {
     root.querySelectorAll('[data-emo]').forEach((b) => b.addEventListener('click', () => this.emote(+b.dataset.emo)));
     this.useBtn = root.querySelector('#plazause'); if (this.useBtn) this.useBtn.addEventListener('click', () => this.use());
     this.inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') { this.say(this.inp.value); this.inp.value = ''; } e.stopPropagation(); });
-    this.onKey = (e) => { if (!this.on || document.activeElement === this.inp) return; if (e.key === 'Enter') { this.inp.focus(); e.preventDefault(); } else if (e.code === 'KeyE' || e.code === 'Space') { this.use(); e.preventDefault(); } else if (/^Digit[1-6]$/.test(e.code)) { this.emote(+e.code.slice(5) - 1); } };
+    this.onKey = (e) => { if (!this.on || document.activeElement === this.inp || /^(INPUT|SELECT|TEXTAREA)$/.test((document.activeElement || {}).tagName || '')) return; if (e.key === 'Enter') { this.inp.focus(); e.preventDefault(); } else if (e.code === 'KeyE' || e.code === 'Space') { this.use(); e.preventDefault(); } else if (/^Digit[1-6]$/.test(e.code)) { this.emote(+e.code.slice(5) - 1); } };
     addEventListener('keydown', this.onKey);
     this.touch = { id: null, ox: 0, oy: 0, mx: 0, my: 0 };
     // 滑鼠點一下：走到那裡（點到建築就走過去並打開）。手指：拖曳＝搖桿，輕點＝走過去
@@ -46,13 +47,14 @@ export class Plaza {
     this.cv.addEventListener('pointermove', (e) => { if (e.pointerId !== this.touch.id) return; const dx = e.clientX - this.touch.ox, dy = e.clientY - this.touch.oy, d = Math.hypot(dx, dy); if (d > 14) { this.touch.drag = true; this.goal = null; } this.touch.mx = d < 10 ? 0 : dx / Math.max(d, 50); this.touch.my = d < 10 ? 0 : dy / Math.max(d, 50); });
     const end = (e) => { if (e.pointerId === this.touch.id) { if (!this.touch.drag && e.type === 'pointerup') this.clickTo(e.clientX, e.clientY); this.touch.id = null; this.touch.mx = this.touch.my = 0; } };
     this.cv.addEventListener('pointerup', end); this.cv.addEventListener('pointercancel', end);
+    this.pt = new PartyUI(this);      // 第 14 項：大廳組隊
     this.connect();
     this.last = performance.now();
     const loop = (now) => { if (!this.on) return; const dt = Math.min(0.05, (now - this.last) / 1000); this.last = now; this.update(dt, now); this.draw(now / 1000); this.raf = requestAnimationFrame(loop); };
     this.raf = requestAnimationFrame(loop);
   }
   stop() {
-    this.closeCard();
+    this.closeCard(); if (this.pt) this.pt.stop();
     this.on = false; cancelAnimationFrame(this.raf); removeEventListener('keydown', this.onKey); clearTimeout(this.rt); clearInterval(this.hb);
     if (this.ws) { this.ws.onclose = null; try { this.ws.close(); } catch (e) { /* 已關閉 */ } this.ws = null; }
   }
@@ -69,9 +71,11 @@ export class Plaza {
   }
   onMsg(m) {
     const now = performance.now();
-    if (m.t === 'hello') { this.peers.clear(); for (const p of m.peers) this.addPeer(p, now); this.sendMove(true); this.count(); }
+    if (m.t === 'hello') { this.peers.clear(); for (const p of m.peers) this.addPeer(p, now); this.sendMove(true); this.count(); this.pt.onHello(m.recs); }
+    else if (m.t === 'pinv') this.pt.onInvite(m);
+    else if (m.t === 'prec') this.pt.onRec(m);
     else if (m.t === 'join') { this.addPeer(m.p, now); this.sys(`${m.p.name || '玩家'} 進入大廳`); this.count(); }
-    else if (m.t === 'leave') { const p = this.peers.get(m.id); if (p) { this.sys(`${p.name || '玩家'} 離開了`); this.peers.delete(m.id); this.count(); } }
+    else if (m.t === 'leave') { this.pt.onLeave(m.id); const p = this.peers.get(m.id); if (p) { this.sys(`${p.name || '玩家'} 離開了`); this.peers.delete(m.id); this.count(); } }
     else if (m.t === 'mv') { const p = this.peers.get(m.id); if (p) { p.sx = m.x; p.sy = m.y; p.dx = m.dx; p.dy = m.dy; p.at = now; if (Math.abs(m.dx) > 0.15) p.face = m.dx > 0 ? 1 : -1; } }
     else if (m.t === 'news') { this.sys('⚑ ' + m.text); this.app.toast('⚑ ' + m.text); }      // 全服消息：進度里程碑、首次攻克、新區域開放
     else if (m.t === 'emo') { const p = this.peers.get(m.id); if (p && EMOTES[m.e] !== undefined) { p.emo = EMOTES[m.e]; p.emoT = 2.6; } }
@@ -106,7 +110,9 @@ export class Plaza {
     const w = this.cardEl = document.createElement('div'); w.className = 'pcardwrap'; w.innerHTML = `<div class="pcard"><div class="dim">讀取 ${p.name || '玩家'} 的名片…</div></div>`;
     this.root.appendChild(w);
     let card = null;
-    const draw = (msg) => { if (this.cardEl !== w) return; w.firstChild.innerHTML = cardHtml(card, { attr: 'data-fc', close: true, msg }); w.querySelectorAll('i[data-p]').forEach((el) => el.replaceWith(portrait(el.dataset.p, +el.dataset.s, el.dataset.set || ''))); };
+    const draw = (msg) => { if (this.cardEl !== w) return; w.firstChild.innerHTML = cardHtml(card, { attr: 'data-fc', close: true, msg });
+      { const fb = w.querySelector('.fcb'), same = this.pt.mark(p.id); if (fb && card.rel !== 'me') fb.insertAdjacentHTML('afterbegin', same ? '<button class="btn" disabled>☰ 同一隊</button>' : '<button class="btn primary" data-fc="fcparty">☰ 邀請組隊</button>'); }      // 第 14 項：名片上邀請組隊
+      w.querySelectorAll('i[data-p]').forEach((el) => el.replaceWith(portrait(el.dataset.p, +el.dataset.s, el.dataset.set || ''))); };
     frInfo.card(p.id).then((r) => { if (r.ok) { card = r.card; if (p.look) card.look = p.look; draw(); } else if (this.cardEl === w) w.firstChild.innerHTML = `<div>${FR_ERR[r.error] || '讀不到名片'}</div><button class="btn ghost" data-fc="fcclose">關閉</button>`; });
     w.addEventListener('pointerdown', (e) => e.stopPropagation());
     w.addEventListener('click', async (e) => {
@@ -114,6 +120,7 @@ export class Plaza {
       const a = b ? b.dataset.fc : 'fcclose';
       if (a === 'fcclose') { this.closeCard(); return; }
       if (!card) return;
+      if (a === 'fcparty') { this.closeCard(); this.pt.invite(p.id, p.name); return; }
       b.disabled = true;
       const r = await frInfo.act(a === 'fcreq' ? 'req' : 'accept', { id: card.id });
       if (r.ok) card.rel = r.rel;
@@ -121,6 +128,8 @@ export class Plaza {
       if (r.ok && r.rel === 'friend') this.sys(`☺ 和 ${card.name} 成為好友了`);
     });
   }
+  party(flash) { if (this.pt) this.pt.render(flash); }
+  openBoard() { if (this.pt) this.pt.openBoard(); }
   closeCard() { if (this.cardEl) { this.cardEl.remove(); this.cardEl = null; } }
   // 螢幕座標 → 地圖座標，設定要走去的地方
   clickTo(sx, sy) {
@@ -141,7 +150,7 @@ export class Plaza {
     this.ws.send(JSON.stringify({ t: 'mv', x: Math.round(me.x), y: Math.round(me.y), dx: +me.dx.toFixed(2), dy: +me.dy.toFixed(2) })); this.sent++;
   }
   update(dt, now) {
-    const me = this.me, typing = document.activeElement === this.inp;
+    const me = this.me, typing = /^(INPUT|SELECT|TEXTAREA)$/.test((document.activeElement || {}).tagName || '');
     let mx = 0, my = 0;
     if (!typing) { const k = this.app.input.keys; mx = (k.has('KeyD') || k.has('ArrowRight') ? 1 : 0) - (k.has('KeyA') || k.has('ArrowLeft') ? 1 : 0); my = (k.has('KeyS') || k.has('ArrowDown') ? 1 : 0) - (k.has('KeyW') || k.has('ArrowUp') ? 1 : 0); }
     if (!mx && !my) { mx = this.touch.mx; my = this.touch.my; }
@@ -197,6 +206,7 @@ export class Plaza {
     for (const p of [...this.peers.values(), me]) { g.fillStyle = 'rgba(26,20,48,.28)'; g.beginPath(); g.ellipse(p.x + 10, p.y + 2, 24, 8, -0.2, 0, 6.283); g.fill(); }
     // 自己腳下的青色圈：人多時一眼找到自己
     g.strokeStyle = 'rgba(45,226,230,.85)'; g.lineWidth = 2.5; g.beginPath(); g.ellipse(me.x, me.y + 2, 26, 10, 0, 0, 6.283); g.stroke();
+    if (this.pt && this.pt.marks.size) for (const p of this.peers.values()) { const c = this.pt.mark(p.id); if (c) { g.strokeStyle = c; g.globalAlpha = 0.7; g.lineWidth = 2; g.setLineDash([6, 5]); g.beginPath(); g.ellipse(p.x, p.y + 2, 24, 9, 0, 0, 6.283); g.stroke(); g.setLineDash([]); g.globalAlpha = 1; } }      // 隊友腳下的虛線圈
     const all = [...this.peers.values(), me].map((p) => ({ p, y: p.y })).concat(this.L.filter((s) => !s.flat && s.x > vx0 && s.x < vx1 && s.y + (s.oy || 0) > vy0 && s.y + (s.oy || 0) < vy1), this.life.items(vx0, vx1, vy0, vy1), memItems(memInfo.st, t).filter((o) => o.y > vy0 && o.y < vy1), this.res.items(vx0, vx1, vy0, vy1), flagItems(vx0, vx1, vy0, vy1, t)).sort((a, b) => a.y - b.y);
     for (const o of all) { if (o.p) this.drawOne(g, o.p, t, o.p === me); else if (o.draw) o.draw(g); else drawSprite(g, o, me); }
     drawFountain(g, t); drawLeaves(g, vx0, vx1, vy0, vy1, this.dt || 0.016); this.life.drawHearts(g);
@@ -241,8 +251,10 @@ export class Plaza {
     if (na > 0) {
       g.globalAlpha = na; g.font = '700 13px "Noto Sans TC", sans-serif'; g.textBaseline = 'alphabetic'; g.lineWidth = 3; g.strokeStyle = 'rgba(0,0,0,.8)';
       const nm = p.name || '玩家', [gt, gc] = String(p.g || '').split('|'), tg = gt ? `[${gt}]` : '';      // 公會縮寫（第 13 項）顯示在名字左邊
-      const nw = g.measureText(nm).width, tw = tg ? g.measureText(tg).width + 4 : 0, x0 = p.x - (nw + tw) / 2;
+      const pc = this.pt && this.pt.mark(p.id), pw = pc ? 16 : 0;      // 同隊的人（第 14 項）：名字前面一顆隊伍顏色的菱形
+      const nw = g.measureText(nm).width, tw = tg ? g.measureText(tg).width + 4 : 0, x0 = p.x - (nw + tw + pw) / 2 + pw;
       g.textAlign = 'left';
+      if (pc) { const dx = x0 - 9, dy = top - 5; g.beginPath(); g.moveTo(dx, dy - 7); g.lineTo(dx + 6, dy); g.lineTo(dx, dy + 7); g.lineTo(dx - 6, dy); g.closePath(); g.fillStyle = pc; g.fill(); g.lineWidth = 2; g.stroke(); g.lineWidth = 3; }
       if (tg) { g.strokeText(tg, x0, top); g.fillStyle = gc || '#ffd23c'; g.fillText(tg, x0, top); }
       g.strokeText(nm, x0 + tw, top); g.fillStyle = mine ? '#2de2e6' : '#e9eef5'; g.fillText(nm, x0 + tw, top); g.textAlign = 'center'; g.globalAlpha = 1;
     }

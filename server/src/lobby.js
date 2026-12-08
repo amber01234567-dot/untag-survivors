@@ -5,6 +5,7 @@
 //   3. 聊天有頻率限制
 import { DurableObject } from 'cloudflare:workers';
 const MAX = 100;
+const CODE = /^[A-Z0-9]{4,6}$/;      // 組隊房號
 export class Lobby extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
@@ -25,7 +26,8 @@ export class Lobby extends DurableObject {
     this.ctx.acceptWebSocket(pair[1]);
     const me = { id, name, g, x: 2300 + Math.floor(Math.random() * 200), y: 1790 + Math.floor(Math.random() * 80), dx: 0, dy: 0, look: (url.searchParams.get('look') || '').replace(/[^a-z0-9_|]/gi, '').slice(0, 40), t: Date.now(), cn: 4, ct: Date.now() };
     pair[1].serializeAttachment(me);
-    pair[1].send(JSON.stringify({ t: 'hello', you: id, now: Date.now(), peers: this.peers().filter((w) => w !== pair[1]).map((w) => { const p = this.info(w); return { id: p.id, name: p.name, g: p.g || '', x: p.x, y: p.y, dx: p.dx, dy: p.dy, look: p.look, t: p.t }; }) }));
+    pair[1].send(JSON.stringify({ t: 'hello', you: id, now: Date.now(), peers: this.peers().filter((w) => w !== pair[1]).map((w) => { const p = this.info(w); return { id: p.id, name: p.name, g: p.g || '', x: p.x, y: p.y, dx: p.dx, dy: p.dy, look: p.look, t: p.t }; }),
+      recs: this.peers().map((w) => this.info(w)).filter((p) => p.rec).map((p) => ({ id: p.id, name: p.name, rec: p.rec })) }));      // 組隊告示板：招募資料存在隊長自己的連線上，隊長離開大廳就自動消失
     this.cast({ t: 'join', p: { id, name, g, x: me.x, y: me.y, dx: 0, dy: 0, look: me.look, t: me.t } }, pair[1]);
     return new Response(null, { status: 101, webSocket: pair[0] });
   }
@@ -51,6 +53,20 @@ export class Lobby extends DurableObject {
       const cn = Math.min(4, me.cn + (now - me.ct) / 1500); if (cn < 1) return;
       me.cn = cn - 1; me.ct = now; ws.serializeAttachment(me);
       this.cast({ t: 'emo', id: me.id, e }, ws);
+    } else if (m.t === 'pinv') {  // 組隊邀請（第 14 項）：只轉給被邀請的那個人；跟聊天共用頻率限制
+      const code = String(m.code || ''); if (!CODE.test(code) || !m.to || m.to === me.id) return;
+      const cn = Math.min(4, me.cn + (now - me.ct) / 1500); if (cn < 1) return;
+      me.cn = cn - 1; me.ct = now; ws.serializeAttachment(me);
+      const to = this.peers().find((w) => this.info(w).id === m.to);
+      if (to) { try { to.send(JSON.stringify({ t: 'pinv', from: me.id, name: me.name, code, n: Math.max(1, Math.min(4, m.n | 0)) })); } catch (e) { /* 已斷線 */ } }
+    } else if (m.t === 'prec') {  // 組隊告示板招募：{ code, reg, text, n } 或 { off:1 }。最快每 3 秒一次
+      if (now - (me.rt || 0) < 3000) return;
+      const code = String(m.code || '');
+      if (!m.off && !CODE.test(code)) return;
+      me.rt = now;
+      me.rec = m.off ? null : { code, reg: Math.max(0, Math.min(10, m.reg | 0)), text: String(m.text || '').replace(/[\u0000-\u001f\u007f\u200b-\u200f\u2028-\u202e]/g, '').trim().slice(0, 30), n: Math.max(1, Math.min(4, m.n | 0)), at: now };
+      ws.serializeAttachment(me);
+      this.cast({ t: 'prec', id: me.id, name: me.name, rec: me.rec });
     }
   }
   async webSocketClose(ws) { const me = this.info(ws); this.cast({ t: 'leave', id: me.id }, ws); }

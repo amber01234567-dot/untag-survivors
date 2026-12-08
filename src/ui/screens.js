@@ -102,6 +102,7 @@ export class Screens {
   show(name) {
     if (this.plazaRun) { this.plazaRun.stop(); this.plazaRun = null; }
     this.cur = name; this.el.classList.add('on');
+    { const ses = this.app.session; if (ses.party && ses.isHost()) ses.setSt(name === 'plaza' ? '' : name === 'world' || name === 'region' ? '選關中' : '整備中'); }      // 隊長不在大廳時，隊員的面板看得到隊長在做什麼
     this.el.innerHTML = this[name]();
     if (name === 'plaza') { this.plazaRun = new Plaza(this.app); this.plazaRun.start(this.el, save.data.char + '|' + (save.skinFor ? (save.skinFor(save.data.char) || '') : '')); }
     mount(this.el);
@@ -121,8 +122,10 @@ export class Screens {
 
   // 從大廳的設施或快捷鈕打開功能，關掉後回到大廳
   fromPlaza(a) {
+    const ses = this.app.session;
+    if (a === 'world' && ses.party && !ses.isHost()) { this.app.toast('隊長會在出擊傳送門選關，全隊一起出發；先把角色準備好、按「準備」吧'); if (this.plazaRun) this.plazaRun.party(true); return; }
     if (a === 'world') { if (!IS_TEST) { this.act('solo'); return; } this.worldBack = 'plaza'; this.il = null; this.show('world'); return; }
-    if (a === 'party') { this.act('host'); return; }
+    if (a === 'party') { if (this.plazaRun) this.plazaRun.openBoard(); return; }      // 組隊告示板：在大廳裡打開，不離開大廳
     if (a === 'gacha') { this.ltab = 'gear'; a = 'loadout'; }
     if (a === 'loadout') { this.back = this.loBack = 'plaza'; this.show('loadout'); return; }
     if (a === 'shop') { this.back = 'plaza'; this.show('shop'); return; }
@@ -138,8 +141,8 @@ export class Screens {
     const app = this.app, ses = app.session;
     try {
       switch (a) {
-        case 'training': if (!IS_TEST) break; ses.startSolo(); ses.select(TRAINING_ID, 0); ses.launch(); break;
-        case 'horde': if (!IS_TEST) break; ses.startSolo(); ses.select(HORDE_ID, 0); ses.launch(); break;
+        case 'training': if (!IS_TEST || ses.party) { if (ses.party) app.toast('訓練場是單人的：請先離開隊伍'); break; } ses.startSolo(); ses.select(TRAINING_ID, 0); ses.launch(); break;
+        case 'horde': if (!IS_TEST || ses.party) break; ses.startSolo(); ses.select(HORDE_ID, 0); ses.launch(); break;
         case 'world': if (!IS_TEST) break; this.worldBack = null; this.il = null; this.show('world'); break;
         case 'wreg': { const w = WORLD.find((x) => x.id === +v); if (!w) break; if (!w.ready) { this.app.toast(`${regionKnown(w.id) ? w.name : '這個區域'}還在系統的黑霧裡（製作中）`); break; } if (!this.rAll && !world.open(w.id)) { this.app.toast(`前線還沒推進到這裡。全服一起攻克區域${CN[w.id - 1]}之後才會開放`); break; } this.rreg = w.id; this.rsel = null; this.show('region'); break; }
         case 'region': if (!IS_TEST) break; this.rsel = null; this.show('region'); break;
@@ -167,10 +170,12 @@ export class Screens {
         case 'rdiff': this.rdiff = +v; this.refresh(); break;
         case 'rclose': this.rsel = null; this.refresh(); break;
         case 'rall': this.rAll = !this.rAll; this.refresh(); break;
-        case 'rgo': if (!IS_TEST || !STAGES[v] || !this.rOpen(v)) break; ses.startSolo(); ses.select(v, this.rdiff || 0); ses.launch(); break;
-        case 'solo': ses.startSolo(); this.tabFromSel(); this.show('lobby'); break;
-        case 'host': app.toast('建立房間中…'); await ses.startHost(); this.tabFromSel(); this.show('lobby'); break;
-        case 'join': { const code = (document.getElementById('code').value || '').trim(); if (code.length < 4) return app.toast('請輸入房號'); app.toast('連線中…'); await ses.join(code); this.tabFromSel(); this.show('lobby'); break; }
+        case 'rgo': if (!IS_TEST || !STAGES[v] || !this.rOpen(v)) break;
+          if (ses.party) { if (!ses.isHost()) break; if (!ses.canLaunch()) { app.toast('還有隊員沒按「準備」'); break; } ses.select(v, this.rdiff || 0); ses.launch(); break; }      // 大廳組隊：隊長選好關卡，全隊一起進
+          ses.startSolo(); ses.select(v, this.rdiff || 0); ses.launch(); break;
+        case 'solo': if (ses.party) ses.disband(); ses.startSolo(); this.tabFromSel(); this.show('lobby'); break;
+        case 'host': if (ses.party) ses.disband(); app.toast('建立房間中…'); await ses.startHost(); this.tabFromSel(); this.show('lobby'); break;
+        case 'join': { const code = (document.getElementById('code').value || '').trim(); if (code.length < 4) return app.toast('請輸入房號'); app.toast('連線中…'); if (ses.party) ses.disband(); await ses.join(code); if (ses.lobby.party && cloud.on) { this.back = 'home'; this.show('plaza'); break; } this.tabFromSel(); this.show('lobby'); break; }      // 加入的是大廳隊伍：直接進大廳
         case 'loadout': this.back = this.loBack = this.cur === 'lobby' ? 'lobby' : this.cur === 'world' || this.cur === 'region' ? this.cur : 'home'; this.show('loadout'); break;
         case 'lpick': if (save.isUnlocked(v)) { save.data.char = v; this.sel = v; save.write(); if (ses.lobby.players.length) ses.updateMe(); this.refresh(); } break;
         case 'ltab': this.ltab = v; this.refresh(); break;
@@ -664,7 +669,7 @@ export class Screens {
         ${sel.clearStory && cl[sel.id] ? `<button class="btn small ghost" data-a="rclear">${this.rclear ? '看開場劇情' : '看通關劇情'}</button>` : ''}
         <div class="rdiff">${DIFFS.map((x, i) => `<button class="btn small ${i === d ? 'primary' : 'ghost'}" data-a="rdiff" data-v="${i}">${x.name}</button>`).join('')}</div>
         <div class="rsup">${this.supLine(sel.id)}</div>
-        ${this.rOpen(sel.id) ? `<button class="btn primary wide" data-a="rgo" data-v="${sel.id}">出發（單人・角色：${esc(CHARS[save.data.char].name)}）</button>` : `<button class="btn wide" disabled>${this.rWhy(sel.id)}</button>`}
+        ${this.rOpen(sel.id) ? (this.app.session.party ? `<button class="btn primary wide" data-a="rgo" data-v="${sel.id}" ${this.app.session.canLaunch() ? '' : 'disabled'}>${this.app.session.canLaunch() ? `全隊出發（${this.app.session.lobby.players.length} 人）` : '等待隊員按「準備」…'}</button>` : `<button class="btn primary wide" data-a="rgo" data-v="${sel.id}">出發（單人・角色：${esc(CHARS[save.data.char].name)}）</button>`) : `<button class="btn wide" disabled>${this.rWhy(sel.id)}</button>`}
       </div></div>`;
     }
     return `<div class="page region">
@@ -867,7 +872,8 @@ export class Screens {
       <canvas id="plazacv"></canvas>
       <div class="plazatop"><button class="btn small ghost" data-a="back">← 離開大廳</button><span id="plazastat" class="dim">連線中…</span><span class="dim plazahint">WASD／方向鍵或點地面移動・E 使用設施・1～6 表情・Enter 聊天</span></div>
       <button class="btn plazause" id="plazause" hidden></button>
-      <div class="plazaquick"><button class="btn small" data-a="pq" data-v="world">⚔ 出擊</button><button class="btn small" data-a="pq" data-v="loadout">⚒ 角色</button><button class="btn small" data-a="pq" data-v="gacha">◎ 轉蛋</button><button class="btn small" data-a="pq" data-v="shop">⚗ 商店</button><button class="btn small" data-a="pq" data-v="party">☰ 組隊</button><button class="btn small" data-a="pq" data-v="post">✉ 好友<em class="fbadge" id="frbadge" hidden></em></button></div>
+      <div class="plazaquick"><button class="btn small" data-a="pq" data-v="world">⚔ 出擊</button><button class="btn small" data-a="pq" data-v="loadout">⚒ 角色</button><button class="btn small" data-a="pq" data-v="gacha">◎ 轉蛋</button><button class="btn small" data-a="pq" data-v="shop">⚗ 商店</button><button class="btn small" data-a="pq" data-v="party">☰ 告示板</button><button class="btn small" data-a="pq" data-v="post">✉ 好友<em class="fbadge" id="frbadge" hidden></em></button></div>
+      <div class="ptpanel" id="ptpanel"></div>
       <div class="plazaemo">${EMO.map((e, i) => `<button class="btn small" data-emo="${i}" title="表情（鍵盤 ${i + 1}）">${e}</button>`).join('')}</div>
       <div class="plazachat"><div id="plazalog"></div><input class="field" id="plazain" maxlength="60" placeholder="說點什麼…（Enter 送出）"></div>
     </div>`;
