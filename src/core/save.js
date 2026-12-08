@@ -11,7 +11,7 @@ import { CHARMS, CHARM, CHARM_MAX, CHARM_PRICE, CHARM_DROP, charmVal } from '../
 import { SKIN, skinOnSale } from '../data/skins.js';
 import { SAVE_KEY, IS_TEST } from './config.js';
 import { BRANCHES, branchPoints, cleanAlloc, allocSpent, nodeOpen, branchSkill } from '../data/branches.js';
-import { STAT, STAT_CAP, statPoints, cleanStats, applyStats } from '../data/stats.js';
+import { STAT, STAT_CAP, statPoints, cleanStats, applyStats, levelNeed } from '../data/stats.js';
 const KEY = SAVE_KEY;      // v3：新的存檔名稱，不讀寫現行版本的存檔
 export const SAVE_VERSION = 3;
 const DEV = new URLSearchParams(location.search).get('dev') === '1' || (typeof window !== 'undefined' && !!window.__TEST);
@@ -339,7 +339,8 @@ export const save = {
     const b = this.bonusFor(res.myChar);
     let coins = res.coins + (won ? st.coins * diff.reward * (first ? 2 : 1) : st.coins * 0.12 * Math.max(0, res.zones));
     coins = Math.round(coins * (1 + b.coin) * (st.coinMul || 1));      // 金系列：金幣 +50%
-    const xp = Math.round((won ? 60 + st.diff * 40 : 15 + res.zones * 10) * diff.reward);
+    const base = 60 + st.diff * 40, k = st.lv ? Math.max(1, levelNeed(st.lv - 1) * 0.6 / base) : 1;      // 經驗跟著關卡等級：主線依序打一遍，角色等級大約跟上關卡等級
+    const xp = Math.round((won ? base : 15 + res.zones * 10) * k * diff.reward);
     d.coins += coins;
     const ranksUp = this.addCharXp(res.myChar, xp);
     const newSubs = won && !d.cleared[res.stage] ? SUB_WEAPONS.filter((id) => WEAPONS[id].unlock === res.stage) : [];      // 第一次打倒這個首領：解鎖牠身上的副武器

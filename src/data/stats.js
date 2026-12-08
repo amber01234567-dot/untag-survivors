@@ -1,11 +1,11 @@
 // 角色等級與素質點。整套照 1～100 級設計，分三階段開放（40 / 70 / 100）。
 // 存檔裡的 rank = 等級 - 1（沿用舊欄位名稱）。每升一級：3 點素質、1 點分支點；1 級就有第一份。
-export const PHASE = 1;                                  // 目前開放到第幾階段
+export const PHASE = 3;                                  // 目前開放到第幾階段（3 = 全部開放到 100 級）
 export const LEVEL_CAPS = [40, 70, 100];
 export const STAT_CAPS = [60, 100, 150];                 // 單項素質上限
 export const LEVEL_CAP = LEVEL_CAPS[PHASE - 1], STAT_CAP = STAT_CAPS[PHASE - 1];
 export const STAT_PER_LV = 3, BRANCH_PER_LV = 1, MILESTONE = 25;
-// 升到下一級需要的經驗（rank = 目前等級 - 1）。1～40 級合計約 65～70 場
+// 升到下一級需要的經驗（rank = 目前等級 - 1）。每場拿到的經驗跟著關卡等級（save.settle），主線依序打一遍大約跟上關卡等級
 export const levelNeed = (rank) => { const lv = rank + 1; return Math.round(50 + lv * 22 + Math.max(0, lv - 40) * 30 + Math.max(0, lv - 70) * 45); };
 export const statPoints = (rank) => Math.min(rank + 1, LEVEL_CAP) * STAT_PER_LV;
 
