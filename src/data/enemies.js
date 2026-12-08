@@ -191,7 +191,7 @@ E('r2summoner', { name: '冰霧召喚機', hp: 620, speed: 38, dmg: 12, r: 21, x
 // 首領
 E('r2foreman', { name: '冷凍主管', hp: 40000, speed: 60, dmg: 30, r: 50, xp: 600, ai: 'boss_r2foreman', kbRes: 1, boss: true, aura: '#6fd6ff', fxc: 4 });
 E('r2indexer', { name: '霜晶索引者', hp: 44000, speed: 56, dmg: 32, r: 46, xp: 700, ai: 'boss_r2indexer', kbRes: 1, boss: true, fly: true, aura: '#b9a6ff', fxc: 5 });
-E('r2keeper', { name: '封存者', hp: 62000, speed: 66, dmg: 34, r: 46, xp: 800, ai: 'boss_r2keeper', kbRes: 1, boss: true, aura: '#dff4ff', fxc: 6 });
+E('r2keeper', { name: '封存者', hp: 62000, speed: 66, dmg: 34, r: 46, xp: 800, ai: 'boss_r2keeper', kbRes: 1, boss: true, aura: '#dff4ff', fxc: 7 });
 E('r2statue', { name: '前代成員冰像', hp: 900, speed: 0, dmg: 0, r: 26, xp: 6, ai: 'r2statue', kbRes: 1, structure: true });   // 封存者召喚：打碎能救出前代成員、削弱封存者
 // ───── 正式版區域三：焚化熔爐（Lv21–30，火屬性：打到你會燃燒）─────
 // 小怪
@@ -271,3 +271,26 @@ E('r6engine', { name: '颶風引擎', hp: 780, speed: 40, dmg: 16, r: 22, xp: 26
 E('r6tv', { name: '插播', hp: 42000, speed: 60, dmg: 52, r: 52, xp: 2000, ai: 'boss_r6tv', kbRes: 1, boss: true, aura: '#7fe8ff', fxc: 4 });
 E('r6anchor', { name: '主播', hp: 41000, speed: 62, dmg: 54, r: 48, xp: 2100, ai: 'boss_r6anchor', kbRes: 1, boss: true, aura: '#bff4ff', fxc: 4 });
 E('r6weather', { name: '氣象官', hp: 47000, speed: 60, dmg: 56, r: 54, xp: 2400, ai: 'boss_r6weather', kbRes: 1, boss: true, aura: '#9fe7ff', fxc: 4 });
+// ───── 正式版區域七：地底根系（Lv61–70，土屬性：較耐打；被打中會疊「碎甲」，每層讓護甲、減傷與得到的護盾 −10%，最多 5 層）─────
+// 小怪
+E('r7drill', { name: '鑽地機', hp: 58, speed: 54, dmg: 7, r: 15, xp: 2, ai: 'r7drill' });                                        // 鑽進地下，預警後從玩家腳邊冒出來
+E('r7spider', { name: '線路維修蛛', hp: 46, speed: 72, dmg: 6, r: 14, xp: 2, ai: 'r7spider' });                                   // 在地上拉出線網，踩到緩速
+E('r7cart', { name: '礦車兵', hp: 82, speed: 42, dmg: 10, r: 17, xp: 3, ai: 'r7cart', kbRes: 0.8 });                            // 對準後沿直線衝刺，撞牆才停
+E('r7dozer', { name: '岩甲推土機', hp: 130, speed: 34, dmg: 9, r: 20, xp: 4, ai: 'r7dozer', kbRes: 1, front: 0.7 });            // 正面很硬，推著前面的小怪往前
+E('r7lamp', { name: '探照燈蟲', hp: 40, speed: 62, dmg: 5, r: 14, xp: 2, ai: 'r7lamp' });                                        // 用燈照到玩家就標記，周圍的怪集中過來
+E('r7root', { name: '根鬚怪', hp: 54, speed: 50, dmg: 7, r: 15, xp: 2, ai: 'r7root', kbRes: 1, ghost: true });                               // 潛在地裡靠近，從腳下伸出來絆住（定身 0.5 秒）
+E('r7pebble', { name: '石頭寶寶', hp: 66, speed: 58, dmg: 7, r: 16, xp: 2, ai: 'chase', split: 'r7pebble2', splitN: 2 });     // 被打碎會變成兩顆更小的
+E('r7pebble2', { name: '小石頭', hp: 22, speed: 86, dmg: 4, r: 10, xp: 1, ai: 'chase' });
+E('r7fossil', { name: '化石狗', hp: 60, speed: 92, dmg: 7, r: 15, xp: 3, ai: 'r7fossil', reform: true });                       // 骨頭散開後會重組一次
+E('r7shroom', { name: '蘑菇孢子', hp: 48, speed: 44, dmg: 6, r: 15, xp: 2, ai: 'chase', deathSpore: true });                    // 死掉放出孢子雲，緩速
+E('r7mole', { name: '鼴鼠群', hp: 16, speed: 124, dmg: 4, r: 11, xp: 1, ai: 'r7mole' });                                         // 從地洞成群冒出
+// 精英
+E('r7priest', { name: '地脈祭司', hp: 600, speed: 50, dmg: 15, r: 20, xp: 24, ai: 'r7priest', kbRes: 0.7 });                    // 替周圍的怪加上石甲（受到的傷害 −50%）
+E('r7thrower', { name: '岩石投手', hp: 520, speed: 52, dmg: 19, r: 21, xp: 24, ai: 'r7thrower', kbRes: 0.8 });                  // 丟巨石，落點有預警；也會滾出一顆大石頭
+E('r7nest', { name: '鑽頭母巢', hp: 900, speed: 22, dmg: 16, r: 24, xp: 28, ai: 'r7nest', kbRes: 1 });                          // 一直鑽出鑽地機；周圍會冒出地刺
+// 首領
+E('r7train', { name: '末班車', hp: 44000, speed: 66, dmg: 56, r: 52, xp: 2600, ai: 'boss_r7train', kbRes: 1, boss: true, aura: '#ffb347', fxc: 7 });
+E('r7car', { name: '車廂', hp: 2600, speed: 66, dmg: 30, r: 34, xp: 0, ai: 'r7car', kbRes: 1 });               // 末班車的車廂：連成一串跟著車頭走；分離時各自追人。打掉一節，車頭受到重創
+E('r7curator', { name: '館長', hp: 42000, speed: 54, dmg: 58, r: 54, xp: 2700, ai: 'boss_r7curator', kbRes: 1, boss: true, aura: '#e6c27a', fxc: 7 });
+E('r7mother', { name: '根母', hp: 52000, speed: 0, dmg: 60, r: 62, xp: 3000, ai: 'boss_r7mother', kbRes: 1, boss: true, aura: '#9fd36a', fxc: 7 });
+E('r7feed', { name: '補給根', hp: 3000, speed: 0, dmg: 0, r: 26, xp: 0, ai: 'r7feed', kbRes: 1, structure: true });                 // 根母的補給根：活著時根母會一直回血；砍斷時根母受到重創

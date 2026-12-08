@@ -14,7 +14,7 @@ export const ESLOTS = [
 ];
 export const ESLOT = Object.fromEntries(ESLOTS.map((s) => [s.id, s]));
 export const ESLOT_IDS = ESLOTS.map((s) => s.id);
-export const ILV_MAX = 60, ENH_MAX = 10, BAG_MAX = 300;
+export const ILV_MAX = 70, ENH_MAX = 10, BAG_MAX = 300;
 
 export const RARITY = [
   { name: '普通', color: '#c9ced8', aff: 0, mul: 1 },
@@ -24,7 +24,7 @@ export const RARITY = [
   { name: '傳說', color: '#ff9a3c', aff: 4, mul: 1.75 },
 ];
 // 等級係數：1 級 0.36 → 40 級 1
-export const lvScale = (lv) => 0.35 + 0.65 * Math.max(1, Math.min(ILV_MAX, lv)) / 40;      // 40 級 = 1 倍；上限提高到 60 後，40 級以下的數值維持不變
+export const lvScale = (lv) => 0.35 + 0.65 * Math.max(1, Math.min(ILV_MAX, lv)) / 40;      // 40 級 = 1 倍；上限提高到 70 後，40 級以下的數值維持不變
 export const reqLevel = (lv) => Math.max(1, lv - 5);      // 角色要幾級才能穿
 export const enhMul = (e) => 1 + 0.07 * e;                // 強化：主屬性每級 +7%
 
@@ -178,6 +178,12 @@ export const SETS = [
     s2: { st: { cd: 0.06, heal: 0.06 } }, s4: { fx: [{ on: 'tick', k: 'nova', cd: 6, r: 170, mul: 1.3, kb: 360, color: 3 }, { on: 'kill', k: 'ult', chance: 0.08, cd: 0.5, amt: 0.03 }] }, names: ['播音員耳機', '錄音室針織衫', '主控台工作褲', '隔音地毯拖鞋', '老式麥克風吊飾'] },
   { id: 'r6spire', region: 6, map: 'spire', name: '追風者', two: '移動速度 +6%，閃避 +3%', four: '受傷時 15% 機率捲起旋風，震開並傷害周圍的敵人；對首領與精英傷害 +8%',
     s2: { st: { speed: 0.06 }, f: { dodge: 0.03 } }, s4: { f: { bossDmg: 0.08 }, fx: [{ on: 'hurt', k: 'nova', chance: 0.15, cd: 1.5, r: 150, mul: 1.6, kb: 340, color: 3 }] }, names: ['追風護目鏡', '防風衝鋒衣', '輕量登山褲', '尖塔攀登鞋', '風向儀吊飾'] },
+  { id: 'r7subway', region: 7, map: 'subway', name: '礦工', two: '護甲 +1，最大生命 +5%', four: '擊殺時 12% 機率引發落石，砸傷並暈眩周圍的敵人 0.4 秒；受到的傷害 -4%',
+    s2: { st: { armor: 1, hp: 0.05 } }, s4: { f: { dr: 0.04 }, fx: [{ on: 'kill', k: 'meteor', chance: 0.12, cd: 0.5, r: 110, mul: 1.6, stun: 0.4 }] }, names: ['礦工頭燈帽', '礦坑工作服', '耐磨吊帶褲', '鋼頭礦工靴', '鐵道號誌燈'] },
+  { id: 'r7ruins', region: 7, map: 'ruins', name: '館員', two: '技能冷卻 -5%，掉寶率 +8%', four: '每 8 秒獲得 6% 生命的護盾；暴擊時 15% 機率翻出書頁，在敵人之間彈跳 3 次',
+    s2: { st: { cd: 0.05 }, b: { drop: 0.08 } }, s4: { fx: [{ on: 'tick', k: 'shield', cd: 8, pct: 0.06 }, { on: 'crit', k: 'chain', chance: 0.15, cd: 0.5, n: 3, mul: 0.6 }] }, names: ['館員圓框眼鏡', '圖書館羊毛背心', '燈芯絨長褲', '安靜軟底鞋', '舊城借書證'] },
+  { id: 'r7root', region: 7, map: 'rootheart', name: '根語者', two: '最大生命 +6%，屬性抗性 +6%', four: '受傷時 15% 機率讓根刺破土，暈眩周圍的敵人 0.5 秒；每 8 秒替附近隊友恢復 4% 生命；對首領與精英傷害 +6%',
+    s2: { st: { hp: 0.06 }, el: { eres: 0.06 } }, s4: { f: { bossDmg: 0.06 }, fx: [{ on: 'hurt', k: 'nova', chance: 0.15, cd: 1.5, r: 150, mul: 1.6, stun: 0.5 }, { on: 'tick', k: 'heal', cd: 8, pct: 0.04, team: 220 }] }, names: ['苔蘚花冠', '古樹皮護甲', '根鬚綁腿', '苔蘚軟靴', '發光種子吊墜'] },
   { id: 'r3belt', region: 3, map: 'belt', name: '產線工人', two: '傷害 +5%，移動速度 +4%', four: '擊殺時 12% 機率引爆燃料，炸傷並燒傷周圍的敵人',
     s2: { st: { dmg: 0.05, speed: 0.04 } }, s4: { fx: [{ on: 'kill', k: 'nova', chance: 0.12, cd: 0.4, r: 110, mul: 1.5, burn: 1 }] }, names: ['產線安全帽', '燃料工連身服', '防火工作褲', '鋼頭工作靴', '產線識別證'] },
   { id: 'r3forge', region: 3, map: 'forge', name: '鍛造師', two: '護甲 +1，暴擊傷害 +10%', four: '暴擊時 20% 機率敲出火焰震波，燒傷並暈眩周圍的敵人 0.4 秒',
@@ -272,6 +278,13 @@ const R_LOOSE = {
     shoes: [['鋼索步道鞋', 'speed'], ['錄音室拖鞋', 'critDmg'], ['風暴長靴', 'eres'], ['塔頂防滑靴', 'armor']],
     acc: [['無線電對講機', 'cd'], ['風向雞吊墜', 'crit'], ['真空管', 'dmg'], ['紙飛機', 'magnet']],
   },
+  7: {
+    head: [['礦工頭燈', 'luk'], ['工地安全帽', 'armor'], ['讀書眼鏡', 'xp'], ['苔蘚頭巾', 'hp']],
+    top: [['隧道反光背心', 'speed'], ['舊城長袍', 'cd'], ['岩石胸甲', 'dr'], ['樹皮外衣', 'eres']],
+    pants: [['礦工吊帶褲', 'armor'], ['燈芯絨褲', 'crit'], ['沙地綁腿', 'dodge'], ['根鬚護腿', 'hp']],
+    shoes: [['鐵軌步道靴', 'speed'], ['圖書館軟鞋', 'haste'], ['流沙長靴', 'eres'], ['鑽頭鋼靴', 'dmg']],
+    acc: [['十字鎬吊墜', 'dmg'], ['失物招領牌', 'drop'], ['琥珀化石', 'critDmg'], ['發光蘑菇', 'magnet']],
+  },
 };
 // 精英專屬（必定稀有以上）與首領專屬（必定史詩以上）：[id, 怪物 id, 部位, 名稱, 固定詞綴, 特效, 說明]
 const R_ELITE = [
@@ -311,6 +324,12 @@ const R_ELITE = [
   ['e_r6cannon_shoes', 'r6cannon', 'shoes', '共振底座靴', { st: { speed: 0.05 } }, [{ on: 'hurt', k: 'nova', chance: 0.12, cd: 1.5, r: 140, mul: 1.4, kb: 360, color: 3 }], '移動速度 +5%；受傷時 12% 機率震出一圈音波，擊退周圍的敵人'],
   ['e_r6engine_pants', 'r6engine', 'pants', '渦輪護腿', { st: { hp: 0.06 }, f: { dr: 0.04 } }, [], '最大生命 +6%，受到的傷害 -4%'],
   ['e_r6engine_acc', 'r6engine', 'acc', '螺旋槳葉片', { st: { dmg: 0.05 } }, [{ on: 'tick', k: 'nova', cd: 8, r: 150, mul: 1.3, kb: 300, color: 3 }], '傷害 +5%；每 8 秒捲起一圈旋風，擊退周圍的敵人'],
+  ['e_r7priest_head', 'r7priest', 'head', '地脈石冠', { st: { cd: 0.06 }, el: { eres: 0.06 } }, [], '技能冷卻 -6%，屬性抗性 +6%'],
+  ['e_r7priest_acc', 'r7priest', 'acc', '共鳴石', { st: { dmg: 0.05 } }, [{ on: 'tick', k: 'nova', cd: 8, r: 160, mul: 1.3, stun: 0.4 }], '傷害 +5%；每 8 秒震動地面，暈眩周圍的敵人 0.4 秒'],
+  ['e_r7thrower_top', 'r7thrower', 'top', '投石帶背心', { st: { armor: 1, hp: 0.05 } }, [], '護甲 +1，最大生命 +5%'],
+  ['e_r7thrower_shoes', 'r7thrower', 'shoes', '碎石踏靴', { st: { speed: 0.05 } }, [{ on: 'hurt', k: 'meteor', chance: 0.12, cd: 1.5, r: 120, mul: 1.5, stun: 0.3 }], '移動速度 +5%；受傷時 12% 機率砸下一顆石頭，暈眩周圍的敵人'],
+  ['e_r7nest_pants', 'r7nest', 'pants', '鑽頭護腿', { st: { hp: 0.06 }, f: { dr: 0.04 } }, [], '最大生命 +6%，受到的傷害 -4%'],
+  ['e_r7nest_acc', 'r7nest', 'acc', '小鑽頭', { st: { crit: 0.04 } }, [{ on: 'crit', k: 'chain', chance: 0.15, cd: 0.5, n: 3, mul: 0.5 }], '暴擊率 +4%；暴擊時 15% 機率放出小鑽頭，在敵人之間鑽 3 次'],
 ];
 const R_BOSS = [
   ['b_r1sweeper_top', 'R1-5', 'top', '清道夫吸塵背包', { b: { magnet: 0.4 } }, [{ on: 'tick', k: 'nova', cd: 8, r: 150, mul: 1.3, color: 1 }], '拾取範圍 +40%；每 8 秒噴出一圈垃圾打周圍的敵人'],
@@ -367,6 +386,15 @@ const R_BOSS = [
   ['b_r6weather_acc', 'R6-15', 'acc', '氣象官的避雷針', { st: { dmg: 0.12, crit: 0.03 } }, [{ on: 'crit', k: 'meteor', chance: 0.25, cd: 0.6, r: 120, mul: 2.6, stun: 0.4, bolt: 1 }], '傷害 +12%，暴擊率 +3%；暴擊時 25% 機率劈下落雷，暈眩敵人 0.4 秒'],
   ['b_r6weather_top', 'R6-15', 'top', '風暴觀測大衣', { st: { hp: 0.12 }, el: { eres: 0.1 }, f: { bossDmg: 0.1 } }, [], '最大生命 +12%，屬性抗性 +10%，對首領與精英傷害 +10%'],
   ['b_r6weather_shoes', 'R6-15', 'shoes', '浮空石板靴', { st: { speed: 0.08 }, f: { dodge: 0.04 } }, [{ on: 'hurt', k: 'invuln', chance: 0.1, cd: 10, t: 1 }], '移動速度 +8%，閃避 +4%；受傷時 10% 機率乘風 1 秒無敵（10 秒一次）'],
+  ['b_r7train_acc', 'R7-5', 'acc', '末班車票根', { st: { dmg: 0.1, speed: 0.04 } }, [{ on: 'tick', k: 'nova', cd: 6, r: 190, mul: 1.6, kb: 380 }], '傷害 +10%，移動速度 +4%；每 6 秒鳴笛，震開並傷害周圍的敵人'],
+  ['b_r7train_head', 'R7-5', 'head', '列車長的帽子', { st: { hp: 0.08, armor: 1 }, el: { eres: 0.08 } }, [], '最大生命 +8%，護甲 +1，屬性抗性 +8%'],
+  ['b_r7train_shoes', 'R7-5', 'shoes', '鐵輪滑行鞋', { st: { speed: 0.08 }, f: { moveDmg: 0.08 } }, [], '移動速度 +8%，移動中傷害 +8%'],
+  ['b_r7curator_acc', 'R7-10', 'acc', '館長的登記簿', { st: { dmg: 0.1, cd: 0.06 } }, [{ on: 'kill', k: 'ult', chance: 0.08, cd: 0.5, amt: 0.03 }], '傷害 +10%，技能冷卻 -6%；擊殺時 8% 機率大招充能 +3%'],
+  ['b_r7curator_top', 'R7-10', 'top', '館長長袍', { st: { hp: 0.1, heal: 0.08 } }, [{ on: 'tick', k: 'shield', cd: 9, pct: 0.08 }], '最大生命 +10%，治療與護盾 +8%；每 9 秒獲得 8% 生命的護盾'],
+  ['b_r7curator_head', 'R7-10', 'head', '單邊老花眼鏡', { st: { crit: 0.05 }, b: { drop: 0.1 } }, [{ on: 'crit', k: 'meteor', chance: 0.2, cd: 0.7, r: 110, mul: 2, stun: 0.4 }], '暴擊率 +5%，掉寶率 +10%；暴擊時 20% 機率推倒書架，砸暈周圍的敵人'],
+  ['b_r7mother_acc', 'R7-15', 'acc', '根母的種子', { st: { dmg: 0.12, hp: 0.06 } }, [{ on: 'tick', k: 'heal', cd: 8, pct: 0.05, team: 260 }], '傷害 +12%，最大生命 +6%；每 8 秒替附近隊友恢復 5% 生命'],
+  ['b_r7mother_top', 'R7-15', 'top', '古樹皮鎧', { st: { hp: 0.12, armor: 2 }, el: { eres: 0.1 }, f: { dr: 0.04 } }, [], '最大生命 +12%，護甲 +2，屬性抗性 +10%，受到的傷害 -4%'],
+  ['b_r7mother_shoes', 'R7-15', 'shoes', '盤根靴', { st: { speed: 0.06 }, f: { bossDmg: 0.1 } }, [{ on: 'hurt', k: 'nova', chance: 0.15, cd: 1.5, r: 160, mul: 1.8, stun: 0.6 }], '移動速度 +6%，對首領與精英傷害 +10%；受傷時 15% 機率讓盤根破土，暈眩周圍的敵人 0.6 秒'],
 ];
 export const BASES = [];
 for (const slot of ESLOT_IDS) LOOSE[slot].forEach(([name, fix], i) => BASES.push({ id: `l_${slot}${i}`, kind: 'loose', slot, name, fix }));
@@ -390,7 +418,7 @@ export function pickRegionBase(rng, region, map, elites) {
   return pool[Math.floor(rng() * pool.length)];
 }
 export const regionNoEl = regionDrop;
-const REGION_EL = { 2: 'ice', 3: 'fire', 4: 'poison', 5: 'gold', 6: 'wind' };
+const REGION_EL = { 2: 'ice', 3: 'fire', 4: 'poison', 5: 'gold', 6: 'wind', 7: 'earth' };
 
 // ── 裝備等級：跟著章節走（第 1 章約 2 級、第 27 章 40 級），困難 +2、地獄 +4 ──
 export const stageIlv = (chapter, diff) => Math.min(40, Math.round(2 + (chapter - 1) * 38 / 26) + (diff | 0) * 2);

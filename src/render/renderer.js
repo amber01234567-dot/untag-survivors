@@ -157,6 +157,7 @@ export class Renderer {
     g.filter = 'none'; g.restore();
     if (p.gd && !down) this.gildFx(g, p, t);
     if (p.wn && !down) this.windFx(g, p, t);
+    if (p.cr && !down) this.crackFx(g, p, t);
     if (p.as >= 0 && !down) this.assetFx(g, p, t);
     if (p.ch && !down) this.charm(g, p, t);
     if (p.sx && !down) this.statusFx(g, p.x, p.y - p.jz, 17, 62, (p.sx & 1 ? 64 : 0) | (p.sx & 2 ? 1 : 0) | (p.sx & 4 ? 2 : 0) | (p.sx & 8 ? 8 : 0), t, p.id + 500);
@@ -198,6 +199,20 @@ export class Renderer {
     }
     g.globalCompositeOperation = 'source-over';
     for (let i = 0; i < 5; i++) { g.fillStyle = i < n ? '#7fe8ff' : 'rgba(20,30,40,.55)'; g.fillRect(p.x - 17 + i * 7, y - 50, 5, 4); }
+    g.restore();
+  }
+  // 碎甲（區域七）：身邊浮著幾片裂開的琥珀色岩片（層數越多越多片），腳下有裂痕，頭上一排小格子顯示層數
+  crackFx(g, p, t) {
+    const n = p.cr, y = p.y - (p.jz || 0) - 26;
+    g.save();
+    g.strokeStyle = `rgba(255,170,60,${0.35 + 0.08 * n})`; g.lineWidth = 2; g.lineCap = 'round';
+    for (let i = 0; i < n + 1; i++) { const a = i * TAU / (n + 1) + p.id; g.beginPath(); g.moveTo(p.x + Math.cos(a) * 8, p.y + Math.sin(a) * 4); g.lineTo(p.x + Math.cos(a + 0.3) * 20, p.y + Math.sin(a + 0.3) * 9); g.lineTo(p.x + Math.cos(a - 0.1) * 30, p.y + Math.sin(a - 0.1) * 13); g.stroke(); }
+    for (let i = 0; i < n; i++) {
+      const a = t * 1.6 + i * TAU / n + p.id, x = p.x + Math.cos(a) * 26, yy = y + Math.sin(a) * 10 - 4 * Math.sin(t * 3 + i);
+      g.fillStyle = '#6b4a2b'; g.strokeStyle = '#ffb347'; g.lineWidth = 1.5;
+      g.beginPath(); g.moveTo(x - 5, yy - 3); g.lineTo(x + 1, yy - 6); g.lineTo(x + 6, yy - 1); g.lineTo(x + 2, yy + 5); g.lineTo(x - 4, yy + 3); g.closePath(); g.fill(); g.stroke();
+    }
+    for (let i = 0; i < 5; i++) { g.fillStyle = i < n ? '#ffb347' : 'rgba(30,20,10,.55)'; g.fillRect(p.x - 17 + i * 7, y - (p.wn ? 56 : 50), 5, 4); }
     g.restore();
   }
   // 御守（夥伴）：飄在角色肩膀後方，輕輕上下晃；吊繩會跟著擺

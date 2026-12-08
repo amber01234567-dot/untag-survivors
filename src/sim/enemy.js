@@ -2139,6 +2139,293 @@ const AI = {
       else { ai.chain = ph === 3 ? 2 : 1; startDash(W, e, 0.7); W.emit('t', e.x | 0, (e.y - e.r * 3) | 0, '順風而行。', 3); }
     } else { W.emit('t', e.x | 0, (e.y - e.r * 3) | 0, '把天空清乾淨。', 3); for (let i = 0; i < 4; i++) summon(W, e, 'r6kite', i * 1.5, 160); summon(W, e, ph >= 2 ? 'r6cannon' : 'r6balloon', ai.n, 240); if (ph === 1) summon(W, e, 'r6balloon', ai.n + 2, 240); }
   },
+  // ───── 區域七：地底根系（土屬性：所有攻擊都會疊「碎甲」，見 world.damagePlayer）─────
+  // 鑽地機：靠近後鑽進地下，在玩家腳邊預警，接著破土而出
+  r7drill(W, e, dt, sp) {
+    if (!e.tgt) return wander(W, e, dt, sp);
+    const ai = e.ai, p = e.tgt;
+    const d = seek(W, e, dt, sp, p.x, p.y);
+    ai.cd = (ai.cd === undefined ? W.rng.range(2, 4) : ai.cd) - dt;
+    if (ai.cd > 0 || d > 420 || d < 90) return;
+    ai.cd = W.rng.range(6, 8);
+    // 鑽地：預警圈畫在你腳下，自己從圈的外緣鑽出來（不會直接貼在你身上）
+    const a = W.rng.range(0, TAU), x = p.x + Math.cos(a) * 72, y = p.y + Math.sin(a) * 72, zx = p.x, zy = p.y;
+    if (solidAt(W.L, x, y)) return;
+    fxZone(W, 'bx7_dust', e.x, e.y, 50, 0.6, { aux: 7 });
+    e.x = x; e.y = y; e.spawnT = 1.0; W.emit('sp', x | 0, y | 0, e.r | 0);
+    W.addZone({ kind: 'bx7_drill', team: 1, x: zx, y: zy, r: 62, delay: 0.95, dur: 1.3, tick: 9, dmg: e.dmg * 1.4, once: true, aux: 7, onStart: (W2) => fxZone(W2, 'bx7_dust', zx, zy, 80, 0.6, { aux: 7 }) });
+  },
+  // 線路維修蛛：保持一點距離繞著你；每隔一陣子在腳下拉出一張線網（踩到緩速）
+  r7spider(W, e, dt, sp) {
+    if (!e.tgt) return wander(W, e, dt, sp);
+    const ai = e.ai, p = e.tgt;
+    strafe(W, e, dt, sp, p, 90, 200);
+    ai.cd = (ai.cd === undefined ? W.rng.range(1, 3) : ai.cd) - dt;
+    if (ai.cd > 0) return;
+    ai.cd = W.rng.range(6, 8);
+    webZone(W, e.x, e.y, 78, 5);
+  },
+  // 礦車兵：對準後沿直線衝過去，一直衝到撞牆（最多 2.4 秒）；撞到人會把人撞開
+  r7cart(W, e, dt, sp) {
+    if (!e.tgt) return wander(W, e, dt, sp);
+    const ai = e.ai, p = e.tgt;
+    if (e.st === 2) {
+      const hit = moveBody(W.L, e, ai.vx * dt, ai.vy * dt, e.r * 0.6); ai.w -= dt;
+      for (const q of W.alive()) if (!(q.cartT > W.time) && Math.hypot(q.x - e.x, q.y - e.y) < e.r + 22) { q.cartT = W.time + 0.6; W.damagePlayer(q, e.dmg * 1.3, e); W.playerDebuff(q, 'shove', ai.vx * 1.1, ai.vy * 1.1); }
+      if (ai.w <= 0 || hit) { e.st = 3; ai.w = 1.0; if (hit) { W.emit('sh', 3); fxZone(W, 'bx7_dust', e.x, e.y, 70, 0.6, { aux: 7 }); } }
+      return;
+    }
+    if (e.st === 1) { ai.w -= dt; if (ai.w <= 0) { e.st = 2; ai.w = 2.4; } return; }
+    if (e.st === 3) { ai.w -= dt; if (ai.w <= 0) e.st = 0; return; }
+    const d = seek(W, e, dt, sp, p.x, p.y);
+    ai.cd = (ai.cd === undefined ? W.rng.range(1, 3) : ai.cd) - dt;
+    if (ai.cd > 0 || d > 520) return;
+    ai.cd = W.rng.range(3.5, 4.5); e.st = 1; ai.w = 0.8;
+    const a = Math.atan2(p.y - e.y, p.x - e.x); ai.vx = Math.cos(a) * 430; ai.vy = Math.sin(a) * 430; e.face = ai.vx > 0 ? 1 : -1;
+    W.addZone({ kind: 'bx_dash', team: 1, x: e.x, y: e.y, a, len: 900, w: e.r * 2.4, delay: 99, dur: 0.85, tick: 9, dmg: 0, aux: 7 });
+  },
+  // 岩甲推土機：正面很硬（def.front）；慢慢往你推，把擋在前面的小怪一起推過來
+  r7dozer(W, e, dt, sp) {
+    if (!e.tgt) return wander(W, e, dt, sp);
+    const p = e.tgt;
+    seek(W, e, dt, sp, p.x, p.y);
+    e.ai.pk = (e.ai.pk || 0) - dt; if (e.ai.pk > 0) return; e.ai.pk = 0.1;
+    const a = Math.atan2(p.y - e.y, p.x - e.x), ca = Math.cos(a), sa = Math.sin(a), v = sp * 1.3 * 0.1;
+    W.hash.query(e.x + ca * 60, e.y + sa * 60, 80, (o) => { if (o === e || o.dead || o.def.boss || o.def.structure || o.def.fly) return; const dx = o.x - e.x, dy = o.y - e.y; if (dx * ca + dy * sa > 0) moveBody(W.L, o, ca * v, sa * v, o.r * 0.6); });
+  },
+  // 探照燈蟲：保持距離；用燈掃過去，照到的人被標記，附近的怪全部衝過去
+  r7lamp(W, e, dt, sp) {
+    if (!e.tgt) return wander(W, e, dt, sp);
+    const ai = e.ai, p = e.tgt;
+    if (e.st === 1) { ai.w -= dt; if (ai.w <= 0) e.st = 0; return; }
+    strafe(W, e, dt, sp, p, 200, 320);
+    ai.cd = (ai.cd === undefined ? W.rng.range(1.5, 3.5) : ai.cd) - dt;
+    if (ai.cd > 0 || Math.hypot(p.x - e.x, p.y - e.y) > 380) return;
+    ai.cd = W.rng.range(5, 6.5); e.st = 1; ai.w = 1.4;
+    lampCone(W, e, Math.atan2(p.y - e.y, p.x - e.x), 360, 0.75, 0.85, 0);
+  },
+  // 根鬚怪：平常潛在地裡（半透明，def.ghost）慢慢靠近；貼近後從腳下伸出來絆住你，冒出地面一陣子再鑽回去
+  r7root(W, e, dt, sp) {
+    if (!e.tgt) return wander(W, e, dt, sp);
+    const ai = e.ai, p = e.tgt;
+    if (e.st === 1) { ai.w -= dt; if (ai.w <= 0) { e.st = 2; ai.w = 2.6; } return; }
+    if (e.st === 2) { seek(W, e, dt, sp * 0.6, p.x, p.y); ai.w -= dt; if (ai.w <= 0) { e.st = 0; ai.cd = 2.5; } return; }
+    const d = seek(W, e, dt, sp, p.x, p.y);
+    ai.cd = (ai.cd || 0) - dt;
+    if (ai.cd > 0 || d > 70) return;
+    e.st = 1; ai.w = 0.55;
+    spikes(W, p.x, p.y, 70, 0.5, e.dmg * 1.2, 0.5, 1);
+  },
+  // 化石狗：跑得很快，靠近時撲過去（被打散後會重組一次：def.reform）
+  r7fossil(W, e, dt, sp) {
+    if (!e.tgt) return wander(W, e, dt, sp);
+    const ai = e.ai, p = e.tgt;
+    if (dashStep(W, e, dt, 640)) return;
+    const d = seek(W, e, dt, sp, p.x, p.y);
+    ai.cd = (ai.cd === undefined ? W.rng.range(1, 3) : ai.cd) - dt;
+    if (ai.cd <= 0 && d < 240 && d > 80) { ai.cd = W.rng.range(3, 4); startDash(W, e, 0.45, 260); }
+  },
+  // 鼴鼠群：成群追；每隔一陣子鑽進地洞，從你身邊另一個洞冒出來
+  r7mole(W, e, dt, sp) {
+    AI.swarm(W, e, dt, sp);
+    const ai = e.ai, p = e.tgt;
+    if (!p) return;
+    ai.cd = (ai.cd === undefined ? W.rng.range(3, 8) : ai.cd) - dt;
+    if (ai.cd > 0 || Math.hypot(p.x - e.x, p.y - e.y) < 220) return;
+    ai.cd = W.rng.range(6, 9);
+    for (let k = 0; k < 6; k++) {
+      const a = W.rng.range(0, TAU), r = W.rng.range(110, 190), x = p.x + Math.cos(a) * r, y = p.y + Math.sin(a) * r;
+      if (solidAt(W.L, x, y)) continue;
+      fxZone(W, 'bx7_hole', e.x, e.y, 26, 1.2, {}); e.x = x; e.y = y; e.spawnT = 0.6; fxZone(W, 'bx7_hole', x, y, 26, 1.6, {}); W.emit('sp', x | 0, y | 0, e.r | 0);
+      break;
+    }
+  },
+  // 地脈祭司（精英）：保持距離；輪流替周圍的怪加上石甲（受到的傷害 −50%，6 秒），和在你腳下冒出一圈根刺
+  r7priest(W, e, dt, sp) {
+    if (!e.tgt) return wander(W, e, dt, sp);
+    const ai = e.ai, p = e.tgt;
+    if (e.st === 1) { ai.w -= dt; if (ai.w <= 0) e.st = 0; return; }
+    strafe(W, e, dt, sp, p, 190, 310);
+    ai.cd = (ai.cd === undefined ? 2 : ai.cd) - dt;
+    if (ai.cd > 0) return;
+    ai.cd = 4; ai.n = (ai.n || 0) + 1; e.st = 1; ai.w = 0.8;
+    if (ai.n % 2) { W.emit('t', e.x | 0, (e.y - e.r * 3) | 0, '大地，守護他們。', 1); stoneSkin(W, e, 340, 4); }
+    else {
+      W.emit('t', e.x | 0, (e.y - e.r * 3) | 0, '根，抓住他。', 1);
+      for (const q of W.alive()) { spikes(W, q.x, q.y, 80, 0.9, e.dmg * 1.1, 0.5); for (let i = 0; i < 4; i++) spikes(W, q.x + Math.cos(i * TAU / 4 + ai.n) * 150, q.y + Math.sin(i * TAU / 4 + ai.n) * 150, 70, 1.1, e.dmg * 1.0, 0.5); }
+    }
+  },
+  // 岩石投手（精英）：保持距離；輪流丟巨石（落點有預警，一次三顆）和滾出一顆大石頭（直線滾過去）
+  r7thrower(W, e, dt, sp) {
+    if (!e.tgt) return wander(W, e, dt, sp);
+    const ai = e.ai, p = e.tgt;
+    if (e.st === 1) { ai.w -= dt; if (ai.w <= 0) e.st = 0; return; }
+    strafe(W, e, dt, sp, p, 220, 340);
+    ai.cd = (ai.cd === undefined ? 2.2 : ai.cd) - dt;
+    if (ai.cd > 0) return;
+    ai.cd = 3.6; ai.n = (ai.n || 0) + 1; e.st = 1; ai.w = 1.0;
+    if (ai.n % 3) {
+      W.emit('t', e.x | 0, (e.y - e.r * 3) | 0, '接好了！', 1);
+      rockDrop(W, p.x, p.y, 105, 1.1, e.dmg * 1.4);
+      for (let i = 0; i < 2; i++) { const a = W.rng.range(0, TAU); rockDrop(W, p.x + Math.cos(a) * 170, p.y + Math.sin(a) * 170, 90, 1.3, e.dmg * 1.2); }
+    } else { W.emit('t', e.x | 0, (e.y - e.r * 3) | 0, '滾石！', 1); rollRock(W, e.x, e.y, Math.atan2(p.y - e.y, p.x - e.x), 1000, 48, 0.9, e.dmg * 1.4); }
+  },
+  // 鑽頭母巢（精英）：慢慢爬；每隔一陣子鑽出兩台鑽地機，另一個冷卻在周圍冒出一圈地刺
+  r7nest(W, e, dt, sp) {
+    if (!e.tgt) return wander(W, e, dt, sp);
+    const ai = e.ai, p = e.tgt;
+    seek(W, e, dt, sp, p.x, p.y);
+    ai.cd = (ai.cd === undefined ? 1.5 : ai.cd) - dt;
+    ai.cd2 = (ai.cd2 === undefined ? 3.5 : ai.cd2) - dt;
+    if (ai.cd <= 0) { ai.cd = 5.5; W.emit('t', e.x | 0, (e.y - e.r * 3) | 0, '鑽頭出巢！', 1); for (let i = 0; i < 2; i++) summon(W, e, 'r7drill', W.rng.range(0, TAU), e.r + 30); }
+    if (ai.cd2 <= 0) { ai.cd2 = 4.5; const o = W.rng.range(0, TAU); for (let i = 0; i < 6; i++) spikes(W, e.x + Math.cos(o + i * TAU / 6) * 170, e.y + Math.sin(o + i * TAU / 6) * 170, 72, 0.9, e.dmg * 1.1, 0.4); }
+  },
+  // 車廂：跟著車頭的軌跡走（連成一串）；車頭喊「車廂分離」時各自追人；分離結束再回到車頭後面
+  r7car(W, e, dt, sp) {
+    const h = e.ai.head;
+    if (!h || h.dead) { if (e.tgt) seek(W, e, dt, sp, e.tgt.x, e.tgt.y); return; }
+    const tr = h.ai.tr, idx = Math.min(tr.length - 1, (e.ai.k + 1) * 9);
+    if (h.ai.split > 0 && e.tgt) {
+      const ai = e.ai;
+      if (dashStep(W, e, dt, 760)) return;
+      const d = seek(W, e, dt, sp * 1.15, e.tgt.x, e.tgt.y);
+      ai.cd = (ai.cd === undefined ? W.rng.range(1, 2.5) : ai.cd) - dt;
+      if (ai.cd <= 0 && d < 420) { ai.cd = W.rng.range(2.6, 3.4); startDash(W, e, 0.6, 400); }
+      return;
+    }
+    e.st = 0;
+    if (idx < 0 || !tr[idx]) return;
+    const q = tr[idx], dx = q.x - e.x, dy = q.y - e.y, dd = Math.hypot(dx, dy) || 1, v = Math.min(dd, (dd > 120 ? 620 : 1400) * dt);
+    e.x += dx / dd * v; e.y += dy / dd * v; if (Math.abs(dx) > 2) e.face = dx > 0 ? 1 : -1;
+  },
+  r7feed(W, e) { e.face = 1; },
+  // ── 首領：末班車（廢棄地鐵）──
+  //   車頭後面拖著 5 節車廂（像蜈蚣一樣沿著車頭的軌跡走）。隧道衝撞、車燈照射、車廂分離各自追人、「列車進站」（鐵軌上跑過一列幽靈列車）
+  //   打掉一節車廂，車頭受到 4% 最大生命的傷害並暈眩。半血後「不停站」：變快、衝撞連發、補回兩節車廂
+  boss_r7train(W, e, dt, sp) {
+    const ai = e.ai, p2 = e.hp < e.maxHp * 0.5;
+    if (!ai.tr) {
+      ai.tr = []; for (let i = 0; i < 60; i++) ai.tr.push({ x: e.x - e.face * i * 8, y: e.y });
+      ai.cars = []; for (let k = 0; k < 5; k++) trainCar(W, e, k);
+    }
+    { const last = ai.tr[0]; if (Math.hypot(e.x - last.x, e.y - last.y) >= 8) { ai.tr.unshift({ x: e.x, y: e.y }); if (ai.tr.length > 70) ai.tr.pop(); } }
+    if (ai.split > 0) { ai.split -= dt; if (ai.split <= 0) W.emit('t', e.x | 0, (e.y - e.r * 3) | 0, '車廂，歸位。', 3); }
+    if (!e.tgt) return;
+    const p = e.tgt, d = Math.hypot(p.x - e.x, p.y - e.y) || 1;
+    runQ(ai, dt);
+    if (p2 && !ai.p2) {
+      ai.p2 = 1; ai.cd = 1.5; W.emit('bn', '本列車不停站', 'NON-STOP', 3); W.emit('sh', 12);
+      const alive = ai.cars.filter((c) => !c.dead).length; for (let k = 0; k < Math.min(2, 5 - alive); k++) trainCar(W, e, alive + k);
+    }
+    if (dashStep(W, e, dt, p2 ? 1250 : 1100, () => {
+      W.emit('sh', 9); bwarn(W, e.x, e.y, 180, 0.01, e.dmg * 1.1, 7, 9);
+      for (let i = 0; i < 10; i++) shootAt(W, e, 'b7_rock', i * TAU / 10 + ai.n * 0.3, 230, e.dmg * 0.4, { r: 11 });
+      if (ai.chain > 0) { ai.chain--; ai.q.push({ t: 0.25, fn: () => startDash(W, e, 0.55, 900) }); }
+    })) return;
+    if (ai.hold > 0) { ai.hold -= dt; return; }
+    if (d > 320) seek(W, e, dt, sp * (p2 ? 1.2 : 1), p.x, p.y); else if (d < 180) moveBody(W.L, e, (e.x - p.x) / d * sp * 0.6 * dt, (e.y - p.y) / d * sp * 0.6 * dt, e.r * 0.6);
+    e.face = p.x > e.x ? 1 : -1;
+    ai.cd = (ai.cd === undefined ? 2.2 : ai.cd) - dt;
+    if (ai.cd > 0) return;
+    ai.cd = p2 ? 2.7 : 3.2; ai.n = (ai.n || 0) + 1;
+    const m = ai.n % 5;
+    if (m === 1) { W.emit('t', e.x | 0, (e.y - e.r * 3) | 0, '列車即將通過，請勿靠近月台邊緣。', 3); ai.chain = p2 ? 2 : 1; startDash(W, e, 0.9, 900); }
+    else if (m === 2) {                                  // 車燈照射：一道很寬的光，照到的人受傷並被標記；半血後左右掃兩次
+      W.emit('t', e.x | 0, (e.y - e.r * 3) | 0, '遠光燈。', 3); ai.hold = 1.4;
+      const a = Math.atan2(p.y - e.y, p.x - e.x);
+      lampCone(W, e, a, 560, 0.7, 1.0, e.dmg * 1.3);
+      if (p2) ai.q.push({ t: 1.1, fn: () => lampCone(W, e, a + (W.rng.next() < 0.5 ? 0.55 : -0.55), 560, 0.7, 0.9, e.dmg * 1.3) });
+    } else if (m === 3) {                                // 車廂分離
+      const n = ai.cars.filter((c) => !c.dead).length;
+      if (n) { W.emit('bn', '車廂分離', 'DECOUPLE', 3); W.emit('t', e.x | 0, (e.y - e.r * 3) | 0, '各位乘客，請分頭下車。', 3); ai.split = p2 ? 9 : 7; ai.hold = 0.8; }
+      else { W.emit('t', e.x | 0, (e.y - e.r * 3) | 0, '加開班次。', 3); for (let k = 0; k < 2; k++) trainCar(W, e, k); }
+    } else if (m === 4) {                                // 列車進站：幾條鐵軌上預警，接著一列幽靈列車呼嘯而過
+      W.emit('bn', '列車進站', 'TRAIN APPROACHING', 3);
+      const a = W.rng.next() < 0.5 ? 0 : Math.PI / 2, ca = Math.cos(a), sa = Math.sin(a), n = p2 ? 3 : 2;
+      for (const q of W.alive()) for (let i = 0; i < n; i++) {
+        const off = (i - (n - 1) / 2) * 200 + W.rng.range(-30, 30), cx = q.x - sa * off, cy = q.y + ca * off;
+        W.addZone({ kind: 'bx7_rail', team: 1, x: cx - ca * 900, y: cy - sa * 900, a, len: 1800, w: 96, delay: 1.3 + i * 0.25, dur: 1.3 + i * 0.25 + 0.7, tick: 9, dmg: e.dmg * 1.3, once: true, aux: 7, onStart: (W2) => W2.emit('sh', 6) });
+      }
+    } else { W.emit('t', e.x | 0, (e.y - e.r * 3) | 0, '末班車的乘客，請上車。', 3); for (let i = 0; i < 4; i++) summon(W, e, 'r7mole', i * 1.6, 160); summon(W, e, 'r7cart', ai.n, 240); if (p2) summon(W, e, 'r7cart', ai.n + 3, 240); }
+  },
+  // ── 首領：館長（舊城遺跡）──
+  //   推倒書架（長條，倒下的方向有預警）、石碑從天而降、書頁群（旋轉的書頁彈幕）、「閱覽室請保持安靜」（腳下大範圍重擊，要離開）
+  //   半血後「古老的紀錄」：石碑會一直落下、書架一次倒更多
+  boss_r7curator(W, e, dt, sp) {
+    const ai = e.ai, p2 = e.hp < e.maxHp * 0.5;
+    if (!e.tgt) return;
+    const p = e.tgt, d = Math.hypot(p.x - e.x, p.y - e.y) || 1;
+    runQ(ai, dt);
+    if (p2 && !ai.p2) { ai.p2 = 1; ai.cd = 1.8; W.emit('bn', '古老的紀錄', 'THE OLD RECORDS', 3); W.emit('sh', 10); W.emit('t', e.x | 0, (e.y - e.r * 3) | 0, '你們想知道系統出現以前的事？', 3); }
+    if (p2) { ai.rt = (ai.rt || 0) - dt; if (ai.rt <= 0) { ai.rt = 7; for (const q of W.alive()) tablet(W, q.x + W.rng.range(-200, 200), q.y + W.rng.range(-200, 200), 85, 1.3, e.dmg * 1.0); } }
+    if (dashStep(W, e, dt, 900, () => { W.emit('sh', 8); bwarn(W, e.x, e.y, 190, 0.01, e.dmg * 1.1, 7, 8); })) return;
+    if (ai.hold > 0) { ai.hold -= dt; return; }
+    if (d > 300) seek(W, e, dt, sp, p.x, p.y); else if (d < 100) moveBody(W.L, e, (e.x - p.x) / d * sp * 0.35 * dt, (e.y - p.y) / d * sp * 0.35 * dt, e.r * 0.6);
+    e.face = p.x > e.x ? 1 : -1;
+    ai.cd = (ai.cd === undefined ? 2.4 : ai.cd) - dt;
+    if (ai.cd > 0) return;
+    ai.cd = p2 ? 2.8 : 3.3; ai.n = (ai.n || 0) + 1;
+    const m = ai.n % 5;
+    if (m === 1) {                                        // 推倒書架：在目標四周立起幾座書架，各自朝一個方向倒下
+      W.emit('t', e.x | 0, (e.y - e.r * 3) | 0, '書架，該整理了。', 3); ai.hold = 0.8;
+      for (const q of W.alive()) { const n = p2 ? 4 : 3, o = W.rng.range(0, TAU); for (let i = 0; i < n; i++) { const b = o + i * TAU / n, x = q.x + Math.cos(b) * 200, y = q.y + Math.sin(b) * 200; shelf(W, x, y, b + Math.PI + W.rng.range(-0.3, 0.3), 380, 110, 1.15 + i * 0.12, e.dmg * 1.3); } }
+    } else if (m === 2) {                                 // 石碑降下
+      W.emit('t', e.x | 0, (e.y - e.r * 3) | 0, '記下來。', 3);
+      for (let k = 0; k < (p2 ? 3 : 2); k++) ai.q.push({ t: k ? 0.6 : 0.1, fn: () => { for (const q of W.alive()) { tablet(W, q.x, q.y, 95, 1.2, e.dmg * 1.3); for (let i = 0; i < 2; i++) tablet(W, q.x + W.rng.range(-260, 260), q.y + W.rng.range(-260, 260), 85, 1.4, e.dmg * 1.1); } } });
+    } else if (m === 3) {                                 // 書頁群：旋轉的書頁彈幕
+      W.emit('t', e.x | 0, (e.y - e.r * 3) | 0, '翻頁。', 3); ai.hold = 1.6;
+      for (let k = 0; k < (p2 ? 6 : 4); k++) ai.q.push({ t: k ? 0.32 : 0.1, fn: () => ringShot(W, e, 'b7_page', p2 ? 14 : 11, 200, e.dmg * 0.42, k * 0.2, 0) });
+    } else if (m === 4) {                                 // 閱覽室請保持安靜：腳下大範圍重擊
+      W.emit('bn', '請保持安靜', 'SILENCE', 3); ai.hold = 1.8;
+      W.addZone({ kind: 'bx7_hush', team: 1, x: e.x, y: e.y, r: 300, delay: 1.5, dur: 1.9, tick: 9, dmg: e.dmg * 1.8, once: true, aux: 7, onStart: (W2) => { W2.emit('sh', 12); fxZone(W2, 'bx_shock', e.x, e.y, 360, 0.6, { aux: 7 }); } });
+      if (p2) ai.q.push({ t: 1.6, fn: () => quakeRing(W, e.x, e.y, 900, 300, e.dmg * 0.9, W.rng.range(0, TAU)) });
+    } else {
+      if (ai.n % 2) { W.emit('t', e.x | 0, (e.y - e.r * 3) | 0, '借閱期限到了。', 3); startDash(W, e, 0.8, 520); }
+      else { W.emit('t', e.x | 0, (e.y - e.r * 3) | 0, '借書的人，回來還書。', 3); for (let i = 0; i < 3; i++) summon(W, e, 'r7fossil', i * 2.1 + ai.n, 180); summon(W, e, p2 ? 'r7priest' : 'r7spider', ai.n, 240); }
+    }
+  },
+  // ── 首領：根母（根系之心，三階段）──
+  //   第一、二階段紮根不動：地面裂縫（朝你裂過去）、根刺（追著你冒三次，會絆住）、地震（一圈圈往外擴、有缺口）、根鞭橫掃
+  //   場上的補給根活著時，根母每秒回血；砍斷補給根，根母受到重創。60% 時補給根再生
+  //   第三階段（30%）：整棵樹拔地而起，開始移動、衝撞，頭頂一直掉落石
+  boss_r7mother(W, e, dt, sp) {
+    const ai = e.ai, hpP = e.hp / e.maxHp, ph = Math.max(ai.ph || 1, hpP < 0.3 ? 3 : hpP < 0.6 ? 2 : 1);      // 階段只進不退（補給根回血不會把它拉回上一階段）
+    if (!ai.feeds) { ai.feeds = []; feedRoots(W, e, 3); }
+    { const n = ai.feeds.filter((f) => !f.dead).length; if (n && e.hp < e.maxHp) e.hp = Math.min(e.maxHp, e.hp + e.maxHp * 0.0012 * n * dt); }
+    if (!e.tgt) return;
+    const p = e.tgt, d = Math.hypot(p.x - e.x, p.y - e.y) || 1, pa = Math.atan2(p.y - e.y, p.x - e.x);
+    runQ(ai, dt);
+    if (ph !== (ai.ph || 1)) {
+      ai.ph = ph; ai.cd = 2.6; W.emit('sh', 14);
+      if (ph === 2) { W.emit('bn', '補給根再生', 'ROOTS REGROW', 3); W.emit('t', e.x | 0, (e.y - e.r * 3) | 0, '根，再長出來。', 3); feedRoots(W, e, 3); }
+      else { W.emit('bn', '大樹拔地而起', 'THE TREE RISES', 3); W.emit('t', e.x | 0, (e.y - e.r * 3) | 0, '那我就自己走過去。', 3); ai.hold = 2.2; for (let i = 0; i < 12; i++) spikes(W, e.x + Math.cos(i * TAU / 12) * 230, e.y + Math.sin(i * TAU / 12) * 230, 80, 1.0, e.dmg * 1.1, 0.5); }
+    }
+    if (ph === 3) { ai.rf = (ai.rf || 0) - dt; if (ai.rf <= 0) { ai.rf = 2.2; for (const q of W.alive()) rockDrop(W, q.x + W.rng.range(-180, 180), q.y + W.rng.range(-180, 180), 85, 1.2, e.dmg * 1.0); } }
+    if (dashStep(W, e, dt, 1000, () => { W.emit('sh', 9); bwarn(W, e.x, e.y, 200, 0.01, e.dmg * 1.2, 7, 9); if (ai.chain > 0) { ai.chain--; ai.q.push({ t: 0.3, fn: () => startDash(W, e, 0.5, 700) }); } })) return;
+    if (ai.hold > 0) { ai.hold -= dt; return; }
+    if (ph === 3) { if (d > 260) seek(W, e, dt, 66, p.x, p.y); e.face = p.x > e.x ? 1 : -1; }
+    ai.cd = (ai.cd === undefined ? 2.4 : ai.cd) - dt;
+    if (ai.cd > 0) return;
+    ai.cd = ph === 3 ? 2.6 : ph === 2 ? 3.0 : 3.4; ai.n = (ai.n || 0) + 1;
+    const m = ai.n % 5;
+    if (m === 1) {                                        // 地面裂縫：從根母朝每個人裂過去；第二階段起多兩道斜的
+      W.emit('t', e.x | 0, (e.y - e.r * 3) | 0, '大地，裂開。', 3);
+      for (const q of W.alive()) { const a = Math.atan2(q.y - e.y, q.x - e.x); fissure(W, e.x, e.y, a, 1100, 78, 1.0, e.dmg * 1.4); if (ph >= 2) for (const s of [-0.45, 0.45]) fissure(W, e.x, e.y, a + s, 1000, 70, 1.25, e.dmg * 1.2); }
+    } else if (m === 2) {                                 // 根刺：在每個人腳下連續冒三次（跟著人走）
+      W.emit('t', e.x | 0, (e.y - e.r * 3) | 0, '別動。', 3);
+      for (let k = 0; k < 2 + ph; k++) ai.q.push({ t: k ? 0.55 : 0.1, fn: () => { for (const q of W.alive()) spikes(W, q.x, q.y, 88, 0.8, e.dmg * 1.2, 0.5); } });
+    } else if (m === 3) {                                 // 地震：一圈一圈往外擴，每圈留一個缺口
+      W.emit('bn', '地震', 'EARTHQUAKE', 3);
+      for (let k = 0; k < ph + 1; k++) ai.q.push({ t: k ? 0.7 : 0.2, fn: () => quakeRing(W, e.x, e.y, 1000, 300, e.dmg * 0.95, W.rng.range(0, TAU)) });
+    } else if (m === 4) {
+      if (ph === 3) { ai.chain = 2; startDash(W, e, 0.75, 700); W.emit('t', e.x | 0, (e.y - e.r * 3) | 0, '讓開。', 3); }
+      else {                                              // 根鞭橫掃：前方大扇形
+        W.emit('t', e.x | 0, (e.y - e.r * 3) | 0, '退下。', 3); ai.hold = 1.3;
+        rootWhip(W, e.x, e.y, pa, 440, 2.0, 1.0, e.dmg * 1.4);
+        if (ph === 2) ai.q.push({ t: 1.0, fn: () => rootWhip(W, e.x, e.y, pa + Math.PI, 440, 2.0, 0.9, e.dmg * 1.4) });
+      }
+    } else { W.emit('t', e.x | 0, (e.y - e.r * 3) | 0, '孩子們，起來。', 3); for (let i = 0; i < 3; i++) summon(W, e, 'r7root', i * 2.1 + ai.n, 220); summon(W, e, 'r7shroom', ai.n, 200); summon(W, e, ph >= 2 ? 'r7priest' : 'r7shroom', ai.n + 3, 260); }
+  },
 };
 
 // 沙蟲女王：潛入沙中，在某位玩家腳下預警後破土
@@ -2511,6 +2798,155 @@ export function speakerWall(W, x, y, a, dmg) {
         if (b.started || b.t < b.delay) return; b.started = true;
         for (const p of W3.alive()) { const dx = p.x - b.x, dy = p.y - b.y, t = dx * ca + dy * sa; if (t >= 0 && t <= len && Math.abs(-dx * sa + dy * ca) <= w / 2 + 10) { W3.damagePlayer(p, dmg); W3.playerDebuff(p, 'wind'); W3.playerDebuff(p, 'shove', ca * 560, sa * 560); } }
       } });
+  } });
+}
+// ── 區域七的共用招式（土屬性：damagePlayer 會自動疊碎甲）──
+// 線網：踩到緩速（8 秒）
+function webZone(W, x, y, r, dur) {
+  if (solidAt(W.L, x, y) || W.zones.length > 240) return null;
+  let n = 0; for (const z of W.zones) if (z.kind === 'bx7_web' && !z.dead && ++n >= 10) return null;      // 全場最多 10 張網
+  return W.addZone({ kind: 'bx7_web', team: 0, x, y, r, dur, aux: 7, upd(W2, z) { if (z.t > 0.3) W2.playersIn(z.x, z.y, z.r * 0.9, (p) => W2.playerDebuff(p, 'web')); } });
+}
+// 孢子雲：緩速並慢慢扣血（蘑菇孢子死掉時放出）
+export function sporeCloud(W, x, y, r, dur, dmg) {
+  if (W.zones.length > 240) return null;
+  return W.addZone({ kind: 'bx7_spore', team: 1, x, y, r, dur, tick: 0.5, dmg, aux: 7, upd(W2, z, dt) { z.tk -= dt; if (z.tk > 0) return; z.tk += z.tick; W2.playersIn(z.x, z.y, z.r, (p) => { W2.damagePlayer(p, z.dmg); W2.playerDebuff(p, 'web'); }); } });
+}
+// 落石：預警圈 → 一顆石頭砸下來
+function rockDrop(W, x, y, r, delay, dmg) {
+  if (solidAt(W.L, x, y) || W.zones.length > 260) return null;
+  return W.addZone({ kind: 'bx7_rock', team: 1, x, y, r, delay, dur: delay + 0.6, tick: 9, dmg, once: true, aux: 7, onStart: (W2) => { W2.emit('sh', 3); fxZone(W2, 'bx7_dust', x, y, r * 1.1, 0.7, { aux: 7 }); } });
+}
+// 石碑：同落石，但砸下來後立在原地一陣子（純視覺），並震出一小圈衝擊
+function tablet(W, x, y, r, delay, dmg) {
+  if (solidAt(W.L, x, y) || W.zones.length > 260) return null;
+  return W.addZone({ kind: 'bx7_tablet', team: 1, x, y, r, delay, dur: delay + 3.5, tick: 9, dmg, once: true, aux: 7, onStart: (W2) => { W2.emit('sh', 4); fxZone(W2, 'bx7_dust', x, y, r * 1.2, 0.7, { aux: 7 }); } });
+}
+// 根刺：預警圈後冒出一叢根刺；root 秒數內被絆住（定身）
+function spikes(W, x, y, r, delay, dmg, root, small) {
+  if (solidAt(W.L, x, y) || W.zones.length > 260) return null;
+  return W.addZone({ kind: 'bx7_spike', team: 1, x, y, r, delay, dur: delay + 0.9, tick: 9, dmg: 0, aux: 7, w: small ? 1 : 0,
+    upd(W2, z) {
+      if (z.started || z.t < z.delay) return; z.started = true;
+      W2.playersIn(x, y, r, (p) => { W2.damagePlayer(p, dmg); if (root) W2.playerDebuff(p, 'root', root); });
+    } });
+}
+// 裂地：從 (x, y) 沿 a 裂出一道長條，預警後噴出岩漿光
+function fissure(W, x, y, a, len, w, delay, dmg) {
+  if (W.zones.length > 260) return null;
+  return W.addZone({ kind: 'bx7_fissure', team: 1, x, y, a, len, w, delay, dur: delay + 0.7, tick: 9, dmg, once: true, aux: 7, onStart: (W2) => W2.emit('sh', 4) });
+}
+// 地震波：一圈往外擴（寬約 44），每個人只被同一圈打到一次；gap 方向留缺口
+function quakeRing(W, x, y, r1, spd, dmg, gap) {
+  if (W.zones.length > 260) return null;
+  const hit = new Set();
+  return W.addZone({ kind: 'bx7_quake', team: 1, x, y, r: 30, w: 44, a: gap, len: 1, delay: 0, dur: r1 / spd, tick: 9, dmg: 0, aux: 7,
+    upd(W2, z) {
+      z.r = 30 + spd * z.t;
+      for (const p of W2.alive()) {
+        if (hit.has(p) || p.jump) continue;
+        const dd = Math.hypot(p.x - x, p.y - y);
+        if (Math.abs(dd - z.r) < 26 && Math.abs(angDiff(Math.atan2(p.y - y, p.x - x), gap)) > 0.42) { hit.add(p); W2.damagePlayer(p, dmg); }
+      }
+    } });
+}
+// 根鞭：前方大扇形橫掃，打中的人被甩開
+function rootWhip(W, x, y, a, r, arc, delay, dmg) {
+  return W.addZone({ kind: 'bx7_whip', team: 1, x, y, r, a, w: Math.round(arc * 100), delay, dur: delay + 0.5, tick: 9, dmg: 0, aux: 7,
+    upd(W2, z) {
+      if (z.started || z.t < z.delay) return; z.started = true; W2.emit('sh', 6);
+      for (const p of W2.alive()) { const dx = p.x - x, dy = p.y - y, d = Math.hypot(dx, dy) || 1; if (d < r + 12 && Math.abs(angDiff(Math.atan2(dy, dx), a)) < arc / 2) { W2.damagePlayer(p, dmg); W2.playerDebuff(p, 'shove', dx / d * 520, dy / d * 520); } }
+    } });
+}
+// 倒下的書架：在 (x, y) 立起，朝 a 方向倒下（長 len、寬 w 的長條）
+function shelf(W, x, y, a, len, w, delay, dmg) {
+  if (W.zones.length > 260) return null;
+  return W.addZone({ kind: 'bx7_shelf', team: 1, x, y, a, len, w, delay, dur: delay + 1.2, tick: 9, dmg: 0, aux: 7,
+    upd(W2, z) {
+      if (z.started || z.t < z.delay) return; z.started = true; W2.emit('sh', 4);
+      const ca = Math.cos(a), sa = Math.sin(a);
+      fxZone(W2, 'bx7_dust', x + ca * len * 0.7, y + sa * len * 0.7, 90, 0.7, { aux: 7 });
+      for (const p of W2.alive()) { const dx = p.x - x, dy = p.y - y, t = dx * ca + dy * sa; if (t >= -10 && t <= len + 10 && Math.abs(-dx * sa + dy * ca) <= w / 2 + 10) { W2.damagePlayer(p, dmg); W2.playerDebuff(p, 'root', 0.4); } }
+    } });
+}
+// 滾石：一顆大石頭沿直線滾過去（先預警整條線）
+function rollRock(W, x, y, a, len, r, delay, dmg) {
+  if (W.zones.length > 260) return null;
+  W.addZone({ kind: 'bx_dash', team: 1, x, y, a, len, w: r * 2.2, delay: 99, dur: delay + 0.1, tick: 9, dmg: 0, aux: 7 });
+  const hit = new Set(), ca = Math.cos(a), sa = Math.sin(a);
+  return W.addZone({ kind: 'bx7_roll', team: 1, x, y, r, a, delay, dur: delay + len / 420, tick: 9, dmg: 0, aux: 7, x0: x, y0: y,
+    upd(W2, z) {
+      if (z.t < z.delay) return;
+      const t = (z.t - z.delay) * 420; z.x = z.x0 + ca * t; z.y = z.y0 + sa * t;
+      if (solidAt(W2.L, z.x, z.y)) { z.dead = true; W2.emit('sh', 3); fxZone(W2, 'bx7_dust', z.x, z.y, 80, 0.6, { aux: 7 }); return; }
+      for (const p of W2.alive()) if (!hit.has(p) && Math.hypot(p.x - z.x, p.y - z.y) < r + 18) { hit.add(p); W2.damagePlayer(p, dmg); const s = (p.x - z.x) * -sa + (p.y - z.y) * ca >= 0 ? 1 : -1; W2.playerDebuff(p, 'shove', -sa * 420 * s, ca * 420 * s); }
+    } });
+}
+// 探照燈 / 車燈：扇形的光；照到的人被標記，附近的怪全部衝過去（dmg > 0 時同時受傷）
+function lampCone(W, e, a, r, arc, delay, dmg) {
+  const x = e.x, y = e.y - e.r * 0.4;
+  return W.addZone({ kind: 'bx7_lamp', team: 1, x, y, r, a, w: Math.round(arc * 100), delay, dur: delay + 0.6, tick: 9, dmg: 0, aux: dmg ? 7 : 2,
+    upd(W2, z) {
+      if (z.started || z.t < z.delay) return; z.started = true;
+      for (const p of W2.alive()) {
+        const dx = p.x - x, dy = p.y - y, d = Math.hypot(dx, dy) || 1;
+        if (d > r + 12 || Math.abs(angDiff(Math.atan2(dy, dx), a)) > arc / 2) continue;
+        if (dmg) W2.damagePlayer(p, dmg);
+        W2.playerDebuff(p, 'mark');
+        let n = 0; W2.hash.query(p.x, p.y, 420, (o) => { if (o.dead || o.def.boss || o.def.structure || n > 30) return; n++; o.tgt = p; o.hasteT = Math.max(o.hasteT || 0, 3); });
+      }
+    } });
+}
+// 地脈祭司的石甲：周圍的怪受到的傷害 −50%（最多 20 隻）
+// 只替小怪上石皮（精英、建築不會被保護，精英之間也不會互相保護）
+function stoneSkin(W, e, r, dur) {
+  W.addZone({ kind: 'bx7_cast', team: 0, x: e.x, y: e.y, r, dur: 0.9, aux: 7, upd() {} });
+  let n = 0;
+  W.hash.query(e.x, e.y, r, (o) => { if (o === e || o.dead || o.def.boss || o.elite || o.def.structure || n >= 20 || o.stoneT > W.time) return; n++; o.stoneT = W.time + dur; fxZone(W, 'bx7_stone', o.x, o.y, o.r * 1.6, dur, { follow: o, aux: 7 }); });
+}
+// 末班車的車廂：生成在車頭後面，記住自己是第幾節
+function trainCar(W, e, k) {
+  if (W.enemies.length >= 280) return;
+  const q = e.ai.tr[Math.min(e.ai.tr.length - 1, (k + 1) * 9)] || e;
+  const c = spawnEnemy(W, 'r7car', q.x, q.y, { zone: e.zone, noDrop: true });
+  c.spawnT = 0.3; c.ai.head = e; c.ai.k = k; c.hp = c.maxHp = e.maxHp * 0.05; c.dmg = e.dmg * 0.55;
+  e.ai.cars = e.ai.cars.filter((o) => !o.dead); e.ai.cars.push(c);
+}
+// 根母的補給根：在根母周圍生成，和根母之間連一條會發光的根
+function feedRoots(W, e, n) {
+  const o = W.rng.range(0, TAU);
+  for (let i = 0; i < n; i++) {
+    for (let k = 0; k < 10; k++) {
+      const a = o + i * TAU / n + W.rng.range(-0.3, 0.3), r = W.rng.range(380, 520), x = e.x + Math.cos(a) * r, y = e.y + Math.sin(a) * r;
+      if (solidAt(W.L, x, y) || x < 120 || y < 120 || x > W.L.pxW - 120 || y > W.L.pxH - 120) continue;
+      const f = spawnEnemy(W, 'r7feed', x, y, { zone: e.zone, noDrop: true });
+      f.hp = f.maxHp = e.maxHp * 0.035; f.ai.mom = e; e.ai.feeds.push(f);
+      W.addZone({ kind: 'bx7_feedlink', team: 0, x, y, a: 0, len: 1, w: 26, dur: 1e6, aux: 7, upd(W2, z) { if (f.dead || e.dead) { z.dead = true; return; } z.x = f.x; z.y = f.y; z.a = Math.atan2(e.y - f.y, e.x - f.x); z.len = Math.hypot(e.x - f.x, e.y - f.y); } });
+      break;
+    }
+  }
+}
+// 地圖機關（區域七）：落石（一個控制器，每隔幾秒在玩家附近砸幾顆石頭）、流沙（緩速並慢慢扣血）、地震（定時一道裂地衝擊波穿過玩家附近）
+export function rockfall(W, every, dmg) {
+  return W.addZone({ kind: 'bx7_ctl', team: 0, x: 0, y: 0, r: 1, dur: 1e6, upd(W2, z, dt) {
+    z.cd = (z.cd === undefined ? every : z.cd) - dt;
+    if (z.cd > 0 || W2.ctl.bossE) return;
+    z.cd = every * W2.rng.range(0.8, 1.2);
+    for (const p of W2.alive()) for (let i = 0; i < 2; i++) rockDrop(W2, p.x + W2.rng.range(-240, 240), p.y + W2.rng.range(-240, 240), 80, 1.4, dmg);
+  } });
+}
+export function quicksand(W, x, y, r, dmg) {
+  return W.addZone({ kind: 'bx7_sand', team: 0, x, y, r, dur: 1e6, tick: 0.5, aux: 7, upd(W2, z, dt) {
+    z.tk -= dt; if (z.tk > 0) return; z.tk += z.tick;
+    W2.playersIn(z.x, z.y, z.r * 0.92, (p) => { if (p.jump) return; W2.playerDebuff(p, 'sand'); W2.damagePlayer(p, dmg); });
+  } });
+}
+export function quakeLines(W, every, dmg) {
+  return W.addZone({ kind: 'bx7_ctl', team: 0, x: 0, y: 0, r: 1, dur: 1e6, upd(W2, z, dt) {
+    z.cd = (z.cd === undefined ? every * 0.6 : z.cd) - dt;
+    if (z.cd > 0 || W2.ctl.bossE) return;
+    z.cd = every * W2.rng.range(0.85, 1.15);
+    for (const p of W2.alive()) { const a = W2.rng.range(0, Math.PI), off = W2.rng.range(-120, 120), cx = p.x - Math.sin(a) * off, cy = p.y + Math.cos(a) * off; fissure(W2, cx - Math.cos(a) * 700, cy - Math.sin(a) * 700, a, 1400, 84, 1.5, dmg); }
   } });
 }
 export function warn(W, x, y, r, delay, dmg) { return W.addZone({ kind: 'e_warn', team: 1, x, y, r, delay, dur: delay + 0.2, tick: 9, dmg, once: true }); }

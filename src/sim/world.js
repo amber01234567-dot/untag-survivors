@@ -6,7 +6,7 @@ import { buildLevel, moveBody, blocksShot, solidAt, FlowField } from './levelgen
 import { DIFFS } from '../data/chapters.js';
 import { ENEMIES } from '../data/enemies.js';
 import { makePlayer, updatePlayer, rollOptions, applyOption, bDmg, addBuff, recalc } from './player.js';
-import { spawnEnemy, updateEnemy, warn, iceFloor, burnFloor, belt, lavaPool, toxFloor } from './enemy.js';
+import { spawnEnemy, updateEnemy, warn, iceFloor, burnFloor, belt, lavaPool, toxFloor, sporeCloud } from './enemy.js';
 import { StageCtl } from './stagectl.js';
 import { HordeCtl } from './horde.js';
 import { ACC, FOE, CHAPTER_EL, advMul, BEATS } from '../data/gear.js';
@@ -358,7 +358,8 @@ export class World {
     if (e.sealN && e.sealT > this.time) amount *= 1 + e.sealN * 0.03 + (e.sealBig > this.time ? 0.25 : 0);      // 封存者：封印（每層 +3%；封印之拳 +25%）
     if (e.def.armor) amount *= 1 - e.def.armor * (e.ai.guardBreak > 0 ? 0 : 1);      // 護甲（破防時失效）
     if (e.def.shell && p && Math.abs(p.x - e.x) > Math.abs(p.y - e.y)) { amount *= 1 - e.def.shell; if (!(o && o.quiet) && this.rng.next() < 0.12) this.emit('t', e.x | 0, (e.y - e.r * 2.6) | 0, '甲殼', 1); }      // 貨櫃殼：從左右打吃不痛，從上下（側面）打才痛
-    if (e.iceSh > 0) amount *= 0.4;                // 凍結祭司的冰盾
+    if (e.iceSh > 0) amount *= 0.4;
+    if (e.stoneT > this.time) amount *= 0.5;      // 地脈祭司的石甲                // 凍結祭司的冰盾
     if (e.guardN) amount *= 1 - Math.min(0.6, e.guardN * 0.2);      // 封存者：冰像在場時受到的傷害降低
     if (e.def.front && p && (p.x - e.x) * e.face > 0) { amount *= 1 - e.def.front; if (!(o && o.quiet) && this.rng.next() < (e.elite || e.def.xp > 3 ? 0.15 : 0.04)) this.emit('t', e.x | 0, (e.y - e.r * 2.6) | 0, '格擋', 1); }      // 正面盾
     if (e.ai.shA !== undefined && !(e.ai.shOff > 0) && p && Math.abs(angDiff(Math.atan2(p.y - e.y, p.x - e.x), e.ai.shA)) < 0.95) { amount *= 0.5; if (!(o && o.quiet) && this.rng.next() < 0.15) this.emit('t', e.x | 0, (e.y - e.r * 2.6) | 0, '金庫門擋住了', 1); }      // 董事長：金庫門正對著的方向只吃 50%
@@ -413,7 +414,12 @@ export class World {
       const x = e.x, y = e.y, dmg = e.dmg * 0.3;
       if (this.zones.length < 240) this.addZone({ kind: 'bx_dyn', team: 1, x, y, r: 56, delay: 0.85, dur: 0.9, tick: 9, dmg, once: true, pHit: 'burn', aux: 7, onStart: (W2) => { W2.addZone({ kind: 'bx_burst', team: 0, x, y, r: 95, dur: 0.5, aux: 7, upd() {} }); if (W2.rng.next() < 0.35) burnFloor(W2, x, y, 46, 2.5, dmg * 0.3); } });
     }
-    if (def.deathTox && !silent) toxFloor(this, e.x, e.y, 54, 4, e.dmg * 0.25);      // 毒桶蟲：桶子破了漏出一灘毒
+    if (def.deathTox && !silent) toxFloor(this, e.x, e.y, 54, 4, e.dmg * 0.25);
+    if (def.deathSpore && !silent) sporeCloud(this, e.x, e.y, 80, 3.5, e.dmg * 0.2);      // 蘑菇孢子：死掉放出孢子雲
+    if ((def.id === 'r7car' || def.id === 'r7feed') && !silent) {      // 打掉末班車的車廂 / 砍斷根母的補給根：首領受到重創
+      const b = def.id === 'r7car' ? e.ai.head : e.ai.mom;
+      if (b && !b.dead) { const d = b.maxHp * (def.id === 'r7car' ? 0.04 : 0.03); b.hp = Math.max(1, b.hp - d); b.flash = 0.2; b.stunT = Math.max(b.stunT, 1); this.emit('d', b.x | 0, (b.y - b.r) | 0, Math.round(d), 1); this.emit('t', e.x | 0, (e.y - 50) | 0, def.id === 'r7car' ? '車廂脫落！' : '補給根斷了！', 2); this.emit('sh', 6); }
+    }      // 毒桶蟲：桶子破了漏出一灘毒
     if (def.reform && !e.reformed && !silent && this.zones.length < 240) {          // 灰燼鬼：被打散後在原地重新聚合一次（血量 60%）
       const x = e.x, y = e.y, zn = e.zone, hd = e.horde;
       this.addZone({ kind: 'bx_ashpuff', team: 0, x, y, r: 48, dur: 1.5, upd() {}, onEnd: (W2) => { if (W2.endT > 0 || W2.enemies.length > 300) return; const o = spawnEnemy(W2, def.id, x, y, { zone: zn, hpMul: 0.6 }); o.reformed = 1; o.horde = hd; } });
@@ -445,13 +451,14 @@ export class World {
       if (p.bf && p.bf.ds_reflect && src.def && !src.dead && !(p.reflCd > this.time)) { p.reflCd = this.time + 0.25; this.strike(p, src, p.weapons[0].s.dmg * p.bf.ds_reflect, { kb: 200, sx: p.x, sy: p.y, quiet: true }); }
       if (!(p.clangT > this.time)) { p.clangT = this.time + 0.4; this.emit('a', 'clang'); }
     }
-    amount = Math.max(1, amount - p.st.armor);
+    const crk = p.crackN && p.buffs.r7crack ? 1 - 0.1 * p.crackN : 1;      // 區域七：碎甲（每層護甲與減傷 −10%）
+    amount = Math.max(1, amount - p.st.armor * crk);
     // 減傷：自己的減傷增益、鍋妹的守護光環（取最高的一個，不疊加）
     { let dr = 0; for (const k in p.buffs) if (p.buffs[k].dr > dr) dr = p.buffs[k].dr;
       if (p.bf && p.bf.lowDr && p.hp < p.st.maxHp * 0.3 && p.bf.lowDr > dr) dr = p.bf.lowDr;
       let g = 0; for (const q of this.players) if (q !== p && q.guardV && !q.down && !q.gone && dist2(p.x, p.y, q.x, q.y) <= q.guardR * q.guardR && q.guardV > g) g = q.guardV;
-      if (dr || g) amount = Math.max(1, amount * (1 - dr) * (1 - g));
-      if (p.bf && p.bf.dr) amount = Math.max(1, amount * (1 - p.bf.dr));
+      if (dr || g) amount = Math.max(1, amount * (1 - dr * crk) * (1 - g * crk));
+      if (p.bf && p.bf.dr) amount = Math.max(1, amount * (1 - p.bf.dr * crk));
       if (p.bonus.bigHit && amount > p.st.maxHp * 0.25) amount *= 1 - p.bonus.bigHit;
       if (p.bf && p.bf.shieldDr && p.shield > 0) amount = Math.max(1, amount * (1 - p.bf.shieldDr)); }      // 分支：有護盾時減傷      // 體質里程碑「不屈」
     // 夜梟的守護連結：一部分傷害轉給夜梟（他只吃其中一部分，而且不會因此倒地）
@@ -462,6 +469,7 @@ export class World {
     if (p.es) gearFx(this, p, 'hurt', null);      // 裝備特效：受傷觸發（護盾在這次傷害之前生效）
     if (this.foe) this.foeDebuff(p, amount, 1 - foeRes);
     if (this.el === 'wind' && this.stage.v3 && amount > 0) this.playerDebuff(p, 'wind');      // 區域六：所有攻擊都是風屬性，打中就疊風蝕
+    if (this.el === 'earth' && this.stage.v3 && amount > 0) this.playerDebuff(p, 'crack');      // 區域七：所有攻擊都是土屬性，打中就疊碎甲
     if (p.shield > 0) { const a = Math.min(p.shield, amount); p.shield -= a; amount -= a; }
     if (amount <= 0) return;
     p.hp -= amount; p.stats.taken += amount; p.hurt = 0.2;
@@ -502,6 +510,16 @@ export class World {
       if (!p.windN && (!p.windTxt || this.time - p.windTxt > 8)) { p.windTxt = this.time; this.emit('t', p.x | 0, (p.y - 60) | 0, '風蝕！受到的傷害增加', 3); }
       p.windN = Math.min(5, (p.windN || 0) + 1); p.buffs.r6wind = { t: 5, vuln: 0.04 * p.windN };
     }
+    else if (kind === 'crack') {                     // 區域七：碎甲，最多 5 層（每層護甲、減傷與得到的護盾 −10%；6 秒沒再被打到就全部消失；0.3 秒內只疊一層）。土屬性防具有機率擋掉
+      if (!p.buffs.r7crack) p.crackN = 0;
+      if (p.crackCd > this.time) return; p.crackCd = this.time + 0.3;
+      if (this.rng.next() < Math.min(0.6, (p.gs && p.gs.resist.earth) || 0)) return;
+      if (!p.crackN && (!p.crackTxt || this.time - p.crackTxt > 8)) { p.crackTxt = this.time; this.emit('t', p.x | 0, (p.y - 60) | 0, '碎甲！防禦下降', 3); }
+      p.crackN = Math.min(5, (p.crackN || 0) + 1); p.buffs.r7crack = { t: 6 };
+    }
+    else if (kind === 'root') { if (p.jump || p.dash) return; if (!(p.rootT > 0)) this.emit('t', p.x | 0, (p.y - 60) | 0, '被絆住了！', 3); p.rootT = Math.max(p.rootT || 0, a || 0.5); }      // 根刺：定身
+    else if (kind === 'web') { if (!p.buffs.r7web) this.emit('t', p.x | 0, (p.y - 60) | 0, '被線網黏住！', 3); addBuff(p, 'r7web', { t: 0.8, speed: -0.35 }); }
+    else if (kind === 'sand') { if (!p.buffs.r7sand && (!p.sandTxt || this.time - p.sandTxt > 6)) { p.sandTxt = this.time; this.emit('t', p.x | 0, (p.y - 60) | 0, '陷進流沙！', 3); } addBuff(p, 'r7sand', { t: 0.7, speed: -0.45 }); }
     else if (kind === 'shove') { p.plx = a; p.ply = b; addBuff(p, 'r4pull', { t: 0.24 }); }      // 區域六：被聲波 / 爆風吹走（沿用被拖動的機制，客戶端一起預測）
     else if (kind === 'kite') { if (!p.buffs.r6kite) this.emit('t', p.x | 0, (p.y - 60) | 0, '被風箏線纏住！', 3); addBuff(p, 'r6kite', { t: 1.4, speed: -0.3 }); }
     else if (kind === 'err') { this.emit('t', p.x | 0, (p.y - 60) | 0, '錯誤！攻擊下降', 3); addBuff(p, 'r1err', { t: 5, dmg: -0.3 }); }

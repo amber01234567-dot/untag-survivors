@@ -6,9 +6,9 @@ import { buffBits, bHaste } from '../sim/player.js';
 import { SKINS } from '../sim/const.js';
 import { EL_IDS } from '../data/gear.js';
 
-export const PROTO = 25;
+export const PROTO = 26;
 const STATES = ['play', 'levelup', 'won', 'lost'];
-const PF = ['id', 'x', 'y', 'face', 'aim', 'hp', 'maxHp', 'shield', 'fl', 'rev', 'atkN', 'atkA', 'cdP', 'ult', 'buffs', 'jz', 'ack', 'castN', 'spd', 'skin', 'set', 'sx', 'ch', 'cos', 'pl', 'gd', 'as', 'wn'];
+const PF = ['id', 'x', 'y', 'face', 'aim', 'hp', 'maxHp', 'shield', 'fl', 'rev', 'atkN', 'atkA', 'cdP', 'ult', 'buffs', 'jz', 'ack', 'castN', 'spd', 'skin', 'set', 'sx', 'ch', 'cos', 'pl', 'gd', 'as', 'wn', 'cr'];
 
 export function snapOf(W) {
   const s = {
@@ -28,6 +28,7 @@ export function snapOf(W) {
       buffs: buffBits(p), jz: Math.round(p.jumpZ), ack: p.ack, castN: p.castN & 255, spd: Math.round(spd), skin: Math.max(0, SKINS.indexOf((p.weapons[0] && p.weapons[0].def.skin) || '')),
       set: p.gs && p.gs.set ? EL_IDS.indexOf(p.gs.set) + 1 : 0,
       wn: p.buffs.r6wind ? p.windN | 0 : 0,      // 風蝕層數
+      cr: p.buffs.r7crack ? p.crackN | 0 : 0,      // 碎甲層數
       gd: p.gildS > 0 ? 6 : p.buffs.r5gild ? p.gildN : 0,      // 鍍金層數（6 = 變成金像）
       as: p.assetMax ? p.assets | 0 : -1,      // 董事長的資產層數（-1 = 沒有資產機制）
       pl: p.buffs.r4pull ? [Math.round(p.plx || 0), Math.round(p.ply || 0)] : 0,      // 被拖動的速度（客戶端一起預測）
