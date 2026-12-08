@@ -294,3 +294,23 @@ E('r7car', { name: '車廂', hp: 2600, speed: 66, dmg: 30, r: 34, xp: 0, ai: 'r7
 E('r7curator', { name: '館長', hp: 42000, speed: 54, dmg: 58, r: 54, xp: 2700, ai: 'boss_r7curator', kbRes: 1, boss: true, aura: '#e6c27a', fxc: 7 });
 E('r7mother', { name: '根母', hp: 52000, speed: 0, dmg: 60, r: 62, xp: 3000, ai: 'boss_r7mother', kbRes: 1, boss: true, aura: '#9fd36a', fxc: 7 });
 E('r7feed', { name: '補給根', hp: 3000, speed: 0, dmg: 0, r: 26, xp: 0, ai: 'r7feed', kbRes: 1, structure: true });                 // 根母的補給根：活著時根母會一直回血；砍斷時根母受到重創
+// ── 區域八：電網中樞（雷屬性：所有攻擊都會疊「感電」，見 world.damagePlayer）──
+E('r8snake', { name: '電纜蛇', hp: 62, speed: 66, dmg: 8, r: 14, xp: 2, ai: 'r8snake' });                                         // 貼著地面蛇行，靠近時咬一口（多疊一層感電）
+E('r8tesla', { name: '特斯拉樁', hp: 150, speed: 0, dmg: 8, r: 18, xp: 3, ai: 'r8tesla', kbRes: 1 });                            // 不會動；跟附近的樁之間拉出電弧，也會電靠近的人
+E('r8bot', { name: '巡檢機器人', hp: 78, speed: 64, dmg: 9, r: 16, xp: 2, ai: 'r8bot', kbRes: 0.6 });                            // 短距離帶電衝刺
+E('r8battery', { name: '電池兵', hp: 70, speed: 56, dmg: 8, r: 15, xp: 2, ai: 'chase', deathBlast: true });                      // 死掉時過一下會爆炸
+E('r8server', { name: '伺服器箱怪', hp: 140, speed: 36, dmg: 10, r: 20, xp: 4, ai: 'r8server', kbRes: 1, front: 0.5 });          // 一排一排推進，往前吹熱風
+E('r8fuzz', { name: '靜電毛球', hp: 44, speed: 78, dmg: 5, r: 13, xp: 2, ai: 'r8fuzz' });                                         // 碰到就多疊感電
+E('r8short', { name: '短路鬼', hp: 56, speed: 60, dmg: 8, r: 14, xp: 2, ai: 'r8short', ghost: true });                           // 閃現到玩家身邊
+E('r8swarm', { name: '電子蜂群', hp: 18, speed: 128, dmg: 4, r: 10, xp: 1, ai: 'swarm' });                                        // 一大團一起移動
+E('r8bulb', { name: '燈泡頭', hp: 60, speed: 58, dmg: 7, r: 15, xp: 2, ai: 'r8bulb' });                                           // 靠近後閃光爆炸，被閃到看不清楚
+E('r8fuse', { name: '保險絲蟲', hp: 50, speed: 74, dmg: 6, r: 13, xp: 2, ai: 'chase', deathFuse: true });                        // 死掉時讓附近的怪充電加速
+// 精英
+E('r8trans', { name: '變壓器巨漢', hp: 700, speed: 40, dmg: 19, r: 24, xp: 28, ai: 'r8trans', kbRes: 1, armor: 0.25 });        // 有護甲；捶地放出電環
+E('r8laser', { name: '雷射工程師', hp: 500, speed: 54, dmg: 20, r: 20, xp: 26, ai: 'r8laser', kbRes: 0.7 });                     // 掃射雷射
+E('r8charger', { name: '充電樁祭司', hp: 560, speed: 50, dmg: 17, r: 21, xp: 26, ai: 'r8charger', kbRes: 0.7 });                 // 替周圍的怪加上電盾（受到的傷害 −50%）
+// 首領
+E('r8pylon', { name: '輸電者', hp: 50000, speed: 62, dmg: 62, r: 54, xp: 3000, ai: 'boss_r8pylon', kbRes: 1, boss: true, aura: '#ffe14d', fxc: 2 });
+E('r8core', { name: '千核', hp: 40000, speed: 70, dmg: 62, r: 50, xp: 3100, ai: 'boss_r8core', kbRes: 1, boss: true, aura: '#b48cff', fxc: 5 });
+E('r8clone', { name: '千核', hp: 900, speed: 70, dmg: 30, r: 50, xp: 0, ai: 'r8clone', kbRes: 1, aura: '#b48cff', fxc: 5 });                                // 千核的行程分身：跟本體長得一樣；打錯了會分裂出更多
+E('r8hub', { name: '調度中樞', hp: 60000, speed: 0, dmg: 66, r: 64, xp: 3400, ai: 'boss_r8hub', kbRes: 1, boss: true, aura: '#8fd8ff', fxc: 5 });

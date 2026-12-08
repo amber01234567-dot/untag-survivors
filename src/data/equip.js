@@ -14,7 +14,7 @@ export const ESLOTS = [
 ];
 export const ESLOT = Object.fromEntries(ESLOTS.map((s) => [s.id, s]));
 export const ESLOT_IDS = ESLOTS.map((s) => s.id);
-export const ILV_MAX = 70, ENH_MAX = 10, BAG_MAX = 300;
+export const ILV_MAX = 80, ENH_MAX = 10, BAG_MAX = 300;
 
 export const RARITY = [
   { name: '普通', color: '#c9ced8', aff: 0, mul: 1 },
@@ -184,6 +184,12 @@ export const SETS = [
     s2: { st: { cd: 0.05 }, b: { drop: 0.08 } }, s4: { fx: [{ on: 'tick', k: 'shield', cd: 8, pct: 0.06 }, { on: 'crit', k: 'chain', chance: 0.15, cd: 0.5, n: 3, mul: 0.6 }] }, names: ['館員圓框眼鏡', '圖書館羊毛背心', '燈芯絨長褲', '安靜軟底鞋', '舊城借書證'] },
   { id: 'r7root', region: 7, map: 'rootheart', name: '根語者', two: '最大生命 +6%，屬性抗性 +6%', four: '受傷時 15% 機率讓根刺破土，暈眩周圍的敵人 0.5 秒；每 8 秒替附近隊友恢復 4% 生命；對首領與精英傷害 +6%',
     s2: { st: { hp: 0.06 }, el: { eres: 0.06 } }, s4: { f: { bossDmg: 0.06 }, fx: [{ on: 'hurt', k: 'nova', chance: 0.15, cd: 1.5, r: 150, mul: 1.6, stun: 0.5 }, { on: 'tick', k: 'heal', cd: 8, pct: 0.04, team: 220 }] }, names: ['苔蘚花冠', '古樹皮護甲', '根鬚綁腿', '苔蘚軟靴', '發光種子吊墜'] },
+  { id: 'r8sub', region: 8, map: 'substation', name: '電工', two: '傷害 +5%，屬性抗性 +6%', four: '擊殺時 12% 機率降下落雷，電暈周圍的敵人 0.4 秒；移動中傷害 +6%',
+    s2: { st: { dmg: 0.05 }, el: { eres: 0.06 } }, s4: { f: { moveDmg: 0.06 }, fx: [{ on: 'kill', k: 'meteor', chance: 0.12, cd: 0.5, r: 110, mul: 1.6, stun: 0.4, bolt: 1 }] }, names: ['電工安全帽', '絕緣工作服', '電工工具褲', '絕緣膠鞋', '驗電筆吊飾'] },
+  { id: 'r8server', region: 8, map: 'serverfarm', name: '機房管理員', two: '技能冷卻 -5%，暴擊率 +4%', four: '暴擊時 15% 機率放出電流，在敵人之間彈跳 4 次；每 8 秒獲得 6% 生命的護盾',
+    s2: { st: { cd: 0.05, crit: 0.04 } }, s4: { fx: [{ on: 'crit', k: 'chain', chance: 0.15, cd: 0.5, n: 4, mul: 0.6 }, { on: 'tick', k: 'shield', cd: 8, pct: 0.06 }] }, names: ['降噪耳機', '機房連帽外套', '多口袋工作褲', '防靜電拖鞋', '機房門禁卡'] },
+  { id: 'r8core', region: 8, map: 'reactor', name: '斷電者', two: '最大生命 +6%，護甲 +1', four: '受傷時 15% 機率放出電磁脈衝，暈眩周圍的敵人 0.5 秒；擊殺時 8% 機率大招充能 +3%；對首領與精英傷害 +6%',
+    s2: { st: { hp: 0.06, armor: 1 } }, s4: { f: { bossDmg: 0.06 }, fx: [{ on: 'hurt', k: 'nova', chance: 0.15, cd: 1.5, r: 150, mul: 1.6, stun: 0.5 }, { on: 'kill', k: 'ult', chance: 0.08, cd: 0.5, amt: 0.03 }] }, names: ['斷電者護目鏡', '絕緣防護甲', '高壓護腿', '接地長靴', '燒斷的保險絲'] },
   { id: 'r3belt', region: 3, map: 'belt', name: '產線工人', two: '傷害 +5%，移動速度 +4%', four: '擊殺時 12% 機率引爆燃料，炸傷並燒傷周圍的敵人',
     s2: { st: { dmg: 0.05, speed: 0.04 } }, s4: { fx: [{ on: 'kill', k: 'nova', chance: 0.12, cd: 0.4, r: 110, mul: 1.5, burn: 1 }] }, names: ['產線安全帽', '燃料工連身服', '防火工作褲', '鋼頭工作靴', '產線識別證'] },
   { id: 'r3forge', region: 3, map: 'forge', name: '鍛造師', two: '護甲 +1，暴擊傷害 +10%', four: '暴擊時 20% 機率敲出火焰震波，燒傷並暈眩周圍的敵人 0.4 秒',
@@ -285,6 +291,13 @@ const R_LOOSE = {
     shoes: [['鐵軌步道靴', 'speed'], ['圖書館軟鞋', 'haste'], ['流沙長靴', 'eres'], ['鑽頭鋼靴', 'dmg']],
     acc: [['十字鎬吊墜', 'dmg'], ['失物招領牌', 'drop'], ['琥珀化石', 'critDmg'], ['發光蘑菇', 'magnet']],
   },
+  8: {
+    head: [['絕緣頭盔', 'armor'], ['資料頭戴裝置', 'xp'], ['電光護目鏡', 'crit'], ['散熱頭帶', 'hp']],
+    top: [['反光工作背心', 'speed'], ['機房毛衣', 'cd'], ['變壓器護甲', 'dr'], ['絕緣外套', 'eres']],
+    pants: [['電工工作褲', 'armor'], ['線材收納褲', 'luk'], ['防靜電長褲', 'dodge'], ['高壓護腿', 'hp']],
+    shoes: [['絕緣膠靴', 'eres'], ['磁浮鞋', 'speed'], ['靜電滑板鞋', 'haste'], ['電弧踏靴', 'dmg']],
+    acc: [['電池吊墜', 'dmg'], ['隨身碟', 'drop'], ['小型線圈', 'critDmg'], ['磁鐵鑰匙圈', 'magnet']],
+  },
 };
 // 精英專屬（必定稀有以上）與首領專屬（必定史詩以上）：[id, 怪物 id, 部位, 名稱, 固定詞綴, 特效, 說明]
 const R_ELITE = [
@@ -330,6 +343,12 @@ const R_ELITE = [
   ['e_r7thrower_shoes', 'r7thrower', 'shoes', '碎石踏靴', { st: { speed: 0.05 } }, [{ on: 'hurt', k: 'meteor', chance: 0.12, cd: 1.5, r: 120, mul: 1.5, stun: 0.3 }], '移動速度 +5%；受傷時 12% 機率砸下一顆石頭，暈眩周圍的敵人'],
   ['e_r7nest_pants', 'r7nest', 'pants', '鑽頭護腿', { st: { hp: 0.06 }, f: { dr: 0.04 } }, [], '最大生命 +6%，受到的傷害 -4%'],
   ['e_r7nest_acc', 'r7nest', 'acc', '小鑽頭', { st: { crit: 0.04 } }, [{ on: 'crit', k: 'chain', chance: 0.15, cd: 0.5, n: 3, mul: 0.5 }], '暴擊率 +4%；暴擊時 15% 機率放出小鑽頭，在敵人之間鑽 3 次'],
+  ['e_r8trans_top', 'r8trans', 'top', '變壓器胸甲', { st: { armor: 2, hp: 0.05 } }, [], '護甲 +2，最大生命 +5%'],
+  ['e_r8trans_pants', 'r8trans', 'pants', '升壓護腿', { st: { hp: 0.05 }, f: { dr: 0.04 } }, [{ on: 'hurt', k: 'nova', chance: 0.12, cd: 1.5, r: 150, mul: 1.5, stun: 0.4 }], '最大生命 +5%，受到的傷害 -4%；受傷時 12% 機率捶地放出電環，暈眩周圍的敵人 0.4 秒'],
+  ['e_r8laser_head', 'r8laser', 'head', '雷射瞄準鏡', { st: { crit: 0.04, critDmg: 0.1 } }, [], '暴擊率 +4%，暴擊傷害 +10%'],
+  ['e_r8laser_acc', 'r8laser', 'acc', '工程師雷射筆', { st: { dmg: 0.05 } }, [{ on: 'crit', k: 'chain', chance: 0.15, cd: 0.5, n: 4, mul: 0.5 }], '傷害 +5%；暴擊時 15% 機率射出雷射，在敵人之間折射 4 次'],
+  ['e_r8charger_shoes', 'r8charger', 'shoes', '充電步行鞋', { st: { speed: 0.05 } }, [{ on: 'tick', k: 'shield', cd: 9, pct: 0.05 }], '移動速度 +5%；每 9 秒獲得 5% 生命的護盾'],
+  ['e_r8charger_acc', 'r8charger', 'acc', '充電樁鑰匙', { st: { cd: 0.05 } }, [{ on: 'kill', k: 'ult', chance: 0.06, cd: 0.5, amt: 0.03 }], '技能冷卻 -5%；擊殺時 6% 機率大招充能 +3%'],
 ];
 const R_BOSS = [
   ['b_r1sweeper_top', 'R1-5', 'top', '清道夫吸塵背包', { b: { magnet: 0.4 } }, [{ on: 'tick', k: 'nova', cd: 8, r: 150, mul: 1.3, color: 1 }], '拾取範圍 +40%；每 8 秒噴出一圈垃圾打周圍的敵人'],
@@ -395,6 +414,15 @@ const R_BOSS = [
   ['b_r7mother_acc', 'R7-15', 'acc', '根母的種子', { st: { dmg: 0.12, hp: 0.06 } }, [{ on: 'tick', k: 'heal', cd: 8, pct: 0.05, team: 260 }], '傷害 +12%，最大生命 +6%；每 8 秒替附近隊友恢復 5% 生命'],
   ['b_r7mother_top', 'R7-15', 'top', '古樹皮鎧', { st: { hp: 0.12, armor: 2 }, el: { eres: 0.1 }, f: { dr: 0.04 } }, [], '最大生命 +12%，護甲 +2，屬性抗性 +10%，受到的傷害 -4%'],
   ['b_r7mother_shoes', 'R7-15', 'shoes', '盤根靴', { st: { speed: 0.06 }, f: { bossDmg: 0.1 } }, [{ on: 'hurt', k: 'nova', chance: 0.15, cd: 1.5, r: 160, mul: 1.8, stun: 0.6 }], '移動速度 +6%，對首領與精英傷害 +10%；受傷時 15% 機率讓盤根破土，暈眩周圍的敵人 0.6 秒'],
+  ['b_r8pylon_acc', 'R8-5', 'acc', '輸電者的礙子', { st: { dmg: 0.1, crit: 0.04 } }, [{ on: 'tick', k: 'meteor', cd: 5, r: 130, mul: 2, stun: 0.4, bolt: 1 }], '傷害 +10%，暴擊率 +4%；每 5 秒對附近的敵人降下落雷，暈眩 0.4 秒'],
+  ['b_r8pylon_top', 'R8-5', 'top', '鋼架胸甲', { st: { hp: 0.1, armor: 2 }, el: { eres: 0.08 } }, [], '最大生命 +10%，護甲 +2，屬性抗性 +8%'],
+  ['b_r8pylon_shoes', 'R8-5', 'shoes', '跳閘長靴', { st: { speed: 0.08 } }, [{ on: 'hurt', k: 'nova', chance: 0.15, cd: 1.5, r: 170, mul: 1.8, stun: 0.5 }], '移動速度 +8%；受傷時 15% 機率踩出電環，暈眩周圍的敵人 0.5 秒'],
+  ['b_r8core_acc', 'R8-10', 'acc', '千核的處理器', { st: { dmg: 0.1, cd: 0.06 } }, [{ on: 'crit', k: 'chain', chance: 0.2, cd: 0.4, n: 5, mul: 0.6 }], '傷害 +10%，技能冷卻 -6%；暴擊時 20% 機率分出行程，在敵人之間跳 5 次'],
+  ['b_r8core_head', 'R8-10', 'head', '多執行緒頭盔', { st: { crit: 0.05, critDmg: 0.12 } }, [], '暴擊率 +5%，暴擊傷害 +12%'],
+  ['b_r8core_pants', 'R8-10', 'pants', '散熱鰭片護腿', { st: { hp: 0.08 }, f: { dodge: 0.04 } }, [{ on: 'tick', k: 'shield', cd: 8, pct: 0.07 }], '最大生命 +8%，閃避 +4%；每 8 秒獲得 7% 生命的護盾'],
+  ['b_r8hub_acc', 'R8-15', 'acc', '調度中樞的核心', { st: { dmg: 0.12, hp: 0.06 } }, [{ on: 'kill', k: 'ult', chance: 0.08, cd: 0.5, amt: 0.03 }], '傷害 +12%，最大生命 +6%；擊殺時 8% 機率大招充能 +3%'],
+  ['b_r8hub_top', 'R8-15', 'top', '中樞電網鎧', { st: { hp: 0.12, armor: 2 }, el: { eres: 0.1 }, f: { dr: 0.04 } }, [], '最大生命 +12%，護甲 +2，屬性抗性 +10%，受到的傷害 -4%'],
+  ['b_r8hub_head', 'R8-15', 'head', '總調度員的耳機', { st: { cd: 0.08 }, f: { bossDmg: 0.1 } }, [{ on: 'tick', k: 'nova', cd: 7, r: 200, mul: 1.8, kb: 300 }], '技能冷卻 -8%，對首領與精英傷害 +10%；每 7 秒放出脈衝，震開並傷害周圍的敵人'],
 ];
 export const BASES = [];
 for (const slot of ESLOT_IDS) LOOSE[slot].forEach(([name, fix], i) => BASES.push({ id: `l_${slot}${i}`, kind: 'loose', slot, name, fix }));
@@ -418,7 +446,7 @@ export function pickRegionBase(rng, region, map, elites) {
   return pool[Math.floor(rng() * pool.length)];
 }
 export const regionNoEl = regionDrop;
-const REGION_EL = { 2: 'ice', 3: 'fire', 4: 'poison', 5: 'gold', 6: 'wind', 7: 'earth' };
+const REGION_EL = { 2: 'ice', 3: 'fire', 4: 'poison', 5: 'gold', 6: 'wind', 7: 'earth', 8: 'thunder' };
 
 // ── 裝備等級：跟著章節走（第 1 章約 2 級、第 27 章 40 級），困難 +2、地獄 +4 ──
 export const stageIlv = (chapter, diff) => Math.min(40, Math.round(2 + (chapter - 1) * 38 / 26) + (diff | 0) * 2);

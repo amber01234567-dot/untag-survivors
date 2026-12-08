@@ -46,8 +46,8 @@ export function updateEnemy(W, e, dt) {
   if (!e.tgt || e.tgt.down || e.tgt.gone || e.tgt.stealth > 0 || (W.tickN + e.id) % 30 === 0) e.tgt = pickTarget(W, e);
   AI[def.ai](W, e, dt, speed);
   if (e.dead) return;
-  // 正式版的大型首領：被地形卡住 2 秒以上、目標又在遠處，就跳到目標附近（避免整場卡在角落）
-  if (def.boss && !def.fly && e.tgt && /^r\d/.test(def.id)) {
+  // 正式版的大型首領與討伐目標的精英：被地形卡住 2 秒以上、目標又在遠處，就跳到目標附近（避免整場卡在角落）
+  if ((def.boss || e.hunt) && !def.fly && e.tgt && /^r\d/.test(def.id)) {
     e.stk = (e.stk || 0) + dt;
     if (e.sx0 === undefined) { e.sx0 = e.x; e.sy0 = e.y; }
     if (e.stk > 2) {
@@ -2426,6 +2426,305 @@ const AI = {
       }
     } else { W.emit('t', e.x | 0, (e.y - e.r * 3) | 0, '孩子們，起來。', 3); for (let i = 0; i < 3; i++) summon(W, e, 'r7root', i * 2.1 + ai.n, 220); summon(W, e, 'r7shroom', ai.n, 200); summon(W, e, ph >= 2 ? 'r7priest' : 'r7shroom', ai.n + 3, 260); }
   },
+  // ───── 區域八：電網中樞（雷屬性：所有攻擊都會疊「感電」，見 world.damagePlayer）─────
+  // 電纜蛇：貼著地面蛇行靠近；貼近時撲咬一口（多疊一層感電）
+  r8snake(W, e, dt, sp) {
+    if (!e.tgt) return wander(W, e, dt, sp);
+    const ai = e.ai, p = e.tgt;
+    if (dashStep(W, e, dt, 520, () => { if (Math.hypot(p.x - e.x, p.y - e.y) < e.r + 40) W.playerDebuff(p, 'zap', 1); })) return;
+    const dx = p.x - e.x, dy = p.y - e.y, d = Math.hypot(dx, dy) || 1, w = Math.sin(e.t * 6 + e.id) * 60 * Math.min(1, d / 160);
+    seek(W, e, dt, sp, p.x + (-dy / d) * w, p.y + (dx / d) * w);
+    ai.cd = (ai.cd === undefined ? W.rng.range(1, 2.5) : ai.cd) - dt;
+    if (ai.cd <= 0 && d < 150 && d > 40) { ai.cd = W.rng.range(2.6, 3.4); startDash(W, e, 0.35, 150); }
+  },
+  // 特斯拉樁：不會動；每隔一陣子跟附近（420 內）的另一根樁拉出電弧，或電一下靠近的人
+  r8tesla(W, e, dt) {
+    const ai = e.ai;
+    if (e.tgt) e.face = e.tgt.x > e.x ? 1 : -1;
+    ai.cd = (ai.cd === undefined ? W.rng.range(1.5, 3.5) : ai.cd) - dt;
+    if (ai.cd > 0) return;
+    ai.cd = W.rng.range(3.6, 4.6);
+    let best = null, bd = 420 * 420;
+    for (const o of W.enemies) if (o !== e && !o.dead && o.def.id === 'r8tesla') { const d2 = (o.x - e.x) ** 2 + (o.y - e.y) ** 2; if (d2 < bd && d2 > 60 * 60) { bd = d2; best = o; } }
+    if (best && !(best.ai.link > W.time)) { best.ai.link = W.time + 2.5; arcLine(W, e.x, e.y, best.x, best.y, 0.9, 1.4, e.dmg * 1.1); }
+    const p = e.tgt;
+    if (p && Math.hypot(p.x - e.x, p.y - e.y) < 260) arcLine(W, e.x, e.y, p.x, p.y, 0.7, 0.35, e.dmg * 1.2, 26);
+  },
+  // 巡檢機器人：保持一點距離繞，對準後一段帶電衝刺（衝刺路徑留下短暫的電）
+  r8bot(W, e, dt, sp) {
+    if (!e.tgt) return wander(W, e, dt, sp);
+    const ai = e.ai, p = e.tgt;
+    if (dashStep(W, e, dt, 700, () => { if (ai.sx !== undefined) zline(W, 'bx8_arc', ai.sx, ai.sy, Math.atan2(e.y - ai.sy, e.x - ai.sx), Math.hypot(e.x - ai.sx, e.y - ai.sy), 26, 0, 0.8, e.dmg * 0.6, 0.4); })) return;
+    const d = seek(W, e, dt, sp, p.x, p.y);
+    ai.cd = (ai.cd === undefined ? W.rng.range(1, 3) : ai.cd) - dt;
+    if (ai.cd <= 0 && d < 300 && d > 90) { ai.cd = W.rng.range(3.2, 4.2); ai.sx = e.x; ai.sy = e.y; startDash(W, e, 0.55, 280); }
+  },
+  // 伺服器箱怪：一排一排慢慢推進（同一群的箱子會排成橫排）；靠近時往前吹熱風
+  r8server(W, e, dt, sp) {
+    if (!e.tgt) return wander(W, e, dt, sp);
+    const ai = e.ai, p = e.tgt;
+    if (e.st === 1) { ai.w -= dt; if (ai.w <= 0) e.st = 0; return; }
+    if (ai.off === undefined) ai.off = ((e.id % 5) - 2) * 70;
+    const dx = p.x - e.x, dy = p.y - e.y, d = Math.hypot(dx, dy) || 1;
+    seek(W, e, dt, sp, p.x + (-dy / d) * ai.off * Math.min(1, d / 200), p.y + (dx / d) * ai.off * Math.min(1, d / 200));
+    ai.cd = (ai.cd === undefined ? W.rng.range(2, 4) : ai.cd) - dt;
+    if (ai.cd > 0 || d > 260) return;
+    ai.cd = W.rng.range(4.5, 5.5); e.st = 1; ai.w = 1.0;
+    heatCone(W, e.x, e.y, Math.atan2(dy, dx), 230, 0.9, 0.75, e.dmg * 1.1);
+  },
+  // 靜電毛球：飄忽地追；碰到的人多疊一層感電
+  r8fuzz(W, e, dt, sp) {
+    AI.swarm(W, e, dt, sp);
+    const p = e.tgt;
+    if (!p) return;
+    e.ai.cd = (e.ai.cd || 0) - dt;
+    if (e.ai.cd <= 0 && Math.hypot(p.x - e.x, p.y - e.y) < e.r + 26) { e.ai.cd = 1.2; W.playerDebuff(p, 'zap', 1); }
+  },
+  // 短路鬼：平常半透明（def.ghost）慢慢飄；每隔一陣子短路一下，閃現到玩家身邊再電一下
+  r8short(W, e, dt, sp) {
+    if (!e.tgt) return wander(W, e, dt, sp);
+    const ai = e.ai, p = e.tgt;
+    const d = seek(W, e, dt, sp, p.x, p.y);
+    ai.cd = (ai.cd === undefined ? W.rng.range(2, 5) : ai.cd) - dt;
+    if (ai.cd > 0 || d < 140) return;
+    for (let k = 0; k < 6; k++) {
+      const a = W.rng.range(0, TAU), x = p.x + Math.cos(a) * 80, y = p.y + Math.sin(a) * 80;
+      if (solidAt(W.L, x, y)) continue;
+      ai.cd = W.rng.range(5, 7);
+      fxZone(W, 'bx8_spark', e.x, e.y, 40, 0.5, {});
+      e.x = x; e.y = y; e.spawnT = 0.7; W.emit('sp', x | 0, y | 0, e.r | 0);
+      W.addZone({ kind: 'bx8_bolt', team: 1, x, y, r: 60, delay: 0.75, dur: 1.2, tick: 9, dmg: e.dmg * 1.2, once: true, aux: 2 });
+      break;
+    }
+  },
+  // 燈泡頭：靠近後開始閃爍，接著閃光爆炸（自己也會燒掉）；被閃到的人周圍一片白光、看不清楚
+  r8bulb(W, e, dt, sp) {
+    if (!e.tgt) return wander(W, e, dt, sp);
+    const ai = e.ai, p = e.tgt;
+    if (e.st === 1) {
+      ai.w -= dt;
+      if (ai.w <= 0) {
+        e.st = 2; W.emit('sh', 3);
+        fxZone(W, 'bx8_flash', e.x, e.y, 150, 0.5, {});
+        W.playersIn(e.x, e.y, 150, (q) => { W.damagePlayer(q, e.dmg * 1.5); glare(W, q); });
+        W.killEnemy(e, null, true);
+      }
+      return;
+    }
+    const d = seek(W, e, dt, sp, p.x, p.y);
+    if (d < 110) { e.st = 1; ai.w = 0.9; W.addZone({ kind: 'bx8_bulbwarn', team: 0, x: e.x, y: e.y, r: 150, delay: 0.9, dur: 0.9, follow: e, upd() {} }); }
+  },
+  // 電子蜂群：用 swarm（一大團一起移動）
+  // 變壓器巨漢（精英）：有護甲；慢慢走，捶地放出兩圈電環，另一招朝你扔出三道電弧
+  r8trans(W, e, dt, sp) {
+    if (!e.tgt) return wander(W, e, dt, sp);
+    const ai = e.ai, p = e.tgt;
+    runQ(ai, dt);
+    if (e.st === 1) { ai.w -= dt; if (ai.w <= 0) e.st = 0; return; }
+    seek(W, e, dt, sp, p.x, p.y);
+    ai.cd = (ai.cd === undefined ? 2 : ai.cd) - dt;
+    if (ai.cd > 0) return;
+    ai.cd = 4.2; ai.n = (ai.n || 0) + 1; e.st = 1; ai.w = 1.1;
+    if (ai.n % 2) {
+      W.emit('t', e.x | 0, (e.y - e.r * 3) | 0, '升壓！', 1);
+      W.addZone({ kind: 'bx8_slam', team: 1, x: e.x, y: e.y, r: 130, delay: 0.8, dur: 1.2, tick: 9, dmg: e.dmg * 1.3, once: true, aux: 2,
+        onStart: (W2) => { W2.emit('sh', 6); eRing(W2, e.x, e.y, 520, 300, e.dmg * 0.9, null); ai.q.push({ t: 0.5, fn: () => eRing(W, e.x, e.y, 520, 300, e.dmg * 0.9, null) }); } });
+    } else {
+      W.emit('t', e.x | 0, (e.y - e.r * 3) | 0, '放電！', 1);
+      const a = Math.atan2(p.y - e.y, p.x - e.x);
+      for (const s of [-0.4, 0, 0.4]) zline(W, 'bx8_arc', e.x, e.y, a + s, 460, 40, 0.8, 0.5, e.dmg * 1.1, 0.3);
+    }
+  },
+  // 雷射工程師（精英）：保持距離；架好雷射後掃過一大片扇形，另一招在你腳下放三個雷射標記
+  r8laser(W, e, dt, sp) {
+    if (!e.tgt) return wander(W, e, dt, sp);
+    const ai = e.ai, p = e.tgt;
+    if (e.st === 1) { ai.w -= dt; if (ai.w <= 0) e.st = 0; return; }
+    strafe(W, e, dt, sp, p, 190, 300);
+    ai.cd = (ai.cd === undefined ? 2.2 : ai.cd) - dt;
+    if (ai.cd > 0) return;
+    ai.cd = 4; ai.n = (ai.n || 0) + 1; e.st = 1;
+    const a = Math.atan2(p.y - e.y, p.x - e.x);
+    if (ai.n % 3) {
+      W.emit('t', e.x | 0, (e.y - e.r * 3) | 0, '掃描中。', 1); ai.w = 2.6;
+      const s = W.rng.next() < 0.5 ? 1 : -1; sweepLaser(W, e, a - s * 0.8, a + s * 0.8, 620, 0.9, 1.5, e.dmg * 1.0);
+    } else {
+      W.emit('t', e.x | 0, (e.y - e.r * 3) | 0, '鎖定目標。', 1); ai.w = 1.0;
+      for (const q of W.alive()) { bolt8(W, q.x, q.y, 80, 1.0, e.dmg * 1.3); for (let i = 0; i < 2; i++) bolt8(W, q.x + W.rng.range(-150, 150), q.y + W.rng.range(-150, 150), 70, 1.2, e.dmg * 1.1); }
+    }
+  },
+  // 充電樁祭司（精英）：保持距離；輪流替周圍的怪加上電盾（受到的傷害 −50%，6 秒）和朝你射出一圈電球
+  r8charger(W, e, dt, sp) {
+    if (!e.tgt) return wander(W, e, dt, sp);
+    const ai = e.ai, p = e.tgt;
+    if (e.st === 1) { ai.w -= dt; if (ai.w <= 0) e.st = 0; return; }
+    strafe(W, e, dt, sp, p, 190, 310);
+    ai.cd = (ai.cd === undefined ? 2 : ai.cd) - dt;
+    if (ai.cd > 0) return;
+    ai.cd = 4; ai.n = (ai.n || 0) + 1; e.st = 1; ai.w = 0.8;
+    if (ai.n % 2) { W.emit('t', e.x | 0, (e.y - e.r * 3) | 0, '充電完成。', 1); eShield(W, e, 340, 6); }
+    else { W.emit('t', e.x | 0, (e.y - e.r * 3) | 0, '過來充個電吧。', 1); const a = Math.atan2(p.y - e.y, p.x - e.x); for (let i = -3; i <= 3; i++) shootAt(W, e, 'b8_spark', a + i * 0.18, 230, e.dmg * 0.7, { r: 11 }); }
+  },
+  // 千核的行程分身：繞著目標走，偶爾丟一串資料封包；時間到就消失；本體死掉一起消失
+  r8clone(W, e, dt, sp) {
+    const ai = e.ai, c = ai.core; ai.life -= dt;
+    if (ai.life <= 0 || !c || c.dead) { fxZone(W, 'bx8_spark', e.x, e.y, 60, 0.5, {}); W.killEnemy(e, null, true); return; }
+    if (!e.tgt) return;
+    const p = e.tgt;
+    strafe(W, e, dt, sp, p, 180, 330);
+    ai.cd = (ai.cd === undefined ? W.rng.range(1.5, 3) : ai.cd) - dt;
+    if (ai.cd > 0) return;
+    ai.cd = W.rng.range(2.8, 3.6);
+    const a = Math.atan2(p.y - e.y, p.x - e.x); for (let i = -1; i <= 1; i++) shootAt(W, e, 'b8_packet', a + i * 0.22, 210, e.dmg * 0.6, { r: 11 });
+  },
+  // ── 首領：輸電者（變電場）──
+  //   電線鞭（朝你甩出幾條長電線）、高壓電網（你周圍縱橫交錯的電線，要找格子中間站）、跳躍踩踏（落地放出電環）、召喚巡檢機器人
+  //   半血後「全線送電」：鞭子變多、電網更密、跳兩次
+  boss_r8pylon(W, e, dt, sp) {
+    const ai = e.ai, p2 = e.hp < e.maxHp * 0.5;
+    if (!e.tgt) return;
+    const p = e.tgt, d = Math.hypot(p.x - e.x, p.y - e.y) || 1;
+    runQ(ai, dt);
+    if (p2 && !ai.p2) { ai.p2 = 1; ai.cd = 1.6; W.emit('bn', '全線送電', 'FULL LOAD', 3); W.emit('sh', 10); W.emit('t', e.x | 0, (e.y - e.r * 3) | 0, '電，要往下游送。', 3); }
+    if (dashStep(W, e, dt, 900, () => { W.emit('sh', 8); bwarn(W, e.x, e.y, 180, 0.01, e.dmg * 1.1, 2, 8); })) return;
+    if (ai.hold > 0) { ai.hold -= dt; return; }
+    if (d > 300) seek(W, e, dt, sp, p.x, p.y); else if (d < 170) moveBody(W.L, e, (e.x - p.x) / d * sp * 0.5 * dt, (e.y - p.y) / d * sp * 0.5 * dt, e.r * 0.6);
+    e.face = p.x > e.x ? 1 : -1;
+    ai.cd = (ai.cd === undefined ? 2.4 : ai.cd) - dt;
+    if (ai.cd > 0) return;
+    ai.cd = p2 ? 2.8 : 3.3; ai.n = (ai.n || 0) + 1;
+    const m = ai.n % 5;
+    if (m === 1) {                                        // 電線鞭：朝目標甩出一把扇形的長電線
+      W.emit('t', e.x | 0, (e.y - e.r * 3) | 0, '接上去。', 3); ai.hold = 1.0;
+      const a = Math.atan2(p.y - e.y, p.x - e.x), n = p2 ? 5 : 3;
+      for (let i = 0; i < n; i++) zline(W, 'bx8_whip', e.x, e.y, a + (i - (n - 1) / 2) * 0.32, 620, 54, 0.75 + i * 0.08, 0.35, e.dmg * 1.3, 9);
+    } else if (m === 2) {                                 // 高壓電網：在每個人周圍拉出縱橫的電線
+      W.emit('bn', '高壓電網', 'HIGH VOLTAGE GRID', 3);
+      const gap = p2 ? 140 : 170, n = 3;
+      for (const q of W.alive()) {
+        const ox = W.rng.range(-gap / 2, gap / 2), oy = W.rng.range(-gap / 2, gap / 2);
+        for (let i = -n; i <= n; i++) {
+          zline(W, 'bx8_wire', q.x - 600, q.y + oy + i * gap, 0, 1200, 30, 1.4, 0.9, e.dmg * 1.1, 0.45);
+          zline(W, 'bx8_wire', q.x + ox + i * gap, q.y - 600, Math.PI / 2, 1200, 30, 1.4, 0.9, e.dmg * 1.1, 0.45);
+        }
+      }
+    } else if (m === 3) {                                 // 跳躍踩踏：跳起來，落在目標身上放出電環
+      W.emit('t', e.x | 0, (e.y - e.r * 3) | 0, '跳閘。', 3);
+      const jumps = p2 ? 2 : 1;
+      for (let k = 0; k < jumps; k++) ai.q.push({ t: k ? 1.8 : 0.1, fn: () => {
+        const q = e.tgt && !e.tgt.down ? e.tgt : p; let x = q.x, y = q.y;
+        if (solidAt(W.L, x, y)) { x = e.x; y = e.y; }
+        fxZone(W, 'bx8_spark', e.x, e.y, 90, 0.6, {});
+        e.x = x; e.y = y; e.spawnT = 1.15; ai.hold = 1.6;
+        W.addZone({ kind: 'bx8_slam', team: 1, x, y, r: 170, delay: 1.1, dur: 1.6, tick: 9, dmg: e.dmg * 1.5, once: true, aux: 2,
+          onStart: (W2) => { W2.emit('sh', 12); W2.emit('sp', x | 0, y | 0, e.r | 0); eRing(W2, x, y, 760, 320, e.dmg * 0.95, W2.rng.range(0, TAU)); } });
+      } });
+    } else if (m === 4) {
+      if (ai.n % 2) { W.emit('t', e.x | 0, (e.y - e.r * 3) | 0, '讓路。', 3); startDash(W, e, 0.8, 560); }
+      else { W.emit('t', e.x | 0, (e.y - e.r * 3) | 0, '巡檢隊，出動。', 3); for (let i = 0; i < 3; i++) summon(W, e, 'r8bot', i * 2.1 + ai.n, 180); summon(W, e, 'r8battery', ai.n, 220); summon(W, e, 'r8battery', ai.n + 3, 220); }
+    } else {                                              // 火花彈幕
+      W.emit('t', e.x | 0, (e.y - e.r * 3) | 0, '漏電了。', 3); ai.hold = 1.2;
+      for (let k = 0; k < (p2 ? 4 : 3); k++) ai.q.push({ t: k ? 0.4 : 0.1, fn: () => ringShot(W, e, 'b8_spark', p2 ? 14 : 12, 210, e.dmg * 0.42, k * 0.22, 0) });
+    }
+  },
+  // ── 首領：千核（伺服器農場）──
+  //   行程分身：本體和幾個分身換位置，只有一個是真的；打掉分身它會分裂成兩個（被打錯分裂出來的不會再分裂）
+  //   雷射格線（整片地上縱橫的雷射，預警後亮起）、資料封包彈幕、衝刺
+  //   半血後「超執行緒」：分身變多、格線兩輪
+  boss_r8core(W, e, dt, sp) {
+    const ai = e.ai, p2 = e.hp < e.maxHp * 0.5;
+    if (!e.tgt) return;
+    const p = e.tgt, d = Math.hypot(p.x - e.x, p.y - e.y) || 1;
+    runQ(ai, dt);
+    if (p2 && !ai.p2) { ai.p2 = 1; ai.cd = 1.6; W.emit('bn', '超執行緒', 'HYPER-THREADING', 3); W.emit('sh', 10); W.emit('t', e.x | 0, (e.y - e.r * 3) | 0, '我同時在一千個地方。', 3); }
+    if (dashStep(W, e, dt, 1000, () => { W.emit('sh', 7); bwarn(W, e.x, e.y, 170, 0.01, e.dmg * 1.0, 5, 7); })) return;
+    if (ai.hold > 0) { ai.hold -= dt; return; }
+    strafe(W, e, dt, sp, p, 200, 340);
+    e.face = p.x > e.x ? 1 : -1;
+    ai.cd = (ai.cd === undefined ? 2.2 : ai.cd) - dt;
+    if (ai.cd > 0) return;
+    ai.cd = p2 ? 2.8 : 3.3; ai.n = (ai.n || 0) + 1;
+    const m = ai.n % 4;
+    if (m === 1) {                                        // 行程分身：本體和分身散到目標周圍
+      W.emit('bn', '行程分身', 'FORK()', 3); W.emit('t', e.x | 0, (e.y - e.r * 3) | 0, '猜猜哪一個是我？', 3); ai.hold = 0.8;
+      const old = W.enemies.filter((o) => !o.dead && o.def.id === 'r8clone' && o.ai.core === e).length;
+      const n = Math.max(0, Math.min(p2 ? 4 : 3, 6 - old)), slot = Math.floor(W.rng.next() * (n + 1)), a0 = W.rng.range(0, TAU);
+      fxZone(W, 'bx8_spark', e.x, e.y, 90, 0.6, {});
+      for (let i = 0; i <= n; i++) {
+        const a = a0 + i * TAU / (n + 1), x = p.x + Math.cos(a) * 300, y = p.y + Math.sin(a) * 300;
+        if (i === slot) { if (!solidAt(W.L, x, y)) { e.x = x; e.y = y; e.spawnT = 0.5; W.emit('sp', x | 0, y | 0, e.r | 0); } }
+        else coreClone(W, e, x, y, 0);
+      }
+    } else if (m === 2) {                                 // 雷射格線：每個人周圍一片縱橫的雷射，預警後亮起
+      W.emit('t', e.x | 0, (e.y - e.r * 3) | 0, '重新整理畫面。', 3);
+      for (let k = 0; k < (p2 ? 2 : 1); k++) ai.q.push({ t: k ? 1.5 : 0.1, fn: () => {
+        for (const q of W.alive()) {
+          const gap = 160, ox = W.rng.range(0, gap), vert = W.rng.next() < 0.5;
+          for (let i = -3; i <= 3; i++) {
+            if (vert) zline(W, 'bx8_grid', q.x + ox + i * gap, q.y - 650, Math.PI / 2, 1300, 46, 1.2, 0.4, e.dmg * 1.3, 9);
+            else zline(W, 'bx8_grid', q.x - 650, q.y + ox + i * gap, 0, 1300, 46, 1.2, 0.4, e.dmg * 1.3, 9);
+          }
+        }
+      } });
+    } else if (m === 3) {                                 // 資料封包彈幕：旋轉的封包（分身也一起丟）
+      W.emit('t', e.x | 0, (e.y - e.r * 3) | 0, '傳送中。', 3); ai.hold = 1.4;
+      for (let k = 0; k < (p2 ? 5 : 4); k++) ai.q.push({ t: k ? 0.35 : 0.1, fn: () => ringShot(W, e, 'b8_packet', p2 ? 12 : 10, 200, e.dmg * 0.42, k * 0.26 * (ai.n % 2 ? 1 : -1), 0) });
+    } else {
+      if (ai.n % 8 === 0) { W.emit('t', e.x | 0, (e.y - e.r * 3) | 0, '排程：清除。', 3); for (let i = 0; i < 4; i++) summon(W, e, 'r8fuzz', i * 1.6, 160); summon(W, e, p2 ? 'r8laser' : 'r8server', ai.n, 240); }
+      else { W.emit('t', e.x | 0, (e.y - e.r * 3) | 0, '執行。', 3); ai.chain = p2 ? 1 : 0; startDash(W, e, 0.7, 600); }
+    }
+  },
+  // ── 首領：調度中樞（中樞反應爐，三階段，不會移動）──
+  //   地板分區輪流通電（周圍分成八塊，預警後亮起，要站到沒亮的那幾塊）、雷射環（往外擴、有缺口）、雷射掃射、召喚電纜蛇
+  //   第二階段（60%）：分區通電的同時也放雷射環；第三階段（30%）「過載」：整個房間閃爍，週期性全場放電，只能躲進安全區
+  boss_r8hub(W, e, dt) {
+    const ai = e.ai, hpP = e.hp / e.maxHp, ph = Math.max(ai.ph || 1, hpP < 0.3 ? 3 : hpP < 0.6 ? 2 : 1);
+    e.face = 1;
+    if (!e.tgt) return;
+    const p = e.tgt, pa = Math.atan2(p.y - e.y, p.x - e.x);
+    runQ(ai, dt);
+    if (ph !== (ai.ph || 1)) {
+      ai.ph = ph; ai.cd = 2.6; W.emit('sh', 14);
+      if (ph === 2) { W.emit('bn', '負載上升', 'LOAD RISING', 3); W.emit('t', e.x | 0, (e.y - e.r * 3) | 0, '重新分配電力。', 3); }
+      else { W.emit('bn', '過載', 'OVERLOAD', 3); W.emit('t', e.x | 0, (e.y - e.r * 3) | 0, '所有線路，全部打開。', 3); ai.ov = 3; W.addZone({ kind: 'bx8_flicker', team: 0, x: e.x, y: e.y, r: 1400, dur: 9999, follow: e, upd() {} }); }
+    }
+    if (ph === 3) {                                       // 過載：每 9 秒全場放電一次；每個人附近有一個安全區（預警 2.4 秒）
+      ai.ov -= dt;
+      if (ai.ov <= 0) {
+        ai.ov = 9; W.emit('t', e.x | 0, (e.y - e.r * 3) | 0, '過載放電，倒數。', 3);
+        const safes = [];
+        for (const q of W.alive()) { for (let k = 0; k < 8; k++) { const a = W.rng.range(0, TAU), r = W.rng.range(150, 260), x = q.x + Math.cos(a) * r, y = q.y + Math.sin(a) * r; if (!solidAt(W.L, x, y) && Math.hypot(x - e.x, y - e.y) > e.r + 140) { safes.push({ x, y }); break; } } }
+        if (!safes.length) safes.push({ x: e.x + 300, y: e.y });
+        for (const s of safes) W.addZone({ kind: 'bx8_safe', team: 0, x: s.x, y: s.y, r: 105, dur: 3.0, upd() {} });
+        W.addZone({ kind: 'bx8_over', team: 1, x: e.x, y: e.y, r: 1400, delay: 2.4, dur: 3.0, tick: 9, dmg: 0, aux: 2,
+          upd(W2, z) {
+            if (z.started || z.t < z.delay) return; z.started = true; W2.emit('sh', 14);
+            for (const q of W2.alive()) if (!safes.some((s) => Math.hypot(q.x - s.x, q.y - s.y) < 115)) { W2.damagePlayer(q, e.dmg * 2.0); W2.playerDebuff(q, 'zap', 2); }
+          } });
+      }
+    }
+    if (ai.hold > 0) { ai.hold -= dt; return; }
+    ai.cd = (ai.cd === undefined ? 2.4 : ai.cd) - dt;
+    if (ai.cd > 0) return;
+    ai.cd = ph === 3 ? 2.9 : ph === 2 ? 3.1 : 3.4; ai.n = (ai.n || 0) + 1;
+    const m = ai.n % 5;
+    if (m === 1) {                                        // 地板分區輪流通電：八塊中一半亮起，接著換另一半
+      W.emit('bn', '分區供電', 'ZONE ROTATION', 3);
+      const o = W.rng.range(0, TAU), rounds = ph === 1 ? 2 : 3;
+      for (let k = 0; k < rounds; k++) ai.q.push({ t: k ? 1.6 : 0.1, fn: () => { for (let i = 0; i < 8; i++) if ((i + k) % 2 === 0) floorSector(W, e.x, e.y, o + i * TAU / 8, TAU / 8, e.r + 20, 1000, 1.2, 1.2, e.dmg * 0.8); } });
+      if (ph >= 2) ai.q.push({ t: 0.6, fn: () => eRing(W, e.x, e.y, 1000, 300, e.dmg * 0.9, W.rng.range(0, TAU)) });
+    } else if (m === 2) {                                 // 雷射環：一圈一圈往外擴，每圈留一個缺口
+      W.emit('t', e.x | 0, (e.y - e.r * 3) | 0, '脈衝輸出。', 3);
+      for (let k = 0; k < ph + 1; k++) ai.q.push({ t: k ? 0.7 : 0.2, fn: () => eRing(W, e.x, e.y, 1000, 320, e.dmg * 0.95, pa + W.rng.range(-1.2, 1.2)) });
+    } else if (m === 3) {                                 // 雷射掃射：從中樞射出幾道雷射一起轉
+      W.emit('t', e.x | 0, (e.y - e.r * 3) | 0, '掃描全區。', 3); ai.hold = 2.6;
+      const n = ph + 1, s = W.rng.next() < 0.5 ? 1 : -1;
+      for (let i = 0; i < n; i++) { const a = pa + i * TAU / n; sweepLaser(W, e, a - s * 0.3, a + s * 1.9, 900, 1.0, 2.4, e.dmg * 1.0); }
+    } else if (m === 4) {                                 // 落雷：每個人腳下連續劈三次
+      W.emit('t', e.x | 0, (e.y - e.r * 3) | 0, '定位。', 3);
+      for (let k = 0; k < 2 + ph; k++) ai.q.push({ t: k ? 0.55 : 0.1, fn: () => { for (const q of W.alive()) bolt8(W, q.x, q.y, 85, 0.85, e.dmg * 1.2); } });
+    } else { W.emit('t', e.x | 0, (e.y - e.r * 3) | 0, '維修程序，啟動。', 3); for (let i = 0; i < 4; i++) summon(W, e, 'r8snake', i * TAU / 4 + ai.n, 220); summon(W, e, ph >= 2 ? 'r8charger' : 'r8tesla', ai.n, 280); if (ph === 3) summon(W, e, 'r8fuse', ai.n + 2, 200); }
+  },
 };
 
 // 沙蟲女王：潛入沙中，在某位玩家腳下預警後破土
@@ -2948,6 +3247,134 @@ export function quakeLines(W, every, dmg) {
     z.cd = every * W2.rng.range(0.85, 1.15);
     for (const p of W2.alive()) { const a = W2.rng.range(0, Math.PI), off = W2.rng.range(-120, 120), cx = p.x - Math.sin(a) * off, cy = p.y + Math.cos(a) * off; fissure(W2, cx - Math.cos(a) * 700, cy - Math.sin(a) * 700, a, 1400, 84, 1.5, dmg); }
   } });
+}
+// 地圖機關（區域八）：一對特斯拉線圈柱，每隔一陣子在兩根之間拉出電弧（充電時柱頂發亮）
+export function teslaPair(W, x1, y1, x2, y2, every, dmg) {
+  const b = W.addZone({ kind: 'bx8_post', team: 0, x: x2, y: y2, r: 30, dur: 1e6, aux: 0, upd() {} });
+  return W.addZone({ kind: 'bx8_post', team: 0, x: x1, y: y1, r: 30, dur: 1e6, aux: 0, upd(W2, z, dt) {
+    z.cd = (z.cd === undefined ? W2.rng.range(1, every) : z.cd) - dt; z.lit = (z.lit || 0) - dt;
+    z.aux = b.aux = z.lit > 0 ? 8 : 0;
+    if (z.cd > 0) return;
+    z.cd = every * W2.rng.range(0.85, 1.15); z.lit = 3.1;
+    arcLine(W2, x1, y1, x2, y2, 1.3, 1.8, dmg, 40);
+  } });
+}
+// 地圖機關（區域八）：通電地磚。每隔一陣子在每個人周圍的地磚（120 一格）排成棋盤格輪流通電，有預警
+export function tileGrid(W, every, dmg) {
+  return W.addZone({ kind: 'bx7_ctl', team: 0, x: 0, y: 0, r: 1, dur: 1e6, upd(W2, z, dt) {
+    z.cd = (z.cd === undefined ? every * 0.6 : z.cd) - dt;
+    if (z.cd > 0 || W2.ctl.bossE) return;
+    z.cd = every * W2.rng.range(0.9, 1.1); z.n = (z.n || 0) + 1;
+    const done = new Set();
+    for (const p of W2.alive()) {
+      const gx = Math.round(p.x / 120), gy = Math.round(p.y / 120);
+      for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) {
+        const cx = gx + i, cy = gy + j, key = cx * 10000 + cy;
+        if ((cx + cy + z.n) % 2 || done.has(key) || Math.abs(i) + Math.abs(j) > 3) continue;
+        done.add(key);
+        const x = cx * 120, y = cy * 120;
+        if (solidAt(W2.L, x, y)) continue;
+        elTile(W2, x, y, 58, 1.4, 1.6, dmg);
+      }
+    }
+  } });
+}
+// ── 區域八的共用招式（雷屬性：damagePlayer 會自動疊感電）──
+// 帶電直線：從 (x, y) 沿 a 一條長 len、寬 w 的線；預警 delay 秒後通電 on 秒，通電期間每 tick 秒電一次（kind 決定樣子：電弧／電線／雷射格線）
+function zline(W, kind, x, y, a, len, w, delay, on, dmg, tick) {
+  if (W.zones.length > 270) return null;
+  return W.addZone({ kind, team: 1, x, y, a, len, w, delay, dur: delay + on, tick: tick || 0.4, dmg, aux: 2 });
+}
+// 兩點之間的電弧
+function arcLine(W, x1, y1, x2, y2, delay, on, dmg, w) {
+  return zline(W, 'bx8_arc', x1, y1, Math.atan2(y2 - y1, x2 - x1), Math.hypot(x2 - x1, y2 - y1), w || 34, delay, on, dmg, 0.4);
+}
+// 電環：一圈往外擴（寬約 40），每個人只被同一圈打到一次；gap 不是 null 時留一個缺口
+function eRing(W, x, y, r1, spd, dmg, gap) {
+  if (W.zones.length > 270) return null;
+  const hit = new Set(), hasGap = gap !== null && gap !== undefined;
+  return W.addZone({ kind: 'bx8_ring', team: 1, x, y, r: 30, w: hasGap ? 1 : 0, a: hasGap ? gap : 0, delay: 0, dur: r1 / spd, tick: 9, dmg: 0, aux: 2,
+    upd(W2, z) {
+      z.r = 30 + spd * z.t;
+      for (const p of W2.alive()) {
+        if (hit.has(p) || p.jump) continue;
+        const dd = Math.hypot(p.x - x, p.y - y);
+        if (Math.abs(dd - z.r) < 24 && (!hasGap || Math.abs(angDiff(Math.atan2(p.y - y, p.x - x), gap)) > 0.42)) { hit.add(p); W2.damagePlayer(p, dmg); }
+      }
+    } });
+}
+// 掃射雷射：跟著 e，從 a0 轉到 a1；預警 delay 秒（顯示起始方向），接著 dur 秒內掃過去，每個人每 0.35 秒最多被打一次
+function sweepLaser(W, e, a0, a1, len, delay, dur, dmg) {
+  if (W.zones.length > 270) return null;
+  const last = new Map();
+  return W.addZone({ kind: 'bx8_laser', team: 1, x: e.x, y: e.y, a: a0, len, w: 40, delay, dur: delay + dur, tick: 9, dmg: 0, aux: 5, follow: e,
+    upd(W2, z) {
+      if (z.t < z.delay) return;
+      z.a = a0 + (a1 - a0) * Math.min(1, (z.t - z.delay) / dur);
+      const ca = Math.cos(z.a), sa = Math.sin(z.a);
+      for (const p of W2.alive()) {
+        const dx = p.x - z.x, dy = p.y - z.y, t = dx * ca + dy * sa;
+        if (t < 0 || t > len || Math.abs(-dx * sa + dy * ca) > 30 || (last.get(p) || -9) > W2.time - 0.35) continue;
+        last.set(p, W2.time); W2.damagePlayer(p, dmg);
+      }
+    } });
+}
+// 熱風：前方扇形，吹到的人受傷並被往後推
+function heatCone(W, x, y, a, r, arc, delay, dmg) {
+  if (W.zones.length > 270) return null;
+  return W.addZone({ kind: 'bx8_heat', team: 1, x, y, r, a, w: Math.round(arc * 100), delay, dur: delay + 0.6, tick: 9, dmg: 0, aux: 7,
+    upd(W2, z) {
+      if (z.started || z.t < z.delay) return; z.started = true;
+      for (const p of W2.alive()) { const dx = p.x - x, dy = p.y - y, d = Math.hypot(dx, dy) || 1; if (d < r + 12 && Math.abs(angDiff(Math.atan2(dy, dx), a)) < arc / 2) { W2.damagePlayer(p, dmg); W2.playerDebuff(p, 'shove', dx / d * 360, dy / d * 360); } }
+    } });
+}
+// 通電地板（扇形）：以 (x, y) 為中心、r0～r1 之間、方向 a 寬 arc 的一塊；預警 delay 秒後通電 on 秒，每 0.5 秒電一次
+function floorSector(W, x, y, a, arc, r0, r1, delay, on, dmg) {
+  if (W.zones.length > 270) return null;
+  return W.addZone({ kind: 'bx8_floor', team: 1, x, y, r: r1, a, w: Math.round(arc * 100), aux: Math.round(r0), delay, dur: delay + on, tick: 0.5, dmg: 0,
+    upd(W2, z, dt) {
+      if (z.t < z.delay) return;
+      z.tk -= dt; if (z.tk > 0) return; z.tk += 0.5;
+      for (const p of W2.alive()) { const dx = p.x - x, dy = p.y - y, d = Math.hypot(dx, dy); if (d >= r0 && d <= r1 && Math.abs(angDiff(Math.atan2(dy, dx), a)) < arc / 2) W2.damagePlayer(p, dmg); }
+    } });
+}
+// 通電地磚（方形，半邊長 h）：預警 delay 秒後通電 on 秒，每 0.5 秒電一次
+function elTile(W, x, y, h, delay, on, dmg) {
+  if (W.zones.length > 270) return null;
+  return W.addZone({ kind: 'bx8_tile', team: 1, x, y, r: h, delay, dur: delay + on, tick: 0.5, dmg: 0, aux: 2,
+    upd(W2, z, dt) {
+      if (z.t < z.delay) return;
+      z.tk -= dt; if (z.tk > 0) return; z.tk += 0.5;
+      for (const p of W2.alive()) if (Math.abs(p.x - x) <= h && Math.abs(p.y - y) <= h) W2.damagePlayer(p, dmg);
+    } });
+}
+// 落雷：預警圈 → 一道雷劈下來
+function bolt8(W, x, y, r, delay, dmg) {
+  if (solidAt(W.L, x, y) || W.zones.length > 270) return null;
+  return W.addZone({ kind: 'bx8_bolt', team: 1, x, y, r, delay, dur: delay + 0.5, tick: 9, dmg, once: true, aux: 2, onStart: (W2) => W2.emit('sh', 3) });
+}
+// 電盾：替周圍的怪加上電盾（受到的傷害 −50%，見 world.damageEnemy）；精英、首領、建築不受影響
+function eShield(W, e, r, dur) {
+  fxZone(W, 'bx8_cast', e.x, e.y, r, 0.6, {});
+  let n = 0;
+  W.hash.query(e.x, e.y, r, (o) => {
+    if (o === e || o.dead || o.elite || o.def.boss || o.def.structure || n >= 14) return;
+    if (!(o.eshT > W.time) && W.zones.length < 260) W.addZone({ kind: 'bx8_shield', team: 0, x: o.x, y: o.y, r: o.r * 1.7, dur, follow: o, upd() {} });
+    o.eshT = W.time + dur; n++;
+  });
+}
+// 眩光：燈泡頭爆炸時，被閃到的人周圍一大片白光（看不清楚）2.5 秒
+function glare(W, p) {
+  for (const z of W.zones) if (!z.dead && z.kind === 'bx8_glare' && z.follow === p) { z.t = 0; return; }
+  if (W.zones.length < 270) W.addZone({ kind: 'bx8_glare', team: 0, x: p.x, y: p.y, r: 280, dur: 2.2, follow: p, upd() {} });
+}
+// 千核的行程分身：在 (x, y) 生一個分身；gen = 1 的是被打錯分裂出來的（不會再分裂）
+export function coreClone(W, e, x, y, gen) {
+  if (solidAt(W.L, x, y) || W.enemies.length > 280) return null;
+  const c = spawnEnemy(W, 'r8clone', x, y, { zone: e.zone, noDrop: true });
+  c.hp = c.maxHp = Math.round(e.maxHp * (gen ? 0.012 : 0.02)); c.dmg = e.dmg * 0.5; c.ai.core = e; c.ai.gen = gen || 0; c.ai.life = gen ? 9 : 14; c.face = e.face;
+  W.emit('sp', x | 0, y | 0, e.r | 0);
+  return c;
 }
 export function warn(W, x, y, r, delay, dmg) { return W.addZone({ kind: 'e_warn', team: 1, x, y, r, delay, dur: delay + 0.2, tick: 9, dmg, once: true }); }
 function summon(W, e, id, a, d) { const x = e.x + Math.cos(a) * d, y = e.y + Math.sin(a) * d; if (!solidAt(W.L, x, y) && W.enemies.length < 260) spawnEnemy(W, id, x, y, { zone: e.zone, noDrop: false }); }

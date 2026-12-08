@@ -142,6 +142,9 @@ export function updatePlayer(W, p, dt) {
   if (p.gildN && !p.buffs.r5gild) p.gildN = 0;      // 鍍金褪掉
   if (p.windN && !p.buffs.r6wind) p.windN = 0;      // 風蝕消失
   if (p.crackN && !p.buffs.r7crack) p.crackN = 0;      // 碎甲消失
+  if (p.zapN && !p.buffs.r8zap) p.zapN = 0;      // 感電消失
+  if (p.zapImm > 0) p.zapImm -= dt;
+  if (p.zapS > 0) p.zapS -= dt;
   if (p.crackN && p.shield > (p._sh || 0)) p.shield = (p._sh || 0) + (p.shield - (p._sh || 0)) * (1 - 0.1 * p.crackN);      // 碎甲：上一格之後得到的護盾打折
   p._sh = p.shield;
   if (p.es && p.es.fx.length) gearTick(W, p);      // 裝備的定時特效

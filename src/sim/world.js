@@ -6,7 +6,7 @@ import { buildLevel, moveBody, blocksShot, solidAt, FlowField } from './levelgen
 import { DIFFS } from '../data/chapters.js';
 import { ENEMIES } from '../data/enemies.js';
 import { makePlayer, updatePlayer, rollOptions, applyOption, bDmg, addBuff, recalc } from './player.js';
-import { spawnEnemy, updateEnemy, warn, iceFloor, burnFloor, belt, lavaPool, toxFloor, sporeCloud } from './enemy.js';
+import { spawnEnemy, updateEnemy, warn, iceFloor, burnFloor, belt, lavaPool, toxFloor, sporeCloud, coreClone } from './enemy.js';
 import { StageCtl } from './stagectl.js';
 import { HordeCtl } from './horde.js';
 import { ACC, FOE, CHAPTER_EL, advMul, BEATS } from '../data/gear.js';
@@ -359,6 +359,7 @@ export class World {
     if (e.def.armor) amount *= 1 - e.def.armor * (e.ai.guardBreak > 0 ? 0 : 1);      // 護甲（破防時失效）
     if (e.def.shell && p && Math.abs(p.x - e.x) > Math.abs(p.y - e.y)) { amount *= 1 - e.def.shell; if (!(o && o.quiet) && this.rng.next() < 0.12) this.emit('t', e.x | 0, (e.y - e.r * 2.6) | 0, '甲殼', 1); }      // 貨櫃殼：從左右打吃不痛，從上下（側面）打才痛
     if (e.iceSh > 0) amount *= 0.4;
+    if (e.eshT > this.time) amount *= 0.5;      // 充電樁祭司的電盾
     if (e.stoneT > this.time) amount *= 0.5;      // 地脈祭司的石甲                // 凍結祭司的冰盾
     if (e.guardN) amount *= 1 - Math.min(0.6, e.guardN * 0.2);      // 封存者：冰像在場時受到的傷害降低
     if (e.def.front && p && (p.x - e.x) * e.face > 0) { amount *= 1 - e.def.front; if (!(o && o.quiet) && this.rng.next() < (e.elite || e.def.xp > 3 ? 0.15 : 0.04)) this.emit('t', e.x | 0, (e.y - e.r * 2.6) | 0, '格擋', 1); }      // 正面盾
@@ -416,6 +417,15 @@ export class World {
     }
     if (def.deathTox && !silent) toxFloor(this, e.x, e.y, 54, 4, e.dmg * 0.25);
     if (def.deathSpore && !silent) sporeCloud(this, e.x, e.y, 80, 3.5, e.dmg * 0.2);      // 蘑菇孢子：死掉放出孢子雲
+    if (def.deathBlast && !silent && this.zones.length < 240) this.addZone({ kind: 'bx8_slam', team: 1, x: e.x, y: e.y, r: 72, delay: 0.8, dur: 1.2, tick: 9, dmg: e.dmg * 1.2, once: true, aux: 2, onStart: (W2) => W2.emit('sh', 2) });      // 電池兵：死掉 0.8 秒後爆炸
+    if (def.deathFuse && !silent) {                 // 保險絲蟲：燒斷時替附近的怪充電（加速 4 秒）
+      if (this.zones.length < 240) this.addZone({ kind: 'bx8_cast', team: 0, x: e.x, y: e.y, r: 200, dur: 0.6, upd() {} });
+      this.hash.query(e.x, e.y, 200, (o) => { if (!o.dead && !o.def.boss && !o.def.structure) o.hasteT = Math.max(o.hasteT || 0, 4); });
+    }
+    if (def.id === 'r8clone' && !silent && !e.ai.gen && e.ai.core && !e.ai.core.dead) {      // 打錯分身：分裂成兩個（分裂出來的不會再分裂）
+      this.emit('t', e.x | 0, (e.y - 60) | 0, '打錯了！行程分裂', 3);
+      for (let i = 0; i < 2; i++) coreClone(this, e.ai.core, e.x + (i ? 70 : -70), e.y + this.rng.range(-30, 30), 1);
+    }
     if ((def.id === 'r7car' || def.id === 'r7feed') && !silent) {      // 打掉末班車的車廂 / 砍斷根母的補給根：首領受到重創
       const b = def.id === 'r7car' ? e.ai.head : e.ai.mom;
       if (b && !b.dead) { const d = b.maxHp * (def.id === 'r7car' ? 0.04 : 0.03); b.hp = Math.max(1, b.hp - d); b.flash = 0.2; b.stunT = Math.max(b.stunT, 1); this.emit('d', b.x | 0, (b.y - b.r) | 0, Math.round(d), 1); this.emit('t', e.x | 0, (e.y - 50) | 0, def.id === 'r7car' ? '車廂脫落！' : '補給根斷了！', 2); this.emit('sh', 6); }
@@ -470,6 +480,7 @@ export class World {
     if (this.foe) this.foeDebuff(p, amount, 1 - foeRes);
     if (this.el === 'wind' && this.stage.v3 && amount > 0) this.playerDebuff(p, 'wind');      // 區域六：所有攻擊都是風屬性，打中就疊風蝕
     if (this.el === 'earth' && this.stage.v3 && amount > 0) this.playerDebuff(p, 'crack');      // 區域七：所有攻擊都是土屬性，打中就疊碎甲
+    if (this.el === 'thunder' && this.stage.v3 && amount > 0) this.playerDebuff(p, 'zap');      // 區域八：所有攻擊都是雷屬性，打中就疊感電
     if (p.shield > 0) { const a = Math.min(p.shield, amount); p.shield -= a; amount -= a; }
     if (amount <= 0) return;
     p.hp -= amount; p.stats.taken += amount; p.hurt = 0.2;
@@ -516,6 +527,20 @@ export class World {
       if (this.rng.next() < Math.min(0.6, (p.gs && p.gs.resist.earth) || 0)) return;
       if (!p.crackN && (!p.crackTxt || this.time - p.crackTxt > 8)) { p.crackTxt = this.time; this.emit('t', p.x | 0, (p.y - 60) | 0, '碎甲！防禦下降', 3); }
       p.crackN = Math.min(5, (p.crackN || 0) + 1); p.buffs.r7crack = { t: 6 };
+    }
+    else if (kind === 'zap') {                       // 區域八：感電，最多 5 層（5 秒沒再被打到就全部消失；0.3 秒內只疊一層；a = 一次疊幾層）。疊滿放電：自己麻痺 0.5 秒，身邊 170 內的隊友各疊 2 層；放電後 2.5 秒不會再疊。雷屬性防具有機率擋掉
+      if (p.zapImm > 0) return;
+      if (!p.buffs.r8zap) p.zapN = 0;
+      if (!a) { if (p.zapCd > this.time) return; p.zapCd = this.time + 0.3; }
+      if (this.rng.next() < Math.min(0.6, (p.gs && p.gs.resist.thunder) || 0)) return;
+      if (!p.zapN && (!p.zapTxt || this.time - p.zapTxt > 8)) { p.zapTxt = this.time; this.emit('t', p.x | 0, (p.y - 60) | 0, '感電！疊滿會放電', 3); }
+      p.zapN = Math.min(5, (p.zapN || 0) + (a || 1)); p.buffs.r8zap = { t: 5 };
+      if (p.zapN >= 5) {
+        p.zapN = 0; delete p.buffs.r8zap; p.zapImm = 2.5; p.zapS = 0.5; p.rootT = Math.max(p.rootT || 0, 0.5);
+        this.emit('t', p.x | 0, (p.y - 70) | 0, '放電！麻痺', 3); this.emit('b', p.x | 0, p.y | 0, 90, 10); this.emit('sh', 4);
+        this.addZone({ kind: 'bx8_disc', team: 0, x: p.x, y: p.y, r: 170, dur: 0.45, tick: 9, aux: 2, upd() {} });
+        for (const q of this.players) if (q !== p && !q.down && !q.gone && dist2(p.x, p.y, q.x, q.y) <= 170 * 170) this.playerDebuff(q, 'zap', 2);
+      }
     }
     else if (kind === 'root') { if (p.jump || p.dash) return; if (!(p.rootT > 0)) this.emit('t', p.x | 0, (p.y - 60) | 0, '被絆住了！', 3); p.rootT = Math.max(p.rootT || 0, a || 0.5); }      // 根刺：定身
     else if (kind === 'web') { if (!p.buffs.r7web) this.emit('t', p.x | 0, (p.y - 60) | 0, '被線網黏住！', 3); addBuff(p, 'r7web', { t: 0.8, speed: -0.35 }); }

@@ -158,6 +158,7 @@ export class Renderer {
     if (p.gd && !down) this.gildFx(g, p, t);
     if (p.wn && !down) this.windFx(g, p, t);
     if (p.cr && !down) this.crackFx(g, p, t);
+    if (p.zp && !down) this.zapFx(g, p, t);
     if (p.as >= 0 && !down) this.assetFx(g, p, t);
     if (p.ch && !down) this.charm(g, p, t);
     if (p.sx && !down) this.statusFx(g, p.x, p.y - p.jz, 17, 62, (p.sx & 1 ? 64 : 0) | (p.sx & 2 ? 1 : 0) | (p.sx & 4 ? 2 : 0) | (p.sx & 8 ? 8 : 0), t, p.id + 500);
@@ -213,6 +214,23 @@ export class Renderer {
       g.beginPath(); g.moveTo(x - 5, yy - 3); g.lineTo(x + 1, yy - 6); g.lineTo(x + 6, yy - 1); g.lineTo(x + 2, yy + 5); g.lineTo(x - 4, yy + 3); g.closePath(); g.fill(); g.stroke();
     }
     for (let i = 0; i < 5; i++) { g.fillStyle = i < n ? '#ffb347' : 'rgba(30,20,10,.55)'; g.fillRect(p.x - 17 + i * 7, y - (p.wn ? 56 : 50), 5, 4); }
+    g.restore();
+  }
+  // 感電（區域八）：身上跳著紫黃色的小電弧（層數越多越多條），頭上一排小格子顯示層數；放電麻痺時全身一圈亮黃電光
+  zapFx(g, p, t) {
+    const para = p.zp >= 6, n = para ? 5 : p.zp, y = p.y - (p.jz || 0) - 26, f = Math.floor(t * 14);
+    g.save(); g.lineCap = 'round'; g.lineJoin = 'round';
+    for (let i = 0; i < n + (para ? 3 : 0); i++) {
+      const a = (f * 0.7 + i * 2.39 + p.id) % TAU, r0 = 10, r1 = 26 + (i % 2) * 6;
+      g.strokeStyle = i % 2 ? '#ffe14d' : '#c58bff'; g.lineWidth = para ? 2.6 : 1.8; g.globalAlpha = 0.85;
+      g.beginPath(); g.moveTo(p.x + Math.cos(a) * r0, y + 10 + Math.sin(a) * r0);
+      for (let k = 1; k <= 3; k++) { const rr = r0 + (r1 - r0) * k / 3, j = ((f + i * 3 + k) % 3 - 1) * 0.35; g.lineTo(p.x + Math.cos(a + j) * rr, y + 10 + Math.sin(a + j) * rr * 0.8); }
+      g.stroke();
+    }
+    if (para) { g.globalAlpha = 0.35 + 0.25 * Math.sin(t * 40); g.fillStyle = '#ffe14d'; g.beginPath(); g.ellipse(p.x, y + 8, 26, 34, 0, 0, TAU); g.fill(); }
+    g.globalAlpha = 1;
+    const yy = y - (p.wn ? 56 : 50) - (p.cr ? 6 : 0);
+    for (let i = 0; i < 5; i++) { g.fillStyle = i < n ? (para ? '#ffffff' : '#ffe14d') : 'rgba(30,20,45,.55)'; g.fillRect(p.x - 17 + i * 7, yy, 5, 4); }
     g.restore();
   }
   // 御守（夥伴）：飄在角色肩膀後方，輕輕上下晃；吊繩會跟著擺
@@ -377,7 +395,7 @@ export class Renderer {
     const def = ENEMY_LIST[e.d], el = e.fl & 1, top = e.y - def.r * (el ? 3.4 : 2.5) - 8;
     if (e.fl & 8) { g.fillStyle = '#ffe06b'; for (let i = 0; i < 3; i++) { const a = t * 6 + i * 2.1; g.beginPath(); g.arc(e.x + Math.cos(a) * 9, top + 6 + Math.sin(a) * 3, 2, 0, TAU); g.fill(); } }
     if (e.st === 1 && !def.structure) { g.font = '900 18px Arial'; g.textAlign = 'center'; g.fillStyle = '#ff3b3b'; g.strokeStyle = '#1a0505'; g.lineWidth = 3; g.strokeText('!', e.x, top + 4); g.fillText('!', e.x, top + 4); }
-    if ((el || def.structure || def.hp >= 150) && !def.boss && e.hp < 0.999) {
+    if ((el || def.structure || def.hp >= 150) && !def.boss && def.id !== 'r8clone' && e.hp < 0.999) {
       const w = el || def.structure ? 44 : 30;
       g.fillStyle = 'rgba(5,6,10,.8)'; g.fillRect(e.x - w / 2 - 1, top - 3, w + 2, 6);
       g.fillStyle = el ? '#ffb52f' : def.structure ? '#c84dff' : '#ff5a6b'; g.fillRect(e.x - w / 2, top - 2, w * e.hp, 4);

@@ -6,7 +6,7 @@
 //       右下角一棟大型室內建築（外牆有幾扇大門、裡面是房間與 7 格寬的走廊、一區柱子停車場）。
 import { TILE, T_WALL, T_FLOOR, T_OBST } from './const.js';
 import { RNG, TAU, dist2 } from '../core/util.js';
-import { spawnEnemy, belt, lavaPool, bogPool, smog, coinFountain, laserPost, windBand, speakerWall, tornado, rockfall, quicksand, quakeLines } from './enemy.js';
+import { spawnEnemy, belt, lavaPool, bogPool, smog, coinFountain, laserPost, windBand, speakerWall, tornado, rockfall, quicksand, quakeLines, teslaPair, tileGrid } from './enemy.js';
 import { solidAt } from './levelgen.js';
 import { ENEMIES } from '../data/enemies.js';
 
@@ -25,7 +25,7 @@ export function buildHorde(stage, seed) {
   // ── 室內建築（右下角）：先保留範圍，街區不蓋在這裡 ──
   // 地圖型態：alley 後巷（預設）／arena 格鬥城（室內建築大很多）／plaza 塔前廣場（中央大廣場，塔在上方）
   const mk = stage.mapKind || 'alley';
-  const lk = { cold: 'alley', vault: 'arena', core: 'plaza', belt: 'alley', forge: 'arena', furnace: 'plaza', ash: 'alley', swamp: 'arena', tower: 'plaza', blvd: 'alley', auction: 'arena', bank: 'plaza', antenna: 'alley', radio: 'arena', spire: 'plaza', subway: 'alley', ruins: 'arena', rootheart: 'plaza' }[mk] || mk;      // 區域二～四的地圖沿用區域一的三種配置（貼圖另外換）
+  const lk = { cold: 'alley', vault: 'arena', core: 'plaza', belt: 'alley', forge: 'arena', furnace: 'plaza', ash: 'alley', swamp: 'arena', tower: 'plaza', blvd: 'alley', auction: 'arena', bank: 'plaza', antenna: 'alley', radio: 'arena', spire: 'plaza', subway: 'alley', ruins: 'arena', rootheart: 'plaza', substation: 'alley', serverfarm: 'arena', reactor: 'plaza' }[mk] || mk;      // 區域二～四的地圖沿用區域一的三種配置（貼圖另外換）
   const B = lk === 'arena' ? { x0: Math.round(W * 0.42), y0: Math.round(H * 0.38), x1: W - 6, y1: H - 6 } : lk === 'plaza' ? { x0: Math.round(W * 0.3), y0: 6, x1: Math.round(W * 0.72), y1: Math.round(H * 0.36) } : { x0: Math.round(W * 0.6), y0: Math.round(H * 0.55), x1: W - 6, y1: H - 6 };
   const inBuilding = (x0, y0, x1, y1) => x1 > B.x0 - 6 && y1 > B.y0 - 6 && x0 < B.x1 + 6 && y0 < B.y1 + 6;
   // ── 中央廣場與出生點 ──
@@ -167,7 +167,9 @@ export class HordeCtl {
     const nq = mk === 'ruins' ? 8 : 0;      // 區域七：舊城遺跡的流沙坑；落石與地震裂縫是全圖的定時事件
     if (mk === 'subway' || mk === 'rootheart') rockfall(W, mk === 'subway' ? 4 : 6, 9 * W.dmgMul);
     if (mk === 'rootheart') quakeLines(W, 10, 10 * W.dmgMul);
-    if (!nb && !nl && !ns && !ng && !nf && !nz && !nw && !nk && !nt && !nq) return;
+    const np = mk === 'substation' ? 8 : mk === 'reactor' ? 4 : 0;      // 區域八：特斯拉線圈柱（成對）；伺服器農場與反應爐的通電地磚是全圖的定時事件
+    if (mk === 'serverfarm' || mk === 'reactor') tileGrid(W, mk === 'serverfarm' ? 8 : 11, 6 * W.dmgMul);
+    if (!nb && !nl && !ns && !ng && !nf && !nz && !nw && !nk && !nt && !nq && !np) return;
     const R = new RNG((L.seed || 1) * 7 + 3), far = (x, y, d) => Math.hypot(x - sp.x, y - sp.y) > d;
     const open = (x, y) => x > 80 && y > 80 && x < L.pxW - 80 && y < L.pxH - 80 && !solidAt(L, x, y);
     for (let i = 0; i < ns; i++) { const x = R.range(200, L.pxW - 200), y = R.range(200, L.pxH - 200), a = R.range(0, Math.PI * 2), v = R.range(30, 50); if (far(x, y, 400)) smog(W, x, y, R.range(110, 150), 1e6, Math.cos(a) * v, Math.sin(a) * v, 3 * W.dmgMul, 1); }
@@ -214,6 +216,13 @@ export class HordeCtl {
       if (!far(x, y, 320) || !open(x, y) || !open(x - r, y) || !open(x + r, y) || !open(x, y - r) || !open(x, y + r)) continue;
       if (W.zones.some((z) => z.kind === 'bx7_sand' && Math.hypot(z.x - x, z.y - y) < 340)) continue;
       quicksand(W, x, y, r, 2 * W.dmgMul); i++;
+    }
+    for (let i = 0, tries = 0; i < np && tries < 400; tries++) {
+      const a = R.range(0, Math.PI * 2), len = R.range(300, 440), x = R.range(120, L.pxW - 120), y = R.range(120, L.pxH - 120), x2 = x + Math.cos(a) * len, y2 = y + Math.sin(a) * len;
+      let ok = far(x, y, 300) && far(x2, y2, 300);
+      for (let k = 0; ok && k <= 8; k++) { const t = len * k / 8; if (!open(x + Math.cos(a) * t, y + Math.sin(a) * t)) ok = false; }
+      if (!ok || W.zones.some((z) => z.kind === 'bx8_post' && (Math.hypot(z.x - x, z.y - y) < 300 || Math.hypot(z.x - x2, z.y - y2) < 300))) continue;
+      teslaPair(W, x, y, x2, y2, 7, 7 * W.dmgMul); i++;
     }
     let n = 0;
     for (let tries = 0; n < nb && tries < 400; tries++) {
