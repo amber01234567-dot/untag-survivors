@@ -130,6 +130,10 @@ export class World {
     if (this.wind) {                                              // 陣風：st 1 = 預警（箭頭），st 2 = 吹（推動玩家，見 updatePlayer）
       const w = this.wind; w.t -= dt;
       if (w.t <= 0) { if (w.st === 1) { w.st = 2; w.t = w.dur; this.emit('a', 'gate'); } else this.wind = null; }
+      if (w.st === 2 && this.stage.v3 && (this.tickN & 1)) for (const e of this.enemies) {      // 正式版：陣風連怪一起推（首領不動）
+        if (e.dead || e.def.boss || e.def.structure || e.spawnT > 0) continue;
+        const k = 1.4 * dt; if (e.def.fly) { e.x = clamp(e.x + w.vx * k, 30, this.L.pxW - 30); e.y = clamp(e.y + w.vy * k, 30, this.L.pxH - 30); } else moveBody(this.L, e, w.vx * k, w.vy * k, e.r * 0.6);
+      }
     }
     if (this.stage.hazard === 'gust') {                          // 場地危險：每隔一段時間颳一陣固定方向的強風
       this.hazT = (this.hazT === undefined ? 8 : this.hazT) - dt;
@@ -457,6 +461,7 @@ export class World {
       this.aoe(p.x, p.y, p.thornR, p.thorn, p, { kb: 180, stun: p.thornStun, noFx: true }); this.addZone({ kind: 'wokclang', owner: p, x: p.x, y: p.y, r: p.thornR, dur: 0.3, tick: 9, upd() {} }); this.emit('a', 'clang'); }
     if (p.es) gearFx(this, p, 'hurt', null);      // 裝備特效：受傷觸發（護盾在這次傷害之前生效）
     if (this.foe) this.foeDebuff(p, amount, 1 - foeRes);
+    if (this.el === 'wind' && this.stage.v3 && amount > 0) this.playerDebuff(p, 'wind');      // 區域六：所有攻擊都是風屬性，打中就疊風蝕
     if (p.shield > 0) { const a = Math.min(p.shield, amount); p.shield -= a; amount -= a; }
     if (amount <= 0) return;
     p.hp -= amount; p.stats.taken += amount; p.hurt = 0.2;
@@ -490,6 +495,15 @@ export class World {
       if (p.gildN >= 5) { p.gildN = 0; delete p.buffs.r5gild; p.rootT = Math.max(p.rootT || 0, 0.8); p.gildS = 0.8; p.gildImm = 3.8; this.emit('t', p.x | 0, (p.y - 70) | 0, '變成金像了！', 3); this.emit('b', p.x | 0, p.y | 0, 40, 3); }
       else addBuff(p, 'r5gild', { t: 4, speed: -0.06 * p.gildN });
     }
+    else if (kind === 'wind') {                      // 區域六：風蝕，最多 5 層（每層受到的傷害 +4%，5 秒沒再被打到就全部消失；0.3 秒內只疊一層）。風屬性防具有機率擋掉
+      if (!p.buffs.r6wind) p.windN = 0;
+      if (p.windCd > this.time) return; p.windCd = this.time + 0.3;
+      if (this.rng.next() < Math.min(0.6, (p.gs && p.gs.resist.wind) || 0)) return;
+      if (!p.windN && (!p.windTxt || this.time - p.windTxt > 8)) { p.windTxt = this.time; this.emit('t', p.x | 0, (p.y - 60) | 0, '風蝕！受到的傷害增加', 3); }
+      p.windN = Math.min(5, (p.windN || 0) + 1); p.buffs.r6wind = { t: 5, vuln: 0.04 * p.windN };
+    }
+    else if (kind === 'shove') { p.plx = a; p.ply = b; addBuff(p, 'r4pull', { t: 0.24 }); }      // 區域六：被聲波 / 爆風吹走（沿用被拖動的機制，客戶端一起預測）
+    else if (kind === 'kite') { if (!p.buffs.r6kite) this.emit('t', p.x | 0, (p.y - 60) | 0, '被風箏線纏住！', 3); addBuff(p, 'r6kite', { t: 1.4, speed: -0.3 }); }
     else if (kind === 'err') { this.emit('t', p.x | 0, (p.y - 60) | 0, '錯誤！攻擊下降', 3); addBuff(p, 'r1err', { t: 5, dmg: -0.3 }); }
   }
   // 被屬性怪打到的負面效果（同屬性防具會縮短 / 減弱）

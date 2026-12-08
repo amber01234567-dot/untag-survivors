@@ -156,6 +156,7 @@ export class Renderer {
     drawChar(g, info.charId, { t: t + p.id * 1.7, moving: !!(p.fl & 2) && !down, atk: a.atkT < dur ? a.atkT / dur : 0, aim, down: !!down, flip, skin: p.skin, set: p.cos ? SKIN_IDS[p.cos - 1] : p.set ? EL_IDS[p.set - 1] : '' });
     g.filter = 'none'; g.restore();
     if (p.gd && !down) this.gildFx(g, p, t);
+    if (p.wn && !down) this.windFx(g, p, t);
     if (p.as >= 0 && !down) this.assetFx(g, p, t);
     if (p.ch && !down) this.charm(g, p, t);
     if (p.sx && !down) this.statusFx(g, p.x, p.y - p.jz, 17, 62, (p.sx & 1 ? 64 : 0) | (p.sx & 2 ? 1 : 0) | (p.sx & 4 ? 2 : 0) | (p.sx & 8 ? 8 : 0), t, p.id + 500);
@@ -184,6 +185,19 @@ export class Renderer {
     const k = Math.min(5, Math.ceil(n / 8));
     for (let i = 0; i < k; i++) { g.fillStyle = '#7a4a00'; g.beginPath(); g.ellipse(x, y - i * 3 + 1, 8, 3.5, 0, 0, TAU); g.fill(); g.fillStyle = i === k - 1 ? '#ffe27a' : '#f2b82e'; g.beginPath(); g.ellipse(x, y - i * 3, 8, 3.5, 0, 0, TAU); g.fill(); }
     if (n > 0) { g.font = 'bold 12px sans-serif'; g.textAlign = 'left'; g.lineWidth = 3; g.strokeStyle = 'rgba(40,20,0,.85)'; g.strokeText(String(n), x + 10, y + 4 - k * 1.5); g.fillStyle = '#ffe27a'; g.fillText(String(n), x + 10, y + 4 - k * 1.5); }
+    g.restore();
+  }
+  // 風蝕（區域六）：身邊繞著幾道青白色的風（層數越多越多道、越快），頭上一排小格子顯示層數
+  windFx(g, p, t) {
+    const n = p.wn, y = p.y - (p.jz || 0) - 26;
+    g.save(); g.globalCompositeOperation = 'lighter'; g.lineCap = 'round';
+    for (let i = 0; i < n; i++) {
+      const a0 = t * (3 + n * 0.6) + i * TAU / n + p.id, ry = 0.42 + (i % 2) * 0.12;
+      g.strokeStyle = `rgba(${i % 2 ? '207,247,255' : '95,212,255'},${0.45 + 0.08 * n})`; g.lineWidth = 2.5;
+      g.beginPath(); g.ellipse(p.x, y + (i - n / 2) * 7, 25 + i * 2, (25 + i * 2) * ry, 0, a0, a0 + 1.5); g.stroke();
+    }
+    g.globalCompositeOperation = 'source-over';
+    for (let i = 0; i < 5; i++) { g.fillStyle = i < n ? '#7fe8ff' : 'rgba(20,30,40,.55)'; g.fillRect(p.x - 17 + i * 7, y - 50, 5, 4); }
     g.restore();
   }
   // 御守（夥伴）：飄在角色肩膀後方，輕輕上下晃；吊繩會跟著擺
@@ -239,6 +253,7 @@ export class Renderer {
     if (el) { g.strokeStyle = '#ffb52f'; g.lineWidth = 2.5; g.globalAlpha = 0.6 + Math.sin(t * 6) * 0.25; g.beginPath(); g.ellipse(e.x, e.y, def.r * 2.1, def.r * 0.85, 0, 0, TAU); g.stroke(); g.globalAlpha = 1; }
     if (e.fl & 128) { g.strokeStyle = '#ff5a6b'; g.lineWidth = 1.5; g.beginPath(); g.ellipse(e.x, e.y, def.r * 1.5, def.r * 0.6, 0, 0, TAU); g.stroke(); }
     if (spawning) g.globalAlpha = 0.45;
+    else if (def.ghost && !e.st) g.globalAlpha = 0.32 + 0.08 * Math.sin(t * 5 + e.id);      // 迴音蝙蝠：平常半透明，發出聲波時才看得清楚
     const fy = def.fly ? Math.sin(t * 4 + e.id) * 3 : 0;
     if (e.st === 2 && (def.ai === 'charger' || def.boss)) { g.globalAlpha = 0.3; g.drawImage(sp.c, e.x - sp.ox * sc - (e.fl & 32 ? -14 : 14), e.y - sp.oy * sc, sp.w * sc, sp.h * sc); g.globalAlpha = 1; }
     if (e.fl & 32) { g.save(); g.translate(e.x, e.y + fy); g.scale(-1, 1); g.drawImage(sp.c, -sp.ox * sc, -sp.oy * sc, sp.w * sc, sp.h * sc); g.restore(); }

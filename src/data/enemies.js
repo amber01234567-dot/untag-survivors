@@ -251,3 +251,23 @@ E('r5sniper', { name: '私人保鏢狙擊手', hp: 420, speed: 80, dmg: 18, r: 1
 E('r5angel', { name: '迎賓天使像', hp: 44000, speed: 58, dmg: 48, r: 52, xp: 1800, ai: 'boss_r5angel', kbRes: 1, boss: true, fly: true, aura: '#ffd84a', fxc: 2 });
 E('r5auction', { name: '落槌者', hp: 46000, speed: 62, dmg: 50, r: 50, xp: 1900, ai: 'boss_r5auction', kbRes: 1, boss: true, aura: '#c2304a', fxc: 2 });
 E('r5chair', { name: '董事長', hp: 48000, speed: 60, dmg: 52, r: 56, xp: 2200, ai: 'boss_r5chair', kbRes: 1, boss: true, aura: '#ffe58a', fxc: 2 });            // 金庫門機甲：正面的門會慢慢轉向你，要繞到側面打
+// ───── 正式版區域六：訊號高塔（Lv51–60，風屬性：移動較快；被打中會疊「風蝕」，每層受到的傷害 +4%，最多 5 層）─────
+// 小怪
+E('r6horn', { name: '喇叭蟲', hp: 50, speed: 56, dmg: 6, r: 15, xp: 2, ai: 'r6horn' });                                       // 停下來朝前方吹出扇形聲波，擊退
+E('r6drone', { name: '訊號無人機', hp: 26, speed: 92, dmg: 5, r: 12, xp: 1, ai: 'r6drone', fly: true });                     // 兩台靠近時拉出訊號線，碰到會受傷
+E('r6ant', { name: '天線兵', hp: 62, speed: 50, dmg: 7, r: 15, xp: 3, ai: 'r6ant', kbRes: 0.5 });                             // 在地上插天線：周圍的怪加速
+E('r6balloon', { name: '氣象氣球', hp: 44, speed: 36, dmg: 6, r: 16, xp: 2, ai: 'r6balloon', fly: true });                   // 慢慢飄過來，貼近時爆開颳起一陣風
+E('r6cable', { name: '纜車吊籃', hp: 72, speed: 40, dmg: 9, r: 16, xp: 3, ai: 'r6cable', kbRes: 0.8 });                     // 對準後沿直線高速滑過，撞到擊退
+E('r6bird', { name: '雜訊鳥群', hp: 12, speed: 132, dmg: 4, r: 10, xp: 1, ai: 'r6bird', fly: true });                         // 成群繞著你盤旋，輪流俯衝
+E('r6kite', { name: '風箏鬼', hp: 38, speed: 76, dmg: 6, r: 14, xp: 2, ai: 'r6kite', fly: true, touchHit: 'kite' });         // 亂飄；線纏到會緩速
+E('r6bat', { name: '迴音蝙蝠', hp: 34, speed: 98, dmg: 6, r: 13, xp: 2, ai: 'r6bat', fly: true, ghost: true });               // 平常半透明；發出聲波時才看得清楚
+E('r6plane', { name: '紙飛機群', hp: 8, speed: 150, dmg: 4, r: 9, xp: 1, ai: 'r6plane', fly: true });                         // 很多、很快、直線飛
+E('r6twist', { name: '小旋風', hp: 48, speed: 40, dmg: 5, r: 15, xp: 2, ai: 'r6twist', kbRes: 1 });                           // 原地打轉，把靠近的人捲進去
+// 精英
+E('r6director', { name: '指揮台主任', hp: 620, speed: 52, dmg: 15, r: 20, xp: 24, ai: 'r6director', kbRes: 0.7 });          // 廣播：周圍的怪攻擊力提高
+E('r6cannon', { name: '聲波砲手', hp: 460, speed: 60, dmg: 18, r: 19, xp: 22, ai: 'r6cannon', kbRes: 0.7 });                // 蓄力後射出貫穿整條直線的聲波砲
+E('r6engine', { name: '颶風引擎', hp: 780, speed: 40, dmg: 16, r: 22, xp: 26, ai: 'r6engine', kbRes: 1 });                   // 周圍持續強風推開玩家，並吐出紙飛機
+// 首領
+E('r6tv', { name: '插播', hp: 42000, speed: 60, dmg: 52, r: 52, xp: 2000, ai: 'boss_r6tv', kbRes: 1, boss: true, aura: '#7fe8ff', fxc: 4 });
+E('r6anchor', { name: '主播', hp: 41000, speed: 62, dmg: 54, r: 48, xp: 2100, ai: 'boss_r6anchor', kbRes: 1, boss: true, aura: '#bff4ff', fxc: 4 });
+E('r6weather', { name: '氣象官', hp: 47000, speed: 60, dmg: 56, r: 54, xp: 2400, ai: 'boss_r6weather', kbRes: 1, boss: true, aura: '#9fe7ff', fxc: 4 });

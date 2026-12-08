@@ -140,6 +140,7 @@ export function updatePlayer(W, p, dt) {
   if (p.gildImm > 0) p.gildImm -= dt;
   if (p.gildS > 0) p.gildS -= dt;
   if (p.gildN && !p.buffs.r5gild) p.gildN = 0;      // 鍍金褪掉
+  if (p.windN && !p.buffs.r6wind) p.windN = 0;      // 風蝕消失
   if (p.es && p.es.fx.length) gearTick(W, p);      // 裝備的定時特效
   if (p.burnT > 0) { p.burnT -= dt; if (p.burnT <= 0) p.toxN = 0; if (p.hp > 1) { p.hp = Math.max(1, p.hp - p.burn * dt); p.hurt = Math.max(p.hurt, 0.05); } }      // 燃燒 / 中毒：不會直接致死
   p.invuln -= dt; p.hurt -= dt; if (p.stealth > 0) p.stealth -= dt;

@@ -6,9 +6,9 @@ import { buffBits, bHaste } from '../sim/player.js';
 import { SKINS } from '../sim/const.js';
 import { EL_IDS } from '../data/gear.js';
 
-export const PROTO = 24;
+export const PROTO = 25;
 const STATES = ['play', 'levelup', 'won', 'lost'];
-const PF = ['id', 'x', 'y', 'face', 'aim', 'hp', 'maxHp', 'shield', 'fl', 'rev', 'atkN', 'atkA', 'cdP', 'ult', 'buffs', 'jz', 'ack', 'castN', 'spd', 'skin', 'set', 'sx', 'ch', 'cos', 'pl', 'gd', 'as'];
+const PF = ['id', 'x', 'y', 'face', 'aim', 'hp', 'maxHp', 'shield', 'fl', 'rev', 'atkN', 'atkA', 'cdP', 'ult', 'buffs', 'jz', 'ack', 'castN', 'spd', 'skin', 'set', 'sx', 'ch', 'cos', 'pl', 'gd', 'as', 'wn'];
 
 export function snapOf(W) {
   const s = {
@@ -27,6 +27,7 @@ export function snapOf(W) {
       cdP: Math.max(0, Math.round(p.skillCd / (p.skill.cd * p.st.cd) * 100)), ult: Math.floor(p.ult / p.ultMax * 100),
       buffs: buffBits(p), jz: Math.round(p.jumpZ), ack: p.ack, castN: p.castN & 255, spd: Math.round(spd), skin: Math.max(0, SKINS.indexOf((p.weapons[0] && p.weapons[0].def.skin) || '')),
       set: p.gs && p.gs.set ? EL_IDS.indexOf(p.gs.set) + 1 : 0,
+      wn: p.buffs.r6wind ? p.windN | 0 : 0,      // 風蝕層數
       gd: p.gildS > 0 ? 6 : p.buffs.r5gild ? p.gildN : 0,      // 鍍金層數（6 = 變成金像）
       as: p.assetMax ? p.assets | 0 : -1,      // 董事長的資產層數（-1 = 沒有資產機制）
       pl: p.buffs.r4pull ? [Math.round(p.plx || 0), Math.round(p.ply || 0)] : 0,      // 被拖動的速度（客戶端一起預測）
@@ -78,12 +79,12 @@ export function encode(s, events) {
     w.u16(e.id); w.u8(e.d); w.u16(q8(e.x)); w.u16(q8(e.y)); w.u8(e.fl); w.u8(m);
     if (m & 1) w.u8(hp); if (m & 2) w.u8(e.st); if (m & 4) w.u8(e.sx);
   }
-  // 技能範圍效果：固定 13 bytes，角度 / 長寬 / aux 有值才送
+  // 技能範圍效果：固定 14 bytes（種類用 2 bytes：特效種類超過 255 種），角度 / 長寬 / aux 有值才送
   w.u16(s.z.length);
   for (const z of s.z) {
     const a = Math.round((z.a || 0) * 100), len = Math.round(z.len || 0), wd = Math.round(z.w || 0), aux = z.aux | 0;
     const f = (z.on ? 1 : 0) | (a ? 2 : 0) | (len || wd ? 4 : 0) | (aux ? 8 : 0);
-    w.u16(z.id); w.u8(z.k); w.i16(z.x); w.i16(z.y); w.u16(z.r); w.u8(Math.round(z.p * 100)); w.u8(Math.round(z.dp * 100)); w.u8(f);
+    w.u16(z.id); w.u16(z.k); w.i16(z.x); w.i16(z.y); w.u16(z.r); w.u8(Math.round(z.p * 100)); w.u8(Math.round(z.dp * 100)); w.u8(f);
     if (f & 2) w.i16(a); if (f & 4) { w.u16(len); w.u16(wd); } if (f & 8) w.u16(aux);
   }
   w.u16(s.pr.length);
@@ -108,8 +109,8 @@ export function decode(buf) {
   }
   n = dv.getUint16(o, true); o += 2; s.z = [];
   for (let i = 0; i < n; i++) {
-    const z = { id: dv.getUint16(o, true), k: dv.getUint8(o + 2), x: dv.getInt16(o + 3, true), y: dv.getInt16(o + 5, true), r: dv.getUint16(o + 7, true), p: dv.getUint8(o + 9) / 100, dp: dv.getUint8(o + 10) / 100, on: 0, a: 0, len: 0, w: 0, aux: 0 }, f = dv.getUint8(o + 11);
-    o += 12; z.on = f & 1;
+    const z = { id: dv.getUint16(o, true), k: dv.getUint16(o + 2, true), x: dv.getInt16(o + 4, true), y: dv.getInt16(o + 6, true), r: dv.getUint16(o + 8, true), p: dv.getUint8(o + 10) / 100, dp: dv.getUint8(o + 11) / 100, on: 0, a: 0, len: 0, w: 0, aux: 0 }, f = dv.getUint8(o + 12);
+    o += 13; z.on = f & 1;
     if (f & 2) { z.a = dv.getInt16(o, true) / 100; o += 2; } if (f & 4) { z.len = dv.getUint16(o, true); z.w = dv.getUint16(o + 2, true); o += 4; } if (f & 8) { z.aux = dv.getUint16(o, true); o += 2; }
     s.z.push(z);
   }

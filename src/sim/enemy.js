@@ -51,7 +51,7 @@ export function updateEnemy(W, e, dt) {
     e.stk = (e.stk || 0) + dt;
     if (e.sx0 === undefined) { e.sx0 = e.x; e.sy0 = e.y; }
     if (e.stk > 2) {
-      if (e.st === 0 && !e.ai.hold && Math.hypot(e.x - e.sx0, e.y - e.sy0) < 14 && Math.hypot(e.tgt.x - e.x, e.tgt.y - e.y) > 260) {
+      if (e.st === 0 && !(e.ai.hold > 0) && Math.hypot(e.x - e.sx0, e.y - e.sy0) < 14 && Math.hypot(e.tgt.x - e.x, e.tgt.y - e.y) > 260) {
         for (let k = 0; k < 10; k++) { const a = W.rng.range(0, TAU), x = e.tgt.x + Math.cos(a) * 300, y = e.tgt.y + Math.sin(a) * 300; if (!solidAt(L, x, y) && !solidAt(L, x + e.r * 0.6, y) && !solidAt(L, x - e.r * 0.6, y)) { W.emit('sp', e.x | 0, e.y | 0, e.r | 0); e.x = x; e.y = y; e.spawnT = 0.6; W.emit('sp', x | 0, y | 0, e.r | 0); break; } }
       }
       e.stk = 0; e.sx0 = e.x; e.sy0 = e.y;
@@ -1839,6 +1839,306 @@ const AI = {
       const n = ph === 1 ? 3 : 5; for (let i = 0; i < n; i++) shootAt(W, e, 'b_vault', pa + (i - (n - 1) / 2) * 0.3, 290, e.dmg * 0.8, { r: 24, life: 3 });
     } else { W.emit('t', e.x | 0, (e.y - e.r * 3) | 0, '叫保全！', 3); summon(W, e, 'r5vip', ai.n, 200); summon(W, e, 'r5vip', ai.n + 2, 200); summon(W, e, ph >= 2 ? 'r5sniper' : 'r5butler', ai.n + 4, 260); for (let i = 0; i < 4; i++) summon(W, e, 'r5drone', i * 1.5, 120); }
   },
+  // ───── 區域六：訊號高塔 ─────
+  // 喇叭蟲：靠近後停下來，朝前方吹出扇形聲波（擊退＋風蝕）
+  r6horn(W, e, dt, sp) {
+    if (!e.tgt) return wander(W, e, dt, sp);
+    const ai = e.ai, p = e.tgt;
+    if (e.st === 1) { ai.w -= dt; if (ai.w <= 0) e.st = 0; return; }
+    const d = seek(W, e, dt, sp, p.x, p.y);
+    ai.cd = (ai.cd === undefined ? W.rng.range(1, 3) : ai.cd) - dt;
+    if (ai.cd > 0 || d > 240) return;
+    ai.cd = W.rng.range(3.6, 4.6); e.st = 1; ai.w = 1.25;
+    sonicCone(W, e.x, e.y - 6, Math.atan2(p.y - e.y, p.x - e.x), 230, 1.0, 0.75, e.dmg * 1.2, 520);
+  },
+  // 訊號無人機：成群飛；附近有另一台沒配對的無人機就拉出一條訊號線，碰到會受傷
+  r6drone(W, e, dt, sp) {
+    AI.swarm(W, e, dt, sp);
+    const ai = e.ai, o = ai.mate;
+    if (o && (o.dead || Math.hypot(o.x - e.x, o.y - e.y) > 320)) { ai.mate = null; if (o.ai.mate === e) o.ai.mate = null; }
+    if (ai.mate) return;
+    ai.look = (ai.look === undefined ? W.rng.range(0, 1) : ai.look) - dt;
+    if (ai.look > 0) return;
+    ai.look = 0.7;
+    let best = null, bd = 260;
+    W.hash.query(e.x, e.y, 260, (q) => { if (q !== e && !q.dead && q.def.ai === 'r6drone' && !q.ai.mate) { const dd = Math.hypot(q.x - e.x, q.y - e.y); if (dd > 60 && dd < bd) { bd = dd; best = q; } } });
+    if (!best || W.zones.length > 250) return;
+    ai.mate = best; best.ai.mate = e;
+    const m = best;
+    W.addZone({ kind: 'bx6_link', team: 1, x: e.x, y: e.y, a: 0, len: 1, w: 12, delay: 0.7, dur: 1e6, tick: 0.35, dmg: e.dmg * 0.8, pHit: 'wind', aux: 4,
+      upd(W2, z, dt2) {
+        if (e.dead || m.dead || e.ai.mate !== m) { z.dead = true; return; }
+        z.x = e.x; z.y = e.y - 16; const dx = m.x - e.x, dy = m.y - e.y; z.a = Math.atan2(dy, dx); z.len = Math.hypot(dx, dy);
+        if (z.t < z.delay) return;
+        z.tk -= dt2; if (z.tk <= 0) { z.tk += z.tick; W2.zoneTick(z); }
+      } });
+  },
+  // 天線兵：靠近後在地上插一根天線（8 秒），天線周圍的怪加速
+  r6ant(W, e, dt, sp) {
+    if (!e.tgt) return wander(W, e, dt, sp);
+    const ai = e.ai, p = e.tgt;
+    if (e.st === 1) { ai.w -= dt; if (ai.w <= 0) { e.st = 0; antenna(W, e.x + e.face * 24, e.y + 4, 8); } return; }
+    const d = seek(W, e, dt, sp, p.x, p.y);
+    ai.cd = (ai.cd === undefined ? W.rng.range(2, 5) : ai.cd) - dt;
+    if (ai.cd > 0 || d > 420) return;
+    ai.cd = 9; e.st = 1; ai.w = 0.7;
+  },
+  // 氣象氣球：慢慢飄過來，貼近時鼓起來、爆開颳起一陣風（打不到就把人吹走）
+  r6balloon(W, e, dt, sp) {
+    if (!e.tgt) return wander(W, e, dt, sp);
+    const ai = e.ai, p = e.tgt;
+    if (e.st === 1) { ai.w -= dt; if (ai.w <= 0) { gustBurst(W, e.x, e.y, 135, e.dmg * 1.6, 460); W.killEnemy(e, null, true); } return; }
+    const d = seek(W, e, dt, sp, p.x, p.y);
+    if (W.wind && W.wind.st === 2) { e.x += W.wind.vx * 0.6 * dt; e.y += W.wind.vy * 0.6 * dt; }
+    if (d < 85) { e.st = 1; ai.w = 0.75; W.addZone({ kind: 'bx_warn', team: 1, x: e.x, y: e.y, r: 135, delay: 99, dur: 0.75, tick: 9, dmg: 0, aux: 4, follow: e }); }
+  },
+  // 纜車吊籃：對準後沿直線高速滑過去，撞到擊退；撞牆或滑完停一下
+  r6cable(W, e, dt, sp) {
+    if (!e.tgt) return wander(W, e, dt, sp);
+    const ai = e.ai, p = e.tgt;
+    if (e.st === 2) {
+      const hit = moveBody(W.L, e, ai.vx * dt, ai.vy * dt, e.r * 0.6); ai.w -= dt;
+      for (const q of W.alive()) if (!(q.cabT > W.time) && Math.hypot(q.x - e.x, q.y - e.y) < e.r + 22) { q.cabT = W.time + 0.6; W.damagePlayer(q, e.dmg * 1.3, e); W.playerDebuff(q, 'shove', ai.vx * 1.2, ai.vy * 1.2); }
+      if (ai.w <= 0 || hit) { e.st = 3; ai.w = 0.8; if (hit) W.emit('sh', 2); }
+      return;
+    }
+    if (e.st === 1) { ai.w -= dt; if (ai.w <= 0) { e.st = 2; ai.w = 1.1; } return; }
+    if (e.st === 3) { ai.w -= dt; if (ai.w <= 0) e.st = 0; return; }
+    const d = seek(W, e, dt, sp, p.x, p.y);
+    ai.cd = (ai.cd === undefined ? W.rng.range(1, 3) : ai.cd) - dt;
+    if (ai.cd > 0 || d > 470) return;
+    ai.cd = W.rng.range(3, 4); e.st = 1; ai.w = 0.75;
+    const a = Math.atan2(p.y - e.y, p.x - e.x); ai.vx = Math.cos(a) * 480; ai.vy = Math.sin(a) * 480; e.face = ai.vx > 0 ? 1 : -1;
+    W.addZone({ kind: 'bx_dash', team: 1, x: e.x, y: e.y, a, len: 530, w: e.r * 2.4, delay: 99, dur: 0.8, tick: 9, dmg: 0, aux: 4 });
+  },
+  // 雜訊鳥群：繞著目標盤旋，冷卻到了就俯衝一下（每隻的冷卻錯開，看起來像輪流）
+  r6bird(W, e, dt, sp) {
+    if (!e.tgt) return wander(W, e, dt, sp);
+    const ai = e.ai, p = e.tgt;
+    if (e.st === 2) { e.x += ai.vx * dt; e.y += ai.vy * dt; e.face = ai.vx > 0 ? 1 : -1; ai.w -= dt; if (ai.w <= 0) e.st = 0; return; }
+    if (e.st === 1) { ai.w -= dt; if (ai.w <= 0) { e.st = 2; ai.w = 0.5; const a = Math.atan2(p.y - e.y, p.x - e.x); ai.vx = Math.cos(a) * 470; ai.vy = Math.sin(a) * 470; } return; }
+    ai.o = (ai.o === undefined ? W.rng.range(0, TAU) : ai.o) + dt * 1.5;
+    seek(W, e, dt, sp, p.x + Math.cos(ai.o) * 190, p.y + Math.sin(ai.o) * 150);
+    ai.cd = (ai.cd === undefined ? W.rng.range(1.5, 5) : ai.cd) - dt;
+    if (ai.cd <= 0 && Math.hypot(p.x - e.x, p.y - e.y) < 330) { ai.cd = W.rng.range(3.5, 5.5); e.st = 1; ai.w = 0.35; }
+  },
+  // 風箏鬼：被風吹著亂飄（大致朝目標），線纏到會緩速（touchHit: kite）
+  r6kite(W, e, dt, sp) {
+    if (!e.tgt) return wander(W, e, dt, sp);
+    const p = e.tgt, w = e.t * 1.7 + e.id;
+    seek(W, e, dt, sp, p.x + Math.sin(w) * 140 + Math.sin(w * 2.3) * 60, p.y + Math.cos(w * 1.3) * 110);
+    if (W.wind && W.wind.st === 2) { e.x += W.wind.vx * 0.8 * dt; e.y += W.wind.vy * 0.8 * dt; }
+  },
+  // 迴音蝙蝠：平常半透明（renderer：def.ghost）；發出聲波時現形，周圍一圈受傷
+  r6bat(W, e, dt, sp) {
+    if (!e.tgt) return wander(W, e, dt, sp);
+    const ai = e.ai, p = e.tgt;
+    if (e.st === 1) { ai.w -= dt; if (ai.w <= 0) e.st = 0; return; }
+    AI.swarm(W, e, dt, sp);
+    ai.cd = (ai.cd === undefined ? W.rng.range(1.5, 4) : ai.cd) - dt;
+    if (ai.cd > 0 || Math.hypot(p.x - e.x, p.y - e.y) > 230) return;
+    ai.cd = W.rng.range(4, 5.5); e.st = 1; ai.w = 1.0;
+    W.addZone({ kind: 'bx6_ring', team: 1, x: e.x, y: e.y, r: 140, w: 0, delay: 0.55, dur: 0.85, tick: 9, dmg: e.dmg * 1.2, once: true, pHit: 'wind', aux: 4, follow: e });
+  },
+  // 紙飛機群：選一個方向（大致朝目標）直線飛一段，再重新瞄準
+  r6plane(W, e, dt, sp) {
+    const ai = e.ai, p = e.tgt;
+    ai.w = (ai.w || 0) - dt;
+    if (ai.w <= 0) { ai.w = W.rng.range(1.8, 2.6); const a = p ? Math.atan2(p.y - e.y, p.x - e.x) + W.rng.range(-0.15, 0.15) : W.rng.range(0, TAU); ai.vx = Math.cos(a) * sp * 1.7; ai.vy = Math.sin(a) * sp * 1.7; }
+    e.x = Math.max(40, Math.min(W.L.pxW - 40, e.x + ai.vx * dt)); e.y = Math.max(40, Math.min(W.L.pxH - 40, e.y + ai.vy * dt)); e.face = ai.vx > 0 ? 1 : -1;
+  },
+  // 小旋風：慢慢靠近，把附近的玩家往中心捲
+  r6twist(W, e, dt, sp) {
+    if (!e.tgt) return wander(W, e, dt, sp);
+    seek(W, e, dt, sp, e.tgt.x, e.tgt.y);
+    e.ai.pk = (e.ai.pk || 0) - dt; if (e.ai.pk > 0) return; e.ai.pk = 0.1;
+    for (const q of W.alive()) { const dx = e.x - q.x, dy = e.y - q.y, d = Math.hypot(dx, dy) || 1; if (d < 170 && d > e.r + 8) W.playerDebuff(q, 'pull', dx / d * 75, dy / d * 75); }
+  },
+  // 指揮台主任（精英）：保持距離；輪流「廣播」（周圍的怪攻擊力 +30%，6 秒）和放出聲波環
+  r6director(W, e, dt, sp) {
+    if (!e.tgt) return wander(W, e, dt, sp);
+    const ai = e.ai, p = e.tgt;
+    if (e.st === 1) { ai.w -= dt; if (ai.w <= 0) e.st = 0; return; }
+    strafe(W, e, dt, sp, p, 220, 360);
+    ai.cd = (ai.cd === undefined ? 2 : ai.cd) - dt;
+    if (ai.cd > 0) return;
+    ai.cd = 3.8; ai.n = (ai.n || 0) + 1; e.st = 1; ai.w = 0.7;
+    if (ai.n % 2) { W.emit('t', e.x | 0, (e.y - e.r * 3) | 0, '現在插播一則消息！', 1); broadcast(W, e, 340, 6, 1.3); }
+    else { W.emit('t', e.x | 0, (e.y - e.r * 3) | 0, '請市民保持安靜。', 1); sonicRing(W, e.x, e.y, 460, 250, e.dmg * 0.9, {}); }
+  },
+  // 聲波砲手（精英）：保持距離；蓄力 1.1 秒後射出貫穿整條直線的聲波砲
+  r6cannon(W, e, dt, sp) {
+    if (!e.tgt) return wander(W, e, dt, sp);
+    const ai = e.ai, p = e.tgt;
+    if (e.st === 1) { ai.w -= dt; if (ai.w <= 0) e.st = 0; return; }
+    strafe(W, e, dt, sp, p, 260, 420);
+    ai.cd = (ai.cd === undefined ? 2.5 : ai.cd) - dt;
+    if (ai.cd > 0) return;
+    ai.cd = 3.8; e.st = 1; ai.w = 1.5;
+    W.emit('t', e.x | 0, (e.y - e.r * 3) | 0, '音量全開！', 1);
+    sonicBeam(W, e.x, e.y - e.r * 0.5, Math.atan2(p.y - e.y, p.x - e.x), 1200, 64, 1.1, e.dmg * 1.3);
+  },
+  // 颶風引擎（精英）：周圍持續強風把玩家推開；每隔一陣子朝目標吐出一排紙飛機
+  r6engine(W, e, dt, sp) {
+    if (!e.tgt) return wander(W, e, dt, sp);
+    const ai = e.ai, p = e.tgt;
+    if (!ai.wz) ai.wz = W.addZone({ kind: 'bx6_fan', team: 0, x: e.x, y: e.y, r: 300, dur: 1e6, aux: 4, upd(W2, z) { if (e.dead) { z.dead = true; return; } z.x = e.x; z.y = e.y; } });
+    seek(W, e, dt, sp, p.x, p.y);
+    ai.pk = (ai.pk || 0) - dt;
+    if (ai.pk <= 0) { ai.pk = 0.1; for (const q of W.alive()) { const dx = q.x - e.x, dy = q.y - e.y, d = Math.hypot(dx, dy) || 1; if (d < 300) W.playerDebuff(q, 'pull', dx / d * 110, dy / d * 110); } }
+    ai.cd = (ai.cd === undefined ? 2 : ai.cd) - dt;
+    if (ai.cd > 0) return;
+    ai.cd = 4.2;
+    W.emit('t', e.x | 0, (e.y - e.r * 3) | 0, '紙飛機發射！', 1);
+    const a = Math.atan2(p.y - e.y, p.x - e.x);
+    for (let i = 0; i < 5; i++) {
+      if (W.enemies.length >= 280) break;
+      const b = a + (i - 2) * 0.22, x = e.x + Math.cos(b) * (e.r + 16), y = e.y + Math.sin(b) * (e.r + 16);
+      const o = spawnEnemy(W, 'r6plane', x, y, { zone: e.zone, noDrop: true }); o.spawnT = 0; o.ai.w = 2.2; o.ai.vx = Math.cos(b) * 300; o.ai.vy = Math.sin(b) * 300;
+    }
+  },
+  // ── 首領：插播（天線森林）──
+  //   每 18 秒（半血後 13 秒）切換頻道：新聞台（跑馬燈字幕彈幕）、氣象台（龍捲風、陣風加落雷）、購物台（丟商品、限時搶購叫小怪）。換台時畫面出現雜訊
+  boss_r6tv(W, e, dt, sp) {
+    const ai = e.ai, p2 = e.hp < e.maxHp * 0.5;
+    if (!e.tgt) return;
+    const p = e.tgt, d = Math.hypot(p.x - e.x, p.y - e.y) || 1;
+    runQ(ai, dt);
+    if (ai.ch === undefined) { ai.ch = 0; ai.chT = 16; }
+    if (p2 && !ai.p2) { ai.p2 = 1; ai.chT = 0.1; W.emit('bn', '訊號干擾', 'SIGNAL LOST', 3); W.emit('sh', 12); ringShot(W, e, 'b6_txt', 18, 220, e.dmg * 0.4, 0, 'wind'); }
+    ai.chT -= dt;
+    if (ai.chT <= 0) {                                    // 切換頻道
+      ai.ch = (ai.ch + 1) % 3; ai.chT = p2 ? 13 : 18; ai.hold = 1.1; ai.cd = Math.max(ai.cd || 0, 1.4);
+      const nm = [['新聞台', 'CH.1 NEWS'], ['氣象台', 'CH.2 WEATHER'], ['購物台', 'CH.3 SHOPPING']][ai.ch];
+      W.emit('bn', nm[0], nm[1], 3); W.emit('sh', 6);
+      fxZone(W, 'bx6_static', e.x, e.y - e.r, 260, 1.0, { aux: 4 });
+      for (const q of W.alive()) fxZone(W, 'bx6_static', q.x, q.y - 30, 150, 0.7, { aux: 4 });
+    }
+    if (dashStep(W, e, dt, 1050, () => { W.emit('sh', 7); bwarn(W, e.x, e.y, 170, 0.01, e.dmg * 1.1, 4, 7); ringShot(W, e, 'b6_txt', p2 ? 14 : 10, 220, e.dmg * 0.4, ai.n * 0.2, 'wind'); })) return;
+    if (ai.hold > 0) { ai.hold -= dt; return; }
+    if (d > 340) seek(W, e, dt, sp, p.x, p.y); else if (d < 170) moveBody(W.L, e, (e.x - p.x) / d * sp * 0.5 * dt, (e.y - p.y) / d * sp * 0.5 * dt, e.r * 0.6);
+    e.face = p.x > e.x ? 1 : -1;
+    ai.cd = (ai.cd === undefined ? 2.2 : ai.cd) - dt;
+    if (ai.cd > 0) return;
+    ai.cd = p2 ? 2.8 : 3.3; ai.n = (ai.n || 0) + 1;
+    const m = ai.n % 3;
+    if (m === 0) { W.emit('t', e.x | 0, (e.y - e.r * 3) | 0, '廣告時間！', 3); startDash(W, e, 0.75); return; }
+    if (ai.ch === 0) {                                    // 新聞台
+      if (m === 1) {                                     // 跑馬燈：一排一排的字幕從畫面兩側滑過來，排與排之間可以鑽
+        W.emit('t', e.x | 0, (e.y - e.r * 3) | 0, '最新消息——', 3);
+        for (let k = 0; k < (p2 ? 3 : 2); k++) ai.q.push({ t: k ? 1.1 : 0.2, fn: () => { for (const q of W.alive()) ticker(W, e, q, k, e.dmg * 0.55); } });
+      } else {                                            // 頭條：扇形的字幕彈
+        W.emit('t', e.x | 0, (e.y - e.r * 3) | 0, '頭條新聞！', 3);
+        for (let k = 0; k < (p2 ? 4 : 3); k++) ai.q.push({ t: k ? 0.35 : 0.1, fn: () => { const a = Math.atan2(p.y - e.y, p.x - e.x); for (let i = -3; i <= 3; i++) shootAt(W, e, 'b6_txt', a + i * 0.17 + (k % 2) * 0.085, 280, e.dmg * 0.42, { r: 12, life: 3.5, pHit: 'wind' }); } });
+      }
+    } else if (ai.ch === 1) {                             // 氣象台
+      if (m === 1) { W.emit('t', e.x | 0, (e.y - e.r * 3) | 0, '強烈颱風來襲！', 3); for (let i = 0; i < (p2 ? 3 : 2); i++) { const a = W.rng.range(0, TAU); tornado(W, p.x + Math.cos(a) * 320, p.y + Math.sin(a) * 320, 8, e.dmg * 0.5, 1); } }
+      else {
+        W.emit('t', e.x | 0, (e.y - e.r * 3) | 0, '午後雷陣雨。', 3);
+        if (!W.wind) W.startGust(Math.atan2(p.y - e.y, p.x - e.x) + W.rng.range(-0.8, 0.8), 1.4, 3.5, 1.3);
+        for (let k = 0; k < (p2 ? 4 : 3); k++) ai.q.push({ t: k ? 0.5 : 0.2, fn: () => { for (const q of W.alive()) bolt(W, q.x + W.rng.range(-60, 60), q.y + W.rng.range(-60, 60), 80, 1.0, e.dmg * 1.1); } });
+      }
+    } else {                                              // 購物台
+      if (m === 1) {
+        W.emit('t', e.x | 0, (e.y - e.r * 3) | 0, '現在下單，馬上送到！', 3);
+        for (let k = 0; k < (p2 ? 4 : 3); k++) ai.q.push({ t: k ? 0.4 : 0, fn: () => { for (const q of W.alive()) boxDrop(W, q.x + W.rng.range(-150, 150), q.y + W.rng.range(-150, 150), 80, 1.0, e.dmg * 1.15); boxDrop(W, e.x + W.rng.range(-420, 420), e.y + W.rng.range(-320, 320), 80, 1.0, e.dmg * 1.15); } });
+      } else { W.emit('t', e.x | 0, (e.y - e.r * 3) | 0, '限時搶購，數量有限！', 3); for (let i = 0; i < 5; i++) summon(W, e, 'r6plane', i * 1.25, 120); summon(W, e, p2 ? 'r6cable' : 'r6horn', ai.n, 220); summon(W, e, 'r6horn', ai.n + 3, 220); }
+    }
+  },
+  // ── 首領：主播（廣播電台）──
+  //   聲波環（一圈一圈往外擴，留一個缺口）、甩麥克風線（被纏到會被拉過去，接著重踩）、唱段「音量漸強」（全場傷害一秒比一秒痛，打夠傷害才會被打斷）
+  boss_r6anchor(W, e, dt, sp) {
+    const ai = e.ai, p2 = e.hp < e.maxHp * 0.5;
+    if (!e.tgt) return;
+    const p = e.tgt, d = Math.hypot(p.x - e.x, p.y - e.y) || 1;
+    runQ(ai, dt);
+    if (p2 && !ai.p2) { ai.p2 = 1; ai.cd = 1.6; W.emit('bn', '安可', 'ENCORE', 3); W.emit('sh', 10); for (let k = 0; k < 3; k++) ai.q.push({ t: k ? 0.5 : 0, fn: () => sonicRing(W, e.x, e.y, 900, 300, e.dmg * 0.8, { gap: W.rng.range(0, TAU) }) }); }
+    if (ai.hook > 0) {                                    // 被麥克風線纏到的人往她身邊拉
+      ai.hook -= dt;
+      for (const q of ai.hooked) { if (q.down || q.gone) continue; const dx = e.x - q.x, dy = e.y - q.y, dd = Math.hypot(dx, dy) || 1; if (dd > e.r + 50) W.playerDebuff(q, 'pull', dx / dd * 560, dy / dd * 560); }
+      if (ai.hook <= 0) bwarn(W, e.x, e.y, 200, 0.7, e.dmg * 1.4, 4, 9);
+      return;
+    }
+    if (ai.song > 0) {                                    // 唱段：站著不動，一秒比一秒大聲
+      ai.song -= dt; ai.sv += dt;
+      if (ai.songHp - e.hp >= e.maxHp * 0.01) {           // 打斷：唱段中受到 1% 最大生命的傷害
+        ai.song = 0; e.stunT = 2.5; W.emit('bn', '打斷了！', 'INTERRUPTED', 0); W.emit('sh', 8); if (ai.sz) ai.sz.dead = true; ai.cd = 3; return;
+      }
+      ai.stk = (ai.stk || 0) - dt;
+      if (ai.stk <= 0) { ai.stk = 1; const k = Math.floor(ai.sv); if (ai.sz) ai.sz.aux = 4 + Math.min(7, k) * 8; for (const q of W.alive()) { W.damagePlayer(q, e.dmg * 0.1 * (1 + 0.35 * k)); W.playerDebuff(q, 'wind'); } W.emit('sh', 2 + k); }
+      if (ai.song <= 0) { if (ai.sz) ai.sz.dead = true; W.emit('bn', '高音！', 'FORTISSIMO', 3); W.emit('sh', 14); sonicRing(W, e.x, e.y, 1100, 420, e.dmg * 1.5, {}); ai.cd = 2.6; }
+      return;
+    }
+    if (dashStep(W, e, dt, 1000, () => { W.emit('sh', 6); sonicRing(W, e.x, e.y, 360, 300, e.dmg * 0.9, {}); })) return;
+    if (ai.hold > 0) { ai.hold -= dt; return; }
+    if (d > 330) seek(W, e, dt, sp, p.x, p.y); else if (d < 190) moveBody(W.L, e, (e.x - p.x) / d * sp * 0.55 * dt, (e.y - p.y) / d * sp * 0.55 * dt, e.r * 0.6);
+    e.face = p.x > e.x ? 1 : -1;
+    ai.cd = (ai.cd === undefined ? 2.4 : ai.cd) - dt;
+    if (ai.cd > 0) return;
+    ai.cd = p2 ? 2.8 : 3.3; ai.n = (ai.n || 0) + 1;
+    const m = ai.n % (p2 ? 4 : 5);
+    if (m === 1) {                                        // 聲波環：三圈，每圈的缺口方向不同
+      W.emit('t', e.x | 0, (e.y - e.r * 3) | 0, '啦——', 3); ai.hold = 0.8;
+      for (let k = 0; k < (p2 ? 4 : 3); k++) ai.q.push({ t: k ? 0.6 : 0.1, fn: () => sonicRing(W, e.x, e.y, 900, 280, e.dmg * 0.9, { gap: W.rng.range(0, TAU) }) });
+    } else if (m === 2) {                                 // 甩麥克風線：沿一條線預警，線上的人會被拉過去
+      W.emit('t', e.x | 0, (e.y - e.r * 3) | 0, '過來聽清楚。', 3); ai.hold = 1.0;
+      for (const q of (p2 ? W.alive() : [p])) {
+        const a = Math.atan2(q.y - e.y, q.x - e.x), x0 = e.x, y0 = e.y;
+        W.addZone({ kind: 'bx6_cord', team: 1, x: x0, y: y0, a, len: 620, w: 44, delay: 0.85, dur: 1.2, tick: 9, dmg: 0, aux: 4,
+          upd(W2, z) {
+            if (z.started || z.t < z.delay) return; z.started = true;
+            const ca = Math.cos(a), sa = Math.sin(a), got = [];
+            for (const o of W2.alive()) { const dx = o.x - x0, dy = o.y - y0, t = dx * ca + dy * sa; if (t > 0 && t < 640 && Math.abs(-dx * sa + dy * ca) < 36) got.push(o); }
+            if (got.length) { for (const o of got) { W2.damagePlayer(o, e.dmg * 0.6); W2.emit('t', o.x | 0, (o.y - 60) | 0, '被麥克風線纏住！', 3); } ai.hooked = got; ai.hook = 0.45; }
+          } });
+      }
+    } else if (m === 3) {
+      if (ai.n % 2) { W.emit('t', e.x | 0, (e.y - e.r * 3) | 0, '前排的觀眾，起立！', 3); startDash(W, e, 0.7); }
+      else { W.emit('t', e.x | 0, (e.y - e.r * 3) | 0, '和聲，進來。', 3); for (let i = 0; i < 3; i++) summon(W, e, 'r6bat', i * 2.1 + ai.n, 180); summon(W, e, p2 ? 'r6cannon' : 'r6horn', ai.n, 240); summon(W, e, 'r6horn', ai.n + 2.5, 240); }
+    } else if (p2 ? m === 0 : m === 4) {                 // 唱段（第一階段每 5 招一次，半血後每 4 招一次）
+      W.emit('bn', '音量漸強', 'CRESCENDO', 3); W.emit('t', e.x | 0, (e.y - e.r * 3) | 0, '打斷她的唱段！', 0);
+      ai.song = 7; ai.sv = 0; ai.stk = 1; ai.songHp = e.hp;
+      ai.sz = W.addZone({ kind: 'bx6_song', team: 0, x: e.x, y: e.y, r: 200, dur: 7.2, aux: 4, follow: e, upd() {} });
+    } else { W.emit('t', e.x | 0, (e.y - e.r * 3) | 0, '頻率對準。', 3); for (const q of W.alive()) sonicBeam(W, e.x, e.y - e.r * 0.5, Math.atan2(q.y - e.y, q.x - e.x), 1100, 70, 1.0, e.dmg * 1.2); }
+  },
+  // ── 首領：氣象官（風暴尖塔，三階段）──
+  //   改變全場風向（陣風）、召喚龍捲風、雷雲落雷、風向儀橫掃（大扇形把人吹飛）
+  //   第二階段（60%）：風一直吹、招式加量、叫颶風引擎；第三階段（30%）：尖塔斷裂，戰場變成在風中飄的碎片平台，站在平台外會一直受傷
+  boss_r6weather(W, e, dt, sp) {
+    const ai = e.ai, hpP = e.hp / e.maxHp, ph = hpP < 0.3 ? 3 : hpP < 0.6 ? 2 : 1;
+    if (!e.tgt) return;
+    const p = e.tgt, d = Math.hypot(p.x - e.x, p.y - e.y) || 1, pa = Math.atan2(p.y - e.y, p.x - e.x);
+    runQ(ai, dt);
+    if (ph !== (ai.ph || 1)) {
+      ai.ph = ph; ai.cd = 2.6; W.emit('sh', 14);
+      if (ph === 2) { W.emit('bn', '暴風警報', 'STORM WARNING', 3); W.emit('t', e.x | 0, (e.y - e.r * 3) | 0, '今天的風向，由我決定。', 3); if (!W.wind) W.startGust(pa + Math.PI, 1.5, 6, 1.4); summon(W, e, 'r6engine', ai.n | 0, 260); }
+      else { W.emit('bn', '尖塔斷裂', 'THE SPIRE BREAKS', 3); W.emit('t', e.x | 0, (e.y - e.r * 3) | 0, '那就一起掉下去吧。', 3); ai.hold = 2.5; shatter(W, e); }
+    }
+    if (ph >= 2) { ai.gt = (ai.gt || 0) - dt; if (ai.gt <= 0 && !W.wind) { ai.gt = ph === 3 ? 4 : 2.5; W.startGust(W.rng.int(0, 7) * Math.PI / 4, 1.5, ph === 3 ? 4 : 5.5, ph === 3 ? 1.1 : 1.4); } }
+    if (dashStep(W, e, dt, 1100, () => { W.emit('sh', 8); bwarn(W, e.x, e.y, 180, 0.01, e.dmg * 1.1, 4, 8); if (ai.chain > 0) { ai.chain--; startDash(W, e, 0.45); } })) return;
+    if (ai.hold > 0) { ai.hold -= dt; return; }
+    if (e.st === 1) { ai.w -= dt; if (ai.w <= 0) e.st = 0; return; }
+    if (d > 330) seek(W, e, dt, sp * (ph === 3 ? 1.2 : 1), p.x, p.y); else if (d < 180) moveBody(W.L, e, (e.x - p.x) / d * sp * 0.5 * dt, (e.y - p.y) / d * sp * 0.5 * dt, e.r * 0.6);
+    e.face = p.x > e.x ? 1 : -1;
+    ai.cd = (ai.cd === undefined ? 2.4 : ai.cd) - dt;
+    if (ai.cd > 0) return;
+    ai.cd = ph === 3 ? 2.7 : ph === 2 ? 3.0 : 3.4; ai.n = (ai.n || 0) + 1;
+    const m = ai.n % 5;
+    if (m === 1) {                                        // 雷雲落雷
+      W.emit('t', e.x | 0, (e.y - e.r * 3) | 0, '降雨機率：百分之百。', 3);
+      for (let k = 0; k < 2 + ph; k++) ai.q.push({ t: k ? 0.45 : 0.1, fn: () => { for (const q of W.alive()) bolt(W, q.x + W.rng.range(-70, 70), q.y + W.rng.range(-70, 70), 85, 1.0, e.dmg * 1.15); if (ph >= 2) bolt(W, e.x + W.rng.range(-420, 420), e.y + W.rng.range(-320, 320), 85, 1.0, e.dmg * 1.15); } });
+    } else if (m === 2) {                                 // 龍捲風
+      W.emit('t', e.x | 0, (e.y - e.r * 3) | 0, '颱風眼，就在這裡。', 3);
+      for (let i = 0; i < ph + 1; i++) { const a = pa + Math.PI + (i - ph / 2) * 0.9; tornado(W, e.x + Math.cos(a) * 140, e.y + Math.sin(a) * 140, 9, e.dmg * 0.5, 1); }
+    } else if (m === 3) {                                 // 風向儀橫掃：前方大扇形，把人吹飛
+      W.emit('t', e.x | 0, (e.y - e.r * 3) | 0, '風向：朝外。', 3); e.st = 1; ai.w = 1.3;
+      sonicCone(W, e.x, e.y, pa, 400, 1.7, 0.95, e.dmg * 1.3, 760, 'bx6_sweep');
+      if (ph >= 2) ai.q.push({ t: 0.9, fn: () => sonicCone(W, e.x, e.y, pa + Math.PI, 400, 1.7, 0.95, e.dmg * 1.3, 760, 'bx6_sweep') });
+    } else if (m === 4) {
+      if (ph === 1 && !W.wind) { W.emit('t', e.x | 0, (e.y - e.r * 3) | 0, '風向轉變。', 3); W.startGust(pa + W.rng.range(-1.2, 1.2), 1.5, 5, 1.4); for (let k = 0; k < 3; k++) ai.q.push({ t: 1.4 + k * 0.6, fn: () => ringShot(W, e, 'b6_wave', 12, 220, e.dmg * 0.4, k * 0.26, 'wind') }); }
+      else { ai.chain = ph === 3 ? 2 : 1; startDash(W, e, 0.7); W.emit('t', e.x | 0, (e.y - e.r * 3) | 0, '順風而行。', 3); }
+    } else { W.emit('t', e.x | 0, (e.y - e.r * 3) | 0, '把天空清乾淨。', 3); for (let i = 0; i < 4; i++) summon(W, e, 'r6kite', i * 1.5, 160); summon(W, e, ph >= 2 ? 'r6cannon' : 'r6balloon', ai.n, 240); if (ph === 1) summon(W, e, 'r6balloon', ai.n + 2, 240); }
+  },
 };
 
 // 沙蟲女王：潛入沙中，在某位玩家腳下預警後破土
@@ -2066,6 +2366,152 @@ function deal(W, e) {
       z.started = true; W2.emit('sh', 16); fxZone(W2, 'bx_glint', e.x, e.y, 700, 0.8);
       for (const p of W2.alive()) if (!safe.some(([x, y]) => Math.hypot(p.x - x, p.y - y) < 120)) { W2.damagePlayer(p, e.dmg * 2.0); W2.playerDebuff(p, 'gild'); W2.playerDebuff(p, 'gild'); }
     } });
+}
+// ── 區域六的共用招式 ──
+// 扇形聲波（a 方向、arc 張角）：預警後發動，打中的人受傷、往外推、疊風蝕。w 送張角 ×100 給客戶端畫
+function sonicCone(W, x, y, a, r, arc, delay, dmg, push, kind) {
+  return W.addZone({ kind: kind || 'bx6_cone', team: 1, x, y, r, a, w: Math.round(arc * 100), delay, dur: delay + 0.45, tick: 9, dmg: 0, aux: 4,
+    upd(W2, z) {
+      if (z.started || z.t < z.delay) return; z.started = true;
+      for (const p of W2.alive()) {
+        const dx = p.x - x, dy = p.y - y, d = Math.hypot(dx, dy) || 1;
+        if (d < r + 12 && Math.abs(angDiff(Math.atan2(dy, dx), a)) < arc / 2) { W2.damagePlayer(p, dmg); W2.playerDebuff(p, 'wind'); if (push) W2.playerDebuff(p, 'shove', dx / d * push, dy / d * push); }
+      }
+    } });
+}
+// 往外擴的聲波環（寬約 40）：每個人只會被同一圈打到一次；gap 方向留一個缺口
+function sonicRing(W, x, y, r1, spd, dmg, o) {
+  if (W.zones.length > 260) return null;
+  const hit = new Set();
+  return W.addZone({ kind: 'bx6_ring', team: 1, x, y, r: 30, w: 40, a: o.gap === undefined ? 0 : o.gap, len: o.gap === undefined ? 0 : 1, delay: 0, dur: r1 / spd, tick: 9, dmg: 0, aux: 4,
+    upd(W2, z) {
+      z.r = 30 + spd * z.t;
+      for (const p of W2.alive()) {
+        if (hit.has(p)) continue;
+        const dd = Math.hypot(p.x - x, p.y - y);
+        if (Math.abs(dd - z.r) < 24 && !(o.gap !== undefined && Math.abs(angDiff(Math.atan2(p.y - y, p.x - x), o.gap)) < 0.42)) { hit.add(p); W2.damagePlayer(p, dmg); W2.playerDebuff(p, 'wind'); }
+      }
+    } });
+}
+// 聲波砲：一整條直線（預警後發動）
+function sonicBeam(W, x, y, a, len, w, delay, dmg) {
+  if (W.zones.length > 260) return null;
+  return W.addZone({ kind: 'bx6_beam', team: 1, x, y, a, len, w, delay, dur: delay + 0.5, tick: 9, dmg, once: true, pHit: 'wind', aux: 4, onStart: (W2) => W2.emit('sh', 5) });
+}
+// 一陣爆風：周圍的人受傷並被往外吹
+function gustBurst(W, x, y, r, dmg, push) {
+  fxZone(W, 'bx6_burst', x, y, r, 0.5, { aux: 4 });
+  for (const p of W.alive()) { const dx = p.x - x, dy = p.y - y, d = Math.hypot(dx, dy) || 1; if (d < r + 12) { W.damagePlayer(p, dmg); W.playerDebuff(p, 'wind'); W.playerDebuff(p, 'shove', dx / d * push, dy / d * push); } }
+}
+// 天線兵插的天線：周圍的怪加速（8 秒）
+function antenna(W, x, y, dur) {
+  if (solidAt(W.L, x, y) || W.zones.length > 250) return;
+  W.addZone({ kind: 'bx6_ant', team: 0, x, y, r: 180, dur, upd(W2, z, dt) { z.cd = (z.cd || 0) - dt; if (z.cd > 0) return; z.cd = 0.5; W2.hash.query(x, y, 180, (o) => { if (!o.dead && !o.def.boss && !o.def.structure) o.hasteT = Math.max(o.hasteT || 0, 0.6); }); } });
+}
+// 指揮台主任的廣播：周圍的怪攻擊力 ×mul（最多 24 隻）；結束時還原
+function broadcast(W, e, r, dur, mul) {
+  const got = [];
+  W.hash.query(e.x, e.y, r, (o) => { if (o !== e && !o.dead && !o.def.boss && !o.r6amp && got.length < 24) { o.r6amp = 1; o.dmg *= mul; got.push(o); } });
+  W.addZone({ kind: 'bx6_cast', team: 0, x: e.x, y: e.y, r, dur: 0.9, aux: 4, upd() {} });
+  for (const o of got) fxZone(W, 'bx6_amp', o.x, o.y, o.r * 2, dur, { follow: o, aux: 4 });
+  W.addZone({ kind: 'e_warn', team: 0, x: e.x, y: e.y, r: 1, dur, delay: 99, upd() {}, onEnd: () => { for (const o of got) if (o.r6amp) { o.r6amp = 0; o.dmg /= mul; } } });
+}
+// 插播的跑馬燈：在目標上下排出幾排字幕，從畫面一側滑到另一側（排與排之間有空隙）
+function ticker(W, e, q, k, dmg) {
+  const dir = (k + (e.ai.n | 0)) % 2 ? 1 : -1, off = W.rng.range(-30, 30);
+  for (let row = -2; row <= 2; row++) {
+    const y = q.y + off + row * 120 + (k % 2) * 60, x0 = q.x - dir * 700;
+    for (let i = 0; i < 6; i++) W.shoot(null, { kind: 'b6_txt', team: 1, x: x0 - dir * i * 34, y, a: dir > 0 ? 0 : Math.PI, speed: 300, dmg, life: 5.2, r: 13, pHit: 'wind' });
+  }
+}
+// 龍捲風：慢慢追最近的玩家（chase）或亂晃，把附近的人往中心捲，中心會受傷並疊風蝕
+export function tornado(W, x, y, dur, dmg, chase) {
+  if (solidAt(W.L, x, y) || W.zones.length > 250) return null;
+  return W.addZone({ kind: 'bx6_tornado', team: 1, x, y, r: 70, dur, tick: 0.5, dmg, aux: 4, vx: 0, vy: 0,
+    upd(W2, z, dt) {
+      z.ct = (z.ct || 0) - dt;
+      if (z.ct <= 0) {
+        z.ct = chase ? 0.4 : W2.rng.range(1.5, 3);
+        const q = chase ? W2.nearestPlayer(z.x, z.y, true) : null;
+        const a = q ? Math.atan2(q.y - z.y, q.x - z.x) + W2.rng.range(-0.5, 0.5) : W2.rng.range(0, TAU), v = chase ? 85 : 55;
+        z.vx = Math.cos(a) * v; z.vy = Math.sin(a) * v;
+      }
+      const nx = z.x + z.vx * dt, ny = z.y + z.vy * dt;
+      if (solidAt(W2.L, nx, ny) || nx < 80 || ny < 80 || nx > W2.L.pxW - 80 || ny > W2.L.pxH - 80) { z.vx = -z.vx; z.vy = -z.vy; } else { z.x = nx; z.y = ny; }
+      z.pk = (z.pk || 0) - dt;
+      if (z.pk <= 0) { z.pk = 0.1; for (const p of W2.alive()) { const dx = z.x - p.x, dy = z.y - p.y, d = Math.hypot(dx, dy) || 1; if (d < 220 && d > 24) W2.playerDebuff(p, 'pull', dx / d * 85, dy / d * 85); } }
+      if (z.t < 0.6) return;
+      z.tk -= dt; if (z.tk <= 0) { z.tk += z.tick; W2.playersIn(z.x, z.y, z.r, (p) => { W2.damagePlayer(p, z.dmg); W2.playerDebuff(p, 'wind'); }); }
+    } });
+}
+// 落雷：預警圈 → 一道閃電劈下
+function bolt(W, x, y, r, delay, dmg) {
+  if (solidAt(W.L, x, y) || W.zones.length > 260) return null;
+  return W.addZone({ kind: 'bx6_bolt', team: 1, x, y, r, delay, dur: delay + 0.45, tick: 9, dmg, once: true, pHit: 'wind', aux: 4, onStart: (W2) => W2.emit('sh', 3) });
+}
+// 購物台丟的商品：從天上掉下來
+function boxDrop(W, x, y, r, delay, dmg) {
+  if (solidAt(W.L, x, y) || W.zones.length > 260) return null;
+  return W.addZone({ kind: 'bx6_box', team: 1, x, y, r, delay, dur: delay + 0.6, tick: 9, dmg, once: true, aux: 4, onStart: (W2) => W2.emit('sh', 3) });
+}
+// 尖塔斷裂（氣象官第三階段）：先放幾塊會飄的碎片平台，再蓋上「虛空」：預警 2.5 秒後開始，站在平台外每 0.5 秒受傷；吹 9 秒、停 5 秒，一直循環到首領倒下
+function shatter(W, e) {
+  const dmg = e.dmg * 0.2, plats = [];
+  W.addZone({ kind: 'bx6_void', team: 0, x: e.x, y: e.y, r: 2400, dur: 1e6, aux: 0,
+    upd(W2, z, dt) {
+      if (e.dead) { z.dead = true; for (const q of plats) q.dead = true; return; }
+      const c = z.t % 14;                                 // 0–2.5 預警、2.5–11.5 虛空、11.5–14 休息
+      z.aux = c < 2.5 ? 1 : c < 11.5 ? 2 : 0;
+      if (z.aux !== 2) return;
+      z.tk -= dt; if (z.tk > 0) return; z.tk = 0.5;
+      for (const p of W2.alive()) if (!plats.some((q) => Math.hypot(p.x - q.x, p.y - q.y) < q.r - 6)) { W2.damagePlayer(p, dmg); W2.playerDebuff(p, 'wind'); }
+    } });
+  const ps = W.alive(), n = Math.max(4, ps.length + 2);
+  for (let i = 0; i < n; i++) {
+    const q = ps[i % Math.max(1, ps.length)] || e, near = i < ps.length;
+    let x = q.x, y = q.y;
+    if (!near) for (let k = 0; k < 12; k++) { const a = W.rng.range(0, TAU), r = W.rng.range(260, 480); x = q.x + Math.cos(a) * r; y = q.y + Math.sin(a) * r; if (!solidAt(W.L, x, y)) break; x = q.x; y = q.y; }
+    const a = W.rng.range(0, TAU);
+    plats.push(W.addZone({ kind: 'bx6_plat', team: 0, x, y, r: 150, dur: 1e6, aux: 4, vx: Math.cos(a) * 28, vy: Math.sin(a) * 28,
+      upd(W2, z, dt) {
+        const nx = z.x + z.vx * dt, ny = z.y + z.vy * dt;
+        if (solidAt(W2.L, nx, ny) || nx < 160 || ny < 160 || nx > W2.L.pxW - 160 || ny > W2.L.pxH - 160) { z.vx = -z.vx; z.vy = -z.vy; } else { z.x = nx; z.y = ny; }
+        if (W2.wind && W2.wind.st === 2) { const wx = z.x + W2.wind.vx * 0.25 * dt, wy = z.y + W2.wind.vy * 0.25 * dt; if (!solidAt(W2.L, wx, wy) && wx > 160 && wy > 160 && wx < W2.L.pxW - 160 && wy < W2.L.pxH - 160) { z.x = wx; z.y = wy; } }
+      } }));
+  }
+}
+// 地圖機關（區域六）：強風帶（一條長帶子，定時沿帶子方向吹，預警時地上的箭頭亮起；把玩家和怪一起推）
+//   aux：0 停、1 預警、2 吹；a 是吹的方向（每輪可能反過來）
+export function windBand(W, x, y, a, len, w, spd) {
+  const cx = x + Math.cos(a) * len / 2, cy = y + Math.sin(a) * len / 2;
+  return W.addZone({ kind: 'bx6_band', team: 0, x, y, a, len, w, dur: 1e6, aux: 0,
+    upd(W2, z, dt) {
+      z.ct = (z.ct === undefined ? W2.rng.range(1, 5) : z.ct) - dt;
+      if (z.ct <= 0) {
+        if (z.aux === 0) { z.aux = 1; z.ct = 1.4; if (W2.rng.next() < 0.5) { z.x += Math.cos(z.a) * z.len; z.y += Math.sin(z.a) * z.len; z.a += Math.PI; } }
+        else if (z.aux === 1) { z.aux = 2; z.ct = 3.2; }
+        else { z.aux = 0; z.ct = W2.rng.range(3.5, 5.5); }
+      }
+      if (z.aux !== 2) return;
+      const ca = Math.cos(z.a), sa = Math.sin(z.a), vx = ca * spd, vy = sa * spd;
+      const inside = (px, py) => { const dx = px - z.x, dy = py - z.y, t = dx * ca + dy * sa; return t >= -10 && t <= z.len + 10 && Math.abs(-dx * sa + dy * ca) <= z.w / 2; };
+      for (const p of W2.alive()) if (inside(p.x, p.y)) W2.playerDebuff(p, 'pull', vx, vy);
+      W2.hash.query(cx, cy, len / 2 + w, (e) => { if (e.dead || e.def.boss || e.def.structure || !inside(e.x, e.y)) return; if (e.def.fly) { e.x += vx * dt; e.y += vy * dt; } else moveBody(W2.L, e, vx * dt, vy * dt, e.r * 0.6); });
+    } });
+}
+// 喇叭牆：定時朝一個方向發出一道寬聲波（預警 1.2 秒），打中的人受傷、被往前推、疊風蝕
+export function speakerWall(W, x, y, a, dmg) {
+  return W.addZone({ kind: 'bx6_spk', team: 0, x, y, r: 34, a, dur: 1e6, upd(W2, z, dt) {
+    z.cd = (z.cd === undefined ? W2.rng.range(1, 5) : z.cd) - dt;
+    if (z.cd > 0) return;
+    z.cd = W2.rng.range(6, 7.5);
+    const ca = Math.cos(a), sa = Math.sin(a), len = 460, w = 170;
+    W2.addZone({ kind: 'bx6_blast', team: 1, x: x + ca * 20, y: y + sa * 20, a, len, w, delay: 1.2, dur: 1.7, tick: 9, dmg: 0, aux: 4,
+      upd(W3, b) {
+        if (b.started || b.t < b.delay) return; b.started = true;
+        for (const p of W3.alive()) { const dx = p.x - b.x, dy = p.y - b.y, t = dx * ca + dy * sa; if (t >= 0 && t <= len && Math.abs(-dx * sa + dy * ca) <= w / 2 + 10) { W3.damagePlayer(p, dmg); W3.playerDebuff(p, 'wind'); W3.playerDebuff(p, 'shove', ca * 560, sa * 560); } }
+      } });
+  } });
 }
 export function warn(W, x, y, r, delay, dmg) { return W.addZone({ kind: 'e_warn', team: 1, x, y, r, delay, dur: delay + 0.2, tick: 9, dmg, once: true }); }
 function summon(W, e, id, a, d) { const x = e.x + Math.cos(a) * d, y = e.y + Math.sin(a) * d; if (!solidAt(W.L, x, y) && W.enemies.length < 260) spawnEnemy(W, id, x, y, { zone: e.zone, noDrop: false }); }

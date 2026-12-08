@@ -10,7 +10,8 @@ import H from './pack_h.js';      // 劇情加入的角色（封存者）
 import I from './pack_i.js';      // 區域四（汙染荒地）的招式特效
 import J from './pack_j.js';      // 區域五（上城區金庫）的招式特效
 import K from './pack_k.js';      // 劇情加入的角色（董事長）
-export const PACKS = [A, B, C, D, E, F, G, H, I, J, K];
+import L from './pack_l.js';      // 區域六（訊號高塔）的招式特效
+export const PACKS = [A, B, C, D, E, F, G, H, I, J, K, L];
 const merge = (key) => Object.assign({}, ...PACKS.map((P) => P[key] || {}));
 export const FX_PSPR = merge('pspr'), FX_PROJ = merge('projDraw'), FX_GROUND = merge('ground'), FX_BEAM = merge('beam'), FX_OVER = merge('over');
 export const FX_SPRITES = PACKS.flatMap((P) => P.sprites || []);
