@@ -21,7 +21,7 @@ export class Lobby extends DurableObject {
     for (const old of this.peers()) if (this.info(old).id === id) { try { old.close(4001, 'replaced'); } catch (e) { /* 同帳號重複連線：踢掉舊的 */ } }
     const pair = new WebSocketPair();
     this.ctx.acceptWebSocket(pair[1]);
-    const me = { id, name, x: 400 + Math.floor(Math.random() * 200), y: 300 + Math.floor(Math.random() * 120), dx: 0, dy: 0, look: (url.searchParams.get('look') || '').replace(/[^a-z0-9_|]/gi, '').slice(0, 40), t: Date.now(), cn: 4, ct: Date.now() };
+    const me = { id, name, x: 2250 + Math.floor(Math.random() * 300), y: 1770 + Math.floor(Math.random() * 100), dx: 0, dy: 0, look: (url.searchParams.get('look') || '').replace(/[^a-z0-9_|]/gi, '').slice(0, 40), t: Date.now(), cn: 4, ct: Date.now() };
     pair[1].serializeAttachment(me);
     pair[1].send(JSON.stringify({ t: 'hello', you: id, now: Date.now(), peers: this.peers().filter((w) => w !== pair[1]).map((w) => { const p = this.info(w); return { id: p.id, name: p.name, x: p.x, y: p.y, dx: p.dx, dy: p.dy, look: p.look, t: p.t }; }) }));
     this.cast({ t: 'join', p: { id, name, x: me.x, y: me.y, dx: 0, dy: 0, look: me.look, t: me.t } }, pair[1]);
@@ -34,7 +34,7 @@ export class Lobby extends DurableObject {
     if (m.t === 'mv') {            // { t:'mv', x, y, dx, dy }：改變移動方向時送一次
       if (now - (me.mt || 0) < 250) return;      // 防洪：太密集的直接丟掉
       me.mt = now;
-      me.x = Math.max(0, Math.min(4000, +m.x || 0)); me.y = Math.max(0, Math.min(4000, +m.y || 0));
+      me.x = Math.max(0, Math.min(6000, +m.x || 0)); me.y = Math.max(0, Math.min(6000, +m.y || 0));
       me.dx = Math.max(-1, Math.min(1, +m.dx || 0)); me.dy = Math.max(-1, Math.min(1, +m.dy || 0)); me.t = now;
       ws.serializeAttachment(me);
       this.cast({ t: 'mv', id: me.id, x: me.x, y: me.y, dx: me.dx, dy: me.dy, at: now }, ws);

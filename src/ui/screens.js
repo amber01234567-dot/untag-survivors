@@ -95,13 +95,21 @@ export class Screens {
   }
   refresh() { if (this.cur) { const sc = this.el.querySelector('.scroll'); const y = sc ? sc.scrollTop : 0; this.show(this.cur); const s2 = this.el.querySelector('.scroll'); if (s2) s2.scrollTop = y; } }
 
+  // 從大廳的設施或快捷鈕打開功能，關掉後回到大廳
+  fromPlaza(a) {
+    if (a === 'world') { if (!IS_TEST) { this.act('solo'); return; } this.worldBack = 'plaza'; this.il = null; this.show('world'); return; }
+    if (a === 'party') { this.act('host'); return; }
+    if (a === 'gacha') { this.ltab = 'gear'; a = 'loadout'; }
+    if (a === 'loadout') { this.back = this.loBack = 'plaza'; this.show('loadout'); return; }
+    if (a === 'shop') { this.back = 'plaza'; this.show('shop'); return; }
+  }
   async act(a, v) {
     const app = this.app, ses = app.session;
     try {
       switch (a) {
         case 'training': if (!IS_TEST) break; ses.startSolo(); ses.select(TRAINING_ID, 0); ses.launch(); break;
         case 'horde': if (!IS_TEST) break; ses.startSolo(); ses.select(HORDE_ID, 0); ses.launch(); break;
-        case 'world': if (!IS_TEST) break; this.il = null; this.show('world'); break;
+        case 'world': if (!IS_TEST) break; this.worldBack = null; this.il = null; this.show('world'); break;
         case 'wreg': { const w = WORLD.find((x) => x.id === +v); if (!w) break; if (!w.ready) { this.app.toast(`${regionKnown(w.id) ? w.name : '這個區域'}還在系統的黑霧裡（製作中）`); break; } this.rreg = w.id; this.rsel = null; this.show('region'); break; }
         case 'region': if (!IS_TEST) break; this.rsel = null; this.show('region'); break;
         case 'ilnext': if (!this.il) break; if (++this.il.i >= INTERLUDES[this.il.key].lines.length) this.endIl(); else this.refresh(); break;
@@ -126,7 +134,7 @@ export class Screens {
         case 'gchar': save.data.char = v; save.write(); if (ses.lobby.players.length) ses.updateMe(); this.refresh(); break;
         case 'eqf': case 'eqsel': case 'eqwear': case 'equnwear': case 'eqlock': case 'eqenh': case 'eqrr': case 'eqsalv': case 'eqbulk': case 'eqtest': { const r = gearAct(a, v, this, app); if (r === 'me' && ses.lobby.players.length) ses.updateMe(); this.refresh(); break; }
         case 'gacha': gachaAct(v, app); sfx('chest'); this.refresh(); break;
-        case 'back': if (this.cur === 'region') { this.show('world'); break; } if (this.cur === 'world') { this.show('home'); break; } if (this.cur === 'loadout' && (this.back === 'world' || this.back === 'region')) { this.show(this.back); break; } if (this.cur === 'shop' && this.back === 'loadout') { this.back = this.loBack || 'home'; this.show('loadout'); break; } this.show(this.back === 'lobby' && ses.lobby.players.length ? 'lobby' : 'home'); break;
+        case 'back': if (this.cur === 'region') { this.show('world'); break; } if (this.cur === 'world') { this.show(this.worldBack || 'home'); break; } if (this.back === 'plaza' && this.cur !== 'plaza') { this.show('plaza'); break; } if (this.cur === 'loadout' && this.loBack === 'plaza') { this.show('plaza'); break; } if (this.cur === 'loadout' && (this.back === 'world' || this.back === 'region')) { this.show(this.back); break; } if (this.cur === 'shop' && this.back === 'loadout') { this.back = this.loBack || 'home'; this.show('loadout'); break; } this.show(this.back === 'lobby' && ses.lobby.players.length ? 'lobby' : 'home'); break;
         case 'leave': ses.leave(); ses.lobby.players = []; this.show('home'); break;
         case 'tab': this.tab = +v; this.show('lobby'); break;
         case 'series': { const c0 = CHAPTERS.find((c) => (c.series || 1) === +v); if (c0) { this.tab = c0.id; this.show('lobby'); } break; }
@@ -155,6 +163,7 @@ export class Screens {
         case 'goshop': this.back = 'loadout'; this.shopTab = v; this.show('shop'); if (v === 'skin') this.loadSkinPics(); break;
         case 'backup': this.back = 'home'; this.bkMsg = ''; this.acMsg = ''; this.acCode = ''; this.show('backup'); break;
         case 'plaza': this.back = 'home'; this.show('plaza'); break;
+        case 'pq': this.fromPlaza(v); break;
         case 'bradd': if (save.branchAdd(save.data.char, +v.split(':')[0], +v.split(':')[1])) { sfx('click'); if (ses.lobby.players.length) ses.updateMe(); } this.refresh(); break;
         case 'testrank': if (save.testRank(v === '1')) { app.toast(v === '1' ? '測試：全角色等級已調滿' : '測試：等級已歸零'); if (ses.lobby.players.length) ses.updateMe(); } this.refresh(); break;
         case 'stadd': { const [id, n] = v.split(':'); if (save.statAdd(save.data.char, id, +n)) { sfx('click'); if (ses.lobby.players.length) ses.updateMe(); } this.refresh(); break; }
@@ -674,7 +683,9 @@ export class Screens {
   plaza() {
     return `<div class="page plaza">
       <canvas id="plazacv"></canvas>
-      <div class="plazatop"><button class="btn small ghost" data-a="back">← 離開大廳</button><span id="plazastat" class="dim">連線中…</span><span class="dim plazahint">WASD／方向鍵移動・Enter 聊天</span></div>
+      <div class="plazatop"><button class="btn small ghost" data-a="back">← 離開大廳</button><span id="plazastat" class="dim">連線中…</span><span class="dim plazahint">WASD／方向鍵移動・E 使用設施・Enter 聊天</span></div>
+      <button class="btn plazause" id="plazause" hidden></button>
+      <div class="plazaquick"><button class="btn small" data-a="pq" data-v="world">⚔ 出擊</button><button class="btn small" data-a="pq" data-v="loadout">⚒ 角色</button><button class="btn small" data-a="pq" data-v="gacha">◎ 轉蛋</button><button class="btn small" data-a="pq" data-v="shop">⚗ 商店</button><button class="btn small" data-a="pq" data-v="party">☰ 組隊</button></div>
       <div class="plazachat"><div id="plazalog"></div><input class="field" id="plazain" maxlength="60" placeholder="說點什麼…（Enter 送出）"></div>
     </div>`;
   }

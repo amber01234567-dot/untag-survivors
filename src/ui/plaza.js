@@ -1,11 +1,12 @@
-// 據點大廳（第一版）：可以走動、看到其他玩家、聊天。
+// 據點大廳：大樹聚落。可以走動、看到其他玩家、聊天，走到設施前按 E（手機點按鈕）使用設施。
 // 省伺服器用量：位置只在改變方向 / 停下時送出，而且最快每 0.6 秒一次；其他人的位置由各自畫面依方向推算。
 import { SERVER } from '../core/config.js';
 import { cloud } from '../net/cloud.js';
 import { drawChar, charHeight, loadSet } from '../render/chibi.js';
 import { CHARS } from '../data/characters.js';
+import { LW as W, LH as H, BOUND, SPAWN, loadLobby, drawGround, sprites, drawSprite, drawFlat, blocked, nearFacility, drawMini } from './lobbymap.js';
 
-const W = 1800, H = 1000, SPEED = 230, SEND_GAP = 600, PAD = 60;
+const SPEED = 260, SEND_GAP = 600;
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 export class Plaza {
@@ -13,14 +14,15 @@ export class Plaza {
   start(root, look) {
     this.root = root; this.on = true; this.look = look; this.peers.clear(); this.retry = 0;
     this.cv = root.querySelector('#plazacv'); this.g = this.cv.getContext('2d'); this.log = root.querySelector('#plazalog'); this.inp = root.querySelector('#plazain'); this.stat = root.querySelector('#plazastat');
-    this.me = { id: cloud.id, name: this.app.saveName(), x: W / 2 + (Math.random() - 0.5) * 200, y: H / 2 + (Math.random() - 0.5) * 120, dx: 0, dy: 0, face: 1, t: 0, look, say: '', sayT: 0 };
+    this.me = { id: cloud.id, name: this.app.saveName(), x: SPAWN.x + (Math.random() - 0.5) * 300, y: SPAWN.y + (Math.random() - 0.5) * 100, dx: 0, dy: 0, face: 1, t: 0, look, say: '', sayT: 0 };
     this.lastSent = { dx: 0, dy: 0, at: 0 }; this.pend = false;
-    this.loadLook(look);
+    this.loadLook(look); loadLobby(); this.L = sprites(); this.fac = null;
+    this.useBtn = root.querySelector('#plazause'); if (this.useBtn) this.useBtn.addEventListener('click', () => this.use());
     this.inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') { this.say(this.inp.value); this.inp.value = ''; } e.stopPropagation(); });
-    this.onKey = (e) => { if (e.key === 'Enter' && document.activeElement !== this.inp && this.on) { this.inp.focus(); e.preventDefault(); } };
+    this.onKey = (e) => { if (!this.on || document.activeElement === this.inp) return; if (e.key === 'Enter') { this.inp.focus(); e.preventDefault(); } else if (e.code === 'KeyE' || e.code === 'Space') { this.use(); e.preventDefault(); } };
     addEventListener('keydown', this.onKey);
     this.touch = { id: null, ox: 0, oy: 0, mx: 0, my: 0 };
-    this.cv.addEventListener('pointerdown', (e) => { if (e.pointerType === 'mouse') return; this.touch.id = e.pointerId; this.touch.ox = e.clientX; this.touch.oy = e.clientY; this.cv.setPointerCapture(e.pointerId); });
+    this.cv.addEventListener('pointerdown', (e) => { if (e.pointerType === 'mouse') return; this.touchUI = true; this.touch.id = e.pointerId; this.touch.ox = e.clientX; this.touch.oy = e.clientY; this.cv.setPointerCapture(e.pointerId); });
     this.cv.addEventListener('pointermove', (e) => { if (e.pointerId !== this.touch.id) return; const dx = e.clientX - this.touch.ox, dy = e.clientY - this.touch.oy, d = Math.hypot(dx, dy); this.touch.mx = d < 10 ? 0 : dx / Math.max(d, 50); this.touch.my = d < 10 ? 0 : dy / Math.max(d, 50); });
     const end = (e) => { if (e.pointerId === this.touch.id) { this.touch.id = null; this.touch.mx = this.touch.my = 0; } };
     this.cv.addEventListener('pointerup', end); this.cv.addEventListener('pointercancel', end);
@@ -73,7 +75,8 @@ export class Plaza {
     const l = Math.hypot(mx, my); if (l > 1) { mx /= l; my /= l; }
     // 方向量化成 8 向，避免搖桿的微小抖動一直觸發回報
     let qx = 0, qy = 0; if (l > 0.2) { const a = Math.round(Math.atan2(my, mx) / (Math.PI / 4)) * (Math.PI / 4); qx = Math.cos(a); qy = Math.sin(a); }
-    me.x = Math.max(PAD, Math.min(W - PAD, me.x + qx * SPEED * dt)); me.y = Math.max(PAD + 60, Math.min(H - PAD, me.y + qy * SPEED * dt));
+    { const nx = me.x + qx * SPEED * dt, ny = me.y + qy * SPEED * dt; if (!blocked(nx, me.y)) me.x = nx; if (!blocked(me.x, ny)) me.y = ny; }
+    const f = nearFacility(me.x, me.y); if (f !== this.fac) { this.fac = f; if (this.useBtn) { this.useBtn.hidden = !f; if (f) this.useBtn.textContent = f.name; } }
     if (Math.abs(qx) > 0.15) me.face = qx > 0 ? 1 : -1;
     if (Math.abs(qx - me.dx) > 0.01 || Math.abs(qy - me.dy) > 0.01) { me.dx = qx; me.dy = qy; this.sendMove(false); }
     else if (this.pend && now - this.lastSent.at >= SEND_GAP) this.sendMove(false);
@@ -81,7 +84,7 @@ export class Plaza {
     for (const p of this.peers.values()) {
       // 依最後回報的位置與方向推算目前位置，再平滑靠過去
       const el = Math.min(1.2, (now - p.at) / 1000);      // 超過 1.2 秒沒更新就不再往前推，避免斷線的人一直走
-      const ex = Math.max(PAD, Math.min(W - PAD, p.tx + p.dx * SPEED * el)), ey = Math.max(PAD + 60, Math.min(H - PAD, p.ty + p.dy * SPEED * el));
+      const ex = Math.max(BOUND.x0, Math.min(BOUND.x1, p.tx + p.dx * SPEED * el)), ey = Math.max(BOUND.y0, Math.min(BOUND.y1, p.ty + p.dy * SPEED * el));
       const k = Math.min(1, dt * 10); p.x += (ex - p.x) * k; p.y += (ey - p.y) * k;
       p.moving = (Math.abs(p.dx) + Math.abs(p.dy) > 0.1) && el < 1.2;
       p.t += dt; if (p.sayT > 0) p.sayT -= dt;
@@ -94,14 +97,26 @@ export class Plaza {
     const cx = Math.max(vw / 2, Math.min(W - vw / 2, me.x)), cy = Math.max(vh / 2, Math.min(H - vh / 2, me.y - 40));
     g.setTransform(dpr * sc, 0, 0, dpr * sc, 0, 0); g.fillStyle = '#07090f'; g.fillRect(0, 0, vw, vh);
     g.translate(vw / 2 - cx, vh / 2 - cy);
-    // 地面（暫用的佔位場景，之後換成正式的據點美術）
-    g.fillStyle = '#11151f'; g.fillRect(0, 0, W, H);
-    g.strokeStyle = 'rgba(45,226,230,.07)'; g.lineWidth = 1; g.beginPath(); for (let x = 0; x <= W; x += 60) { g.moveTo(x, 0); g.lineTo(x, H); } for (let y = 0; y <= H; y += 60) { g.moveTo(0, y); g.lineTo(W, y); } g.stroke();
-    g.strokeStyle = 'rgba(45,226,230,.35)'; g.lineWidth = 3; g.strokeRect(PAD - 30, PAD + 30, W - PAD * 2 + 60, H - PAD * 2);
-    g.strokeStyle = 'rgba(255,45,134,.25)'; g.lineWidth = 2; g.beginPath(); g.ellipse(W / 2, H / 2, 210, 150, 0, 0, 6.283); g.stroke(); g.beginPath(); g.ellipse(W / 2, H / 2, 150, 106, 0, t * 0.3, t * 0.3 + 5); g.stroke();
-    g.fillStyle = 'rgba(255,255,255,.06)'; g.font = '900 120px "Noto Serif TC", serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('LUHAI', W / 2, H / 2);
-    const all = [...this.peers.values(), me].sort((a, b) => a.y - b.y);
-    for (const p of all) this.drawOne(g, p, t, p === me);
+    drawGround(g, cx - vw / 2, cy - vh / 2, vw, vh, t);
+    drawFlat(g, this.L);
+    const vx0 = cx - vw / 2 - 600, vx1 = cx + vw / 2 + 600, vy0 = cy - vh / 2 - 100, vy1 = cy + vh / 2 + 900;
+    const all = [...this.peers.values(), me].map((p) => ({ p, y: p.y })).concat(this.L.filter((s) => !s.flat && s.x > vx0 && s.x < vx1 && s.y + (s.oy || 0) > vy0 && s.y + (s.oy || 0) < vy1)).sort((a, b) => a.y - b.y);
+    for (const o of all) { if (o.p) this.drawOne(g, o.p, t, o.p === me); else drawSprite(g, o, me); }
+    if (this.fac) this.drawPrompt(g, this.fac, t);
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const mw = Math.min(220, cw * 0.28); drawMini(g, cw - mw - 12, 54, mw, me, this.peers.values());
+  }
+  drawPrompt(g, f, t) {
+    const y = f.y - (f.flat ? 60 : f.w * 0.75) - 30 + Math.sin(t * 3) * 4, txt = (this.touchUI ? '' : '［E］') + f.name;
+    g.font = '800 17px "Noto Sans TC", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    const w = g.measureText(txt).width + 26;
+    g.fillStyle = 'rgba(16,20,30,.88)'; g.beginPath(); g.roundRect(f.x - w / 2, y - 17, w, 34, 17); g.fill();
+    g.strokeStyle = '#2de2e6'; g.lineWidth = 2; g.stroke(); g.fillStyle = '#fff'; g.fillText(txt, f.x, y + 1);
+  }
+  use() {
+    const f = this.fac; if (!f) return;
+    if (!f.act) { this.app.toast(`${f.name}：即將開放`); return; }
+    this.app.screens.fromPlaza(f.act);
   }
   drawOne(g, p, t, mine) {
     const [charId, set] = String(p.look || '').split('|'), id = CHARS[charId] ? charId : 'tingge', moving = mine ? (Math.abs(p.dx) + Math.abs(p.dy) > 0.1) : p.moving;

@@ -900,3 +900,7 @@ body.touch #chat .cbtn span { display: none; }
 @media (max-width: 900px) { .region .topbar .dim { display: none; } }
 .rpad.locked { filter: grayscale(1) brightness(.55); cursor: pointer; }
 .rpad.locked i { font-size: calc(var(--s) * .34); }
+.plazause { position: absolute; left: 50%; bottom: 22px; transform: translateX(-50%); border-color: #2de2e6 !important; color: #2de2e6 !important; background: rgba(10,14,22,.9) !important; font-weight: 800; }
+.plazaquick { position: absolute; right: 12px; bottom: 12px; display: flex; flex-direction: column; gap: 6px; }
+.plazaquick .btn { background: rgba(10,14,22,.82); min-width: 92px; text-align: left; }
+@media (max-width: 700px) { .plazaquick { flex-direction: row; flex-wrap: wrap; justify-content: flex-end; width: 40vw; } .plazaquick .btn { min-width: 0; } .plazause { bottom: auto; top: 54px; } }
