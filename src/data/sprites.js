@@ -7381,5 +7381,245 @@ export const SPRITE_SHEETS = {
    273,
    332
   ]
+ },
+ "genmu_cowboy": {
+  "px": 250,
+  "walk": [
+   217,
+   255
+  ],
+  "attack": [
+   250,
+   298
+  ],
+  "one": 1
+ },
+ "genmu_earth": {
+  "px": 250,
+  "walk": [
+   269,
+   256
+  ],
+  "attack": [
+   296,
+   281
+  ],
+  "one": 1
+ },
+ "genmu_fire": {
+  "px": 250,
+  "walk": [
+   248,
+   256
+  ],
+  "attack": [
+   315,
+   322
+  ],
+  "one": 1
+ },
+ "genmu_gold": {
+  "px": 250,
+  "walk": [
+   274,
+   255
+  ],
+  "attack": [
+   285,
+   311
+  ],
+  "one": 1
+ },
+ "genmu_heavy": {
+  "px": 250,
+  "walk": [
+   251,
+   254
+  ],
+  "attack": [
+   261,
+   287
+  ],
+  "one": 1
+ },
+ "genmu_ice": {
+  "px": 250,
+  "walk": [
+   242,
+   254
+  ],
+  "attack": [
+   277,
+   301
+  ],
+  "one": 1
+ },
+ "genmu_longcoat": {
+  "px": 250,
+  "walk": [
+   225,
+   255
+  ],
+  "attack": [
+   260,
+   304
+  ],
+  "one": 1
+ },
+ "genmu_market": {
+  "px": 250,
+  "walk": [
+   207,
+   255
+  ],
+  "attack": [
+   256,
+   277
+  ],
+  "one": 1
+ },
+ "genmu_pilot": {
+  "px": 250,
+  "walk": [
+   257,
+   256
+  ],
+  "attack": [
+   294,
+   306
+  ],
+  "one": 1
+ },
+ "genmu_pjdino": {
+  "px": 250,
+  "walk": [
+   209,
+   254
+  ],
+  "attack": [
+   251,
+   313
+  ],
+  "one": 1
+ },
+ "genmu_pjlazy": {
+  "px": 250,
+  "walk": [
+   247,
+   256
+  ],
+  "attack": [
+   252,
+   303
+  ],
+  "one": 1
+ },
+ "genmu_pjstar": {
+  "px": 250,
+  "walk": [
+   242,
+   257
+  ],
+  "attack": [
+   286,
+   315
+  ],
+  "one": 1
+ },
+ "genmu_poison": {
+  "px": 250,
+  "walk": [
+   229,
+   254
+  ],
+  "attack": [
+   286,
+   299
+  ],
+  "one": 1
+ },
+ "genmu_school": {
+  "px": 250,
+  "walk": [
+   247,
+   255
+  ],
+  "attack": [
+   231,
+   258
+  ],
+  "one": 1
+ },
+ "genmu_thunder": {
+  "px": 250,
+  "walk": [
+   236,
+   255
+  ],
+  "attack": [
+   265,
+   288
+  ],
+  "one": 1
+ },
+ "genmu_untaga": {
+  "px": 250,
+  "walk": [
+   213,
+   256
+  ],
+  "attack": [
+   264,
+   307
+  ],
+  "one": 1
+ },
+ "genmu_untagb": {
+  "px": 250,
+  "walk": [
+   219,
+   255
+  ],
+  "attack": [
+   250,
+   300
+  ],
+  "one": 1
+ },
+ "genmu_untagc": {
+  "px": 250,
+  "walk": [
+   227,
+   255
+  ],
+  "attack": [
+   231,
+   314
+  ],
+  "one": 1
+ },
+ "genmu_wind": {
+  "px": 250,
+  "walk": [
+   251,
+   256
+  ],
+  "attack": [
+   268,
+   308
+  ],
+  "one": 1
+ },
+ "genmu_xmas": {
+  "px": 250,
+  "walk": [
+   224,
+   256
+  ],
+  "attack": [
+   269,
+   333
+  ],
+  "one": 1
  }
 };
