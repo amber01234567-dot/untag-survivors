@@ -9,6 +9,8 @@ export const IS_TEST = !!SERVER && SERVER === DEV_SERVER;
 // v3 的本機存檔用新的名字，完全不碰現行版本（untag_survivors_save）的資料
 export const SAVE_KEY = 'luhai_v3_save';
 export const AUTH_KEY = 'luhai_v3_auth';
+// Google 登入的用戶端編號（公開值，不是密鑰）。空的時候「綁定 Google」按鈕不會出現
+export const GOOGLE_CLIENT_ID = '';
 // 舊版存檔匯入（正式上線後才會用到）：
 //   · 正式站（不是測試網址、不是本機）：讀現行版本的 untag_survivors_save，只讀不寫、不刪
 //   · 本機加 ?legacytest=1：改讀假的 luhai_legacy_test，用來測試匯入流程，永遠不碰真的舊存檔

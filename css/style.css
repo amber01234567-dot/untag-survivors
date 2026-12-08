@@ -1163,3 +1163,17 @@ body.touch #chat .cbtn span { display: none; }
 .chbar { height: 6px; border-radius: 3px; background: rgba(255,255,255,.08); overflow: hidden; } .chbar i { display: block; height: 100%; background: #2de2e6; }
 .chrow .btn.small { padding: 3px 8px; font-size: 12px; min-width: 0; }
 .ptfr em.dim { font-style: normal; font-size: 11px; }
+/* Google 登入 */
+.gbox { border-color: rgba(66,133,244,.55) !important; }
+#gbtn { min-height: 40px; display: flex; align-items: center; }
+.gold { display: flex; flex-direction: column; gap: 6px; }
+.goldrow { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 10px; background: rgba(255,255,255,.04); font-size: 12px; line-height: 1.6; }
+.goldrow > div { flex: 1; }
+.gconf { position: fixed; inset: 0; z-index: 50; background: rgba(5,8,14,.72); display: flex; align-items: center; justify-content: center; padding: 16px; }
+.gconfin { width: min(620px, 100%); background: #121a2a; border: 1px solid #4285f4; border-radius: 14px; padding: 18px; display: flex; flex-direction: column; gap: 12px; color: #d9e0ea; }
+.gconfin h3 { margin: 0; color: #fff; }
+.gcols { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.gcol { display: flex; flex-direction: column; gap: 4px; padding: 12px; border-radius: 12px; background: rgba(255,255,255,.04); font-size: 13px; line-height: 1.6; }
+.gcol b { font-size: 16px; color: #fff; } .gcol .btn { margin-top: 8px; }
+.gtag { font-size: 11px; color: #8ab4ff; letter-spacing: .1em; }
+@media (max-width: 560px) { .gcols { grid-template-columns: 1fr; } }

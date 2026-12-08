@@ -33,3 +33,5 @@ new_sqlite_classes = ["WBoss"]
 # 測試環境：全服進度用快轉（一週＝10 分鐘、進度條 12 點）；世界王每 15 分鐘開 12 分鐘。正式環境不要設這個
 [vars]
 WORLD_FAST = "1"
+AUTH_TEST = "1"      # 測試環境：Google 登入接受 "test:名字" 假憑證（正式環境不可設）
+GOOGLE_CLIENT_ID = ""      # Google 登入用戶端編號（公開值，不是密鑰）

@@ -2,6 +2,7 @@
 import { CHARS, CHAR_LIST, ROLES, MASTERY } from '../data/characters.js';
 import { cloud } from '../net/cloud.js';
 import { IS_TEST } from '../core/config.js';
+import { googleHtml, googleMount, googleAct, googleReady } from './googleui.js';
 import { STATS, STAT_CAP, MILESTONE, LEVEL_CAP, statPoints } from '../data/stats.js';
 import { BRANCHES, BRANCH_MAX, SKILL_REQ, branchPoints, nodeOpen as brOpen } from '../data/branches.js';
 import { Plaza, EMOTES as EMO } from './plaza.js';
@@ -108,6 +109,7 @@ export class Screens {
     mount(this.el);
     if (name === 'lobby') this.drawTopo();
     if (name === 'home') startLogoFire(this.el);
+    if (name === 'backup') googleMount(this);
     if (!this.wbRe) clearInterval(this.wbT);
     if (name === 'wboss' && !this.wbRe) { wbInfo.load(true).then(() => { if (this.cur === 'wboss') this.refresh(); }); this.wbT = setInterval(() => { if (this.cur !== 'wboss') return clearInterval(this.wbT); const w = wbInfo.st; if (!w || Date.now() - wbInfo.at > 15e3) { if (!this.wbBusy) { this.wbBusy = 1; wbInfo.load().then(() => { if (this.cur === 'wboss' && wbInfo.st && wbInfo.st !== w) this.refresh(); }).finally(() => { this.wbBusy = 0; }); } return; } const was = this.wbOpen, s = this.el.querySelector('.wbstate'); if (was !== (w.open && wbInfo.now() < w.end) || (!w.open && wbInfo.now() >= w.next)) { wbInfo.load(true).then(() => this.cur === 'wboss' && this.refresh()); return; } if (s) s.innerHTML = this.wbState(); }, 1000); }
     if (name === 'supply' && this.supTab === 'don') { const was = world.st; world.load().then((st) => { if (this.cur === 'supply' && st && st !== was) this.refresh(); }); }
@@ -214,7 +216,7 @@ export class Screens {
         case 'help': this.back = this.cur; this.show('help'); break;
         case 'htab': this.htab = v; this.refresh(); break;
         case 'goshop': this.back = 'loadout'; this.shopTab = v; this.show('shop'); if (v === 'skin') this.loadSkinPics(); break;
-        case 'backup': this.back = 'home'; this.bkMsg = ''; this.acMsg = ''; this.acCode = ''; this.show('backup'); break;
+        case 'backup': this.back = 'home'; this.bkMsg = ''; this.acMsg = ''; this.acCode = ''; this.gMsg = ''; this.gConf = this.gOld = null; this.show('backup'); break;
         case 'plaza': this.back = 'home'; this.show('plaza'); break;
         case 'pq': this.fromPlaza(v); break;
         case 'bradd': if (save.branchAdd(save.data.char, +v.split(':')[0], +v.split(':')[1])) { sfx('click'); if (ses.lobby.players.length) ses.updateMe(); } this.refresh(); break;
@@ -223,6 +225,7 @@ export class Screens {
         case 'streset': save.statReset(save.data.char); if (ses.lobby.players.length) ses.updateMe(); this.refresh(); break;
         case 'brskill': save.setBranchSkill(save.data.char, +v); sfx('click'); if (ses.lobby.players.length) ses.updateMe(); this.refresh(); break;
         case 'brreset': save.branchReset(save.data.char); if (ses.lobby.players.length) ses.updateMe(); this.refresh(); break;
+        case 'ggtest': case 'gcancel': case 'gkeep': case 'gold': case 'grestore': await googleAct(this, a, v, app); break;
         case 'accode': { if (!cloud.ready) { app.toast('尚未連上伺服器'); break; } const c = await cloud.makeCode(); this.acCode = c || ''; this.acMsg = c ? '' : '✗ 產生失敗，請稍後再試'; this.refresh(); break; }
         case 'accopy': { try { await navigator.clipboard.writeText(this.acCode); app.toast('引繼碼已複製'); } catch (e) { app.toast('無法自動複製，請手動抄下來'); } break; }
         case 'acredeem': {
@@ -336,7 +339,7 @@ export class Screens {
         ${IS_TEST ? '<button class="btn ghost testbtn" data-a="training">訓練場（測試）</button><button class="btn ghost testbtn" data-a="world">世界地圖（測試）</button>' : ''}
         <button class="btn ghost" data-a="shop">商城</button>
         <button class="btn ghost" data-a="help">遊戲說明</button>
-        ${cloud.on ? '<button class="btn ghost" data-a="backup">帳號・存檔</button>' : ''}
+        ${cloud.on ? `<button class="btn ghost" data-a="backup">帳號・存檔${googleReady() && !cloud.google ? '（綁定 Google）' : ''}</button>` : ''}
       </div>
       <div class="sound"><button class="btn small ghost" data-a="vol" data-v="music">♪ 音樂：${lv(st.music)}</button><button class="btn small ghost" data-a="vol" data-v="sfx">🔊 音效：${lv(st.sfx)}</button></div>
       <div class="foot">WASD / 方向鍵移動・自動攻擊・空白鍵 技能・Q 寶具　｜　<a data-a="backup" style="cursor:pointer;text-decoration:underline">存檔備份</a>　｜　<a data-a="reset" style="cursor:pointer;text-decoration:underline">清除存檔</a>　｜　© 2026 LUHAI 倖存戰線・版權所有</div>
@@ -882,8 +885,9 @@ export class Screens {
   backup() {
     const i = save.summary(), code = save.exportCode();
     return `<div class="page">
-      <div class="topbar"><button class="btn small ghost" data-a="back">← 返回</button><div class="title">存檔備份</div><div class="dim" style="font-size:12px">換瀏覽器、換裝置或清除瀏覽資料前，先匯出一份</div></div>
+      <div class="topbar"><button class="btn small ghost" data-a="back">← 返回</button><div class="title">帳號・存檔</div><div class="dim" style="font-size:12px">換瀏覽器、換裝置或清除瀏覽資料前，先匯出一份</div></div>
       <div class="bkgrid scroll">
+        ${googleHtml(this)}
         ${cloud.on ? `<div class="panel bkbox acbox">
           <h3>帳號與引繼</h3>
           <div class="bkinfo">狀態：${{ online: '已連線，進度會自動存到雲端', connecting: '連線中…', error: '目前連不上伺服器，進度先存在這台裝置，連上後會自動同步', offline: '離線' }[cloud.status]}　${cloud.id ? '帳號 ' + esc(cloud.id) : ''}</div>

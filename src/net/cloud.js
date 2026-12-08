@@ -2,7 +2,7 @@
 import { SERVER, AUTH_KEY } from '../core/config.js';
 
 export const cloud = {
-  on: !!SERVER, id: '', token: '', ready: false, rev: 0, status: SERVER ? 'connecting' : 'offline',      // status：offline / connecting / online / error
+  on: !!SERVER, id: '', token: '', google: false, ready: false, rev: 0, status: SERVER ? 'connecting' : 'offline',      // status：offline / connecting / online / error
   _t: null, _busy: false, _dirty: false, onStatus: null, onReplace: null,
   set(st) { this.status = st; if (this.onStatus) this.onStatus(st); },
   async api(path, { method = 'GET', body, auth = true } = {}) {
@@ -19,7 +19,7 @@ export const cloud = {
     try {
       try { const a = JSON.parse(localStorage.getItem(AUTH_KEY) || 'null'); if (a && a.token) { this.id = a.id; this.token = a.token; this.rev = a.rev | 0; this._dirty = !!a.dirty; } } catch (e) { /* 壞資料當作沒有 */ }
       // 登入憑證被拒絕＝這台裝置已被登出（帳號引繼到別台了）：清掉本機進度，從新的訪客帳號開始，避免同一份進度被複製成兩個帳號
-      if (this.token) { const r = await this.api('/me'); if (r.s === 401) { this.token = ''; this.id = ''; save.wipe(); this.rev = 0; this._dirty = false; } else if (r.s !== 200) throw new Error('me ' + r.s); }
+      if (this.token) { const r = await this.api('/me'); this.google = !!r.j.google; if (r.s === 401) { this.token = ''; this.id = ''; save.wipe(); this.rev = 0; this._dirty = false; } else if (r.s !== 200) throw new Error('me ' + r.s); }
       if (!this.token) { const r = await this.api('/auth/guest', { method: 'POST', body: { name: save.data.name }, auth: false }); if (r.s !== 200) throw new Error('guest ' + r.s); this.id = r.j.id; this.token = r.j.token; this.keep(); }
       await this.pull(true);
       this.ready = true; this.set('online');
@@ -55,6 +55,16 @@ export const cloud = {
   // 分頁關閉或切到背景：還沒上傳的變動立刻送出（keepalive 讓請求在頁面關閉後仍會完成）
   flush() { if (!this.on || !this.ready || !this._dirty || this._busy) return; clearTimeout(this._t); try { fetch(SERVER + '/save', { method: 'PUT', keepalive: true, headers: { authorization: 'Bearer ' + this.token, 'content-type': 'application/json' }, body: JSON.stringify({ rev: this.rev, data: this.save.data }) }).then((r) => r.json()).then((j) => { if (j && j.ok) { this.rev = j.rev; this._dirty = false; this.keep(); } }).catch(() => {}); } catch (e) { /* 下次開啟時補傳 */ } },
   async rename(name) { if (this.on && this.ready) { try { await this.api('/me/name', { method: 'POST', body: { name } }); } catch (e) { /* 下次再同步 */ } } },
+  // Google 登入：綁定到目前帳號；Google 帳號已經有別的存檔時回傳 conflict，由玩家選 keep＝'google' 或 'device'
+  async googleLink(cred, keep) {
+    const r = await this.api('/auth/google', { method: 'POST', body: { cred, keep } });
+    if (r.j.switched) await this.switchTo(r.j.id, r.j.token); else if (r.j.linked) this.google = true;
+    return r;
+  },
+  async googleOld() { const r = await this.api('/auth/google/old'); return r.s === 200 ? r.j.list || [] : []; },
+  async googleRestore(id) { const r = await this.api('/auth/google/restore', { method: 'POST', body: { id } }); if (r.j.switched) await this.switchTo(r.j.id, r.j.token); return r; },
+  // 換成另一個帳號：用新的憑證，存檔以雲端為準
+  async switchTo(id, token) { clearTimeout(this._t); this.id = id; this.token = token; this.rev = 0; this._dirty = false; this.google = true; this.keep(); await this.pull(false); },
   // 引繼碼
   async makeCode() { const r = await this.api('/auth/code', { method: 'POST' }); return r.s === 200 ? r.j.code : null; },
   async redeem(code) {

@@ -3,6 +3,8 @@
 //   /auth/guest        建立訪客帳號 → { id, token }
 //   /auth/code         （需登入）產生引繼碼 → { code }；舊的引繼碼作廢
 //   /auth/redeem       用引繼碼在新裝置登入 → { id, token }；舊裝置的登入與該引繼碼作廢
+//   /auth/google POST （需登入）{ cred, keep? } 綁定 Google：沒綁過就綁到目前帳號；Google 帳號已有別的存檔時回 conflict，keep＝'google'（換成那個帳號）或 'device'（保留這台的）
+//   /auth/google/old GET、/auth/google/restore POST { id }（需登入）：30 天內被換掉的存檔，可以找回
 //   /me                （需登入）帳號資料
 //   /me/name           （需登入）改名
 //   /save GET / PUT    （需登入）雲端存檔；PUT 帶 rev，版本不符回 409
@@ -37,6 +39,7 @@ import { Memorial } from './memorial.js';
 import { Friends } from './friends.js';
 import { Guild, G } from './guild.js';
 import { Chan, CH, chName } from './chan.js';
+import { googleSub, saveSummary } from './google.js';
 export { Lobby } from './lobby.js';
 export { WBoss } from './wboss.js';
 
@@ -61,6 +64,11 @@ export class Hub extends DurableObject {
     sql.exec(`CREATE UNIQUE INDEX IF NOT EXISTS accounts_code ON accounts(code_hash)`);
     sql.exec(`CREATE TABLE IF NOT EXISTS saves (id TEXT PRIMARY KEY, rev INTEGER NOT NULL, data TEXT NOT NULL, updated INTEGER NOT NULL)`);
     sql.exec(`CREATE TABLE IF NOT EXISTS limits (k TEXT PRIMARY KEY, n INTEGER NOT NULL, reset INTEGER NOT NULL)`);
+    try { sql.exec('ALTER TABLE accounts ADD COLUMN gsub TEXT'); } catch (e) { /* 已經有了 */ }      // Google 帳號編號的雜湊（不存 Email）
+    sql.exec('CREATE UNIQUE INDEX IF NOT EXISTS acc_gsub ON accounts(gsub) WHERE gsub IS NOT NULL');
+    sql.exec('CREATE TABLE IF NOT EXISTS tokens (th TEXT PRIMARY KEY, id TEXT NOT NULL, at INTEGER NOT NULL)');      // Google 登入的裝置：一個帳號可以同時在幾台裝置登入
+    sql.exec('CREATE INDEX IF NOT EXISTS tokens_id ON tokens(id)');
+    sql.exec('CREATE TABLE IF NOT EXISTS g_old (gsub TEXT NOT NULL, id TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (gsub, id))');      // 綁定時被換掉的存檔，保留 30 天
     this.world = new World(ctx, env);
     this.rank = new Rank(ctx, env);
     this.memorial = new Memorial(ctx, env);
@@ -73,6 +81,13 @@ export class Hub extends DurableObject {
     const live = this.chan.list(Date.now()).filter((c) => c.n > 0);
     for (const c of live) { try { this.ctx.waitUntil(this.env.LOBBY.get(this.env.LOBBY.idFromName(chName(c.ch))).fetch('https://lobby/news', { method: 'POST', body: JSON.stringify({ text, kind }) }).catch(() => {})); } catch (e) { /* 頻道沒開也沒關係 */ } }
   }
+  // Google 登入的裝置憑證：每個帳號最多 5 台，多的把最舊的登出
+  async newToken(id, now) {
+    const token = rand(32), sql = this.ctx.storage.sql;
+    sql.exec('INSERT INTO tokens (th, id, at) VALUES (?, ?, ?)', await sha(token), id, now);
+    sql.exec('DELETE FROM tokens WHERE id = ? AND th NOT IN (SELECT th FROM tokens WHERE id = ? ORDER BY at DESC LIMIT 5)', id, id);
+    return token;
+  }
   one(q, ...a) { const r = this.ctx.storage.sql.exec(q, ...a).toArray(); return r[0] || null; }
   // 簡易頻率限制：同一個 key 在 windowSec 內最多 max 次
   limited(k, max, windowSec) {
@@ -84,7 +99,9 @@ export class Hub extends DurableObject {
   async auth(req) {
     const m = /^Bearer ([0-9a-f]{64})$/.exec(req.headers.get('authorization') || '');
     if (!m) return null;
-    const a = this.one('SELECT id, name, guest, created, seen, code_hash IS NOT NULL AS has_code FROM accounts WHERE token_hash = ?', await sha(m[1]));
+    const th = await sha(m[1]);
+    const a = this.one('SELECT id, name, guest, created, seen, gsub, code_hash IS NOT NULL AS has_code FROM accounts WHERE token_hash = ?', th)
+      || this.one('SELECT a.id, a.name, a.guest, a.created, a.seen, a.gsub, a.code_hash IS NOT NULL AS has_code FROM tokens t JOIN accounts a ON a.id = t.id WHERE t.th = ?', th);
     if (a && Date.now() - a.seen > 60e3) { this.ctx.storage.sql.exec('UPDATE accounts SET seen = ? WHERE id = ?', Date.now(), a.id); a.seen = Date.now(); }      // 好友的「在線」看這個：一分鐘最多寫一次
     return a;
   }
@@ -108,6 +125,7 @@ export class Hub extends DurableObject {
       if (!acc) return json({ error: 'bad_code' }, 404);
       const token = rand(32);      // 換發登入憑證：舊裝置登出，引繼碼用過即作廢
       sql.exec('UPDATE accounts SET token_hash = ?, code_hash = NULL, seen = ? WHERE id = ?', await sha(token), now, acc.id);
+      sql.exec('DELETE FROM tokens WHERE id = ?', acc.id);      // 引繼＝搬家：其他裝置（含 Google 登入的）一起登出
       return json({ id: acc.id, token });
     }
 
@@ -133,13 +151,51 @@ export class Hub extends DurableObject {
     if (p === '/me' && req.method === 'GET') {
       sql.exec('UPDATE accounts SET seen = ? WHERE id = ?', now, me.id);
       const s = this.one('SELECT rev, updated FROM saves WHERE id = ?', me.id);
-      return json({ id: me.id, name: me.name, guest: !!me.guest, hasCode: !!me.has_code, created: me.created, save: s ? { rev: s.rev, updated: s.updated } : null });
+      return json({ id: me.id, name: me.name, guest: !!me.guest, google: !!me.gsub, hasCode: !!me.has_code, created: me.created, save: s ? { rev: s.rev, updated: s.updated } : null });
     }
     if (p === '/me/name' && req.method === 'POST') {
       const name = cleanName(body.name);
       if (!name) return json({ error: 'bad_name' }, 400);
       sql.exec('UPDATE accounts SET name = ? WHERE id = ?', name, me.id);
       return json({ ok: true, name });
+    }
+    if (p === '/auth/google' && req.method === 'POST') {
+      if (this.limited('gl:' + me.id, 30, 3600)) return json({ error: 'rate_limited' }, 429);
+      let sub = null; try { sub = await googleSub(body.cred, this.env); } catch (e) { return json({ error: 'google_down' }, 503); }
+      if (!sub) return json({ error: 'bad_cred' }, 400);
+      const gh = await sha('google:' + sub), owner = this.one('SELECT id, name FROM accounts WHERE gsub = ?', gh);
+      const link = (id) => sql.exec('UPDATE accounts SET gsub = ?, guest = 0 WHERE id = ?', gh, id);
+      if (!owner) { if (me.gsub) return json({ error: 'other_google' }, 409); link(me.id); return json({ ok: true, linked: true, id: me.id }); }
+      if (owner.id === me.id) return json({ ok: true, linked: true, id: me.id });
+      const keep = body.keep;
+      if (keep === 'google') {      // 換成 Google 帳號的存檔：這台裝置原本的帳號留 30 天可以找回
+        if (!me.gsub) sql.exec('INSERT OR REPLACE INTO g_old (gsub, id, at) VALUES (?, ?, ?)', gh, me.id, now);
+        return json({ ok: true, switched: true, id: owner.id, token: await this.newToken(owner.id, now) });
+      }
+      if (keep === 'device') {      // 保留這台的進度：Google 改綁到這個帳號，原本的存檔留 30 天
+        if (me.gsub) return json({ error: 'other_google' }, 409);
+        sql.exec('UPDATE accounts SET gsub = NULL WHERE id = ?', owner.id);
+        sql.exec('INSERT OR REPLACE INTO g_old (gsub, id, at) VALUES (?, ?, ?)', gh, owner.id, now);
+        link(me.id); return json({ ok: true, linked: true, id: me.id });
+      }
+      return json({ conflict: true, other: saveSummary(this.one('SELECT data, updated FROM saves WHERE id = ?', owner.id), owner.name) });
+    }
+    if (p === '/auth/google/old' && req.method === 'GET') {
+      if (!me.gsub) return json({ ok: true, list: [] });
+      sql.exec('DELETE FROM g_old WHERE at < ?', now - 30 * 864e5);
+      const list = sql.exec('SELECT o.id, o.at, a.name FROM g_old o JOIN accounts a ON a.id = o.id WHERE o.gsub = ? ORDER BY o.at DESC LIMIT 10', me.gsub).toArray()
+        .map((r) => Object.assign({ id: r.id, at: r.at, until: r.at + 30 * 864e5 }, saveSummary(this.one('SELECT data, updated FROM saves WHERE id = ?', r.id), r.name)));
+      return json({ ok: true, list });
+    }
+    if (p === '/auth/google/restore' && req.method === 'POST') {      // 找回被換掉的存檔（兩份互換：現在這份改留 30 天）
+      if (this.limited('gl:' + me.id, 30, 3600)) return json({ error: 'rate_limited' }, 429);
+      const id = String(body.id || ''), o = me.gsub && this.one('SELECT at FROM g_old WHERE gsub = ? AND id = ? AND at > ?', me.gsub, id, now - 30 * 864e5);
+      if (!o) return json({ error: 'not_found' }, 404);
+      sql.exec('UPDATE accounts SET gsub = NULL WHERE id = ?', me.id);
+      sql.exec('INSERT OR REPLACE INTO g_old (gsub, id, at) VALUES (?, ?, ?)', me.gsub, me.id, now);
+      sql.exec('DELETE FROM g_old WHERE gsub = ? AND id = ?', me.gsub, id);
+      sql.exec('UPDATE accounts SET gsub = ?, guest = 0 WHERE id = ?', me.gsub, id);
+      return json({ ok: true, switched: true, id, token: await this.newToken(id, now) });
     }
     if (p === '/auth/code' && req.method === 'POST') {
       if (this.limited('code:' + me.id, 10, 3600)) return json({ error: 'rate_limited' }, 429);
