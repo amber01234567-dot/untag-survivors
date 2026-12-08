@@ -76,7 +76,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) cloud
 window.__cloud = cloud;
 window.__app = app;                       // 方便除錯 / 自動化測試
 
-app.session.on('lobby', () => { if (app.rt && app.session.rt) return; if (app.rt) app.stopGame(); if (app.screens.cur === 'lobby' || !app.screens.cur) { app.screens.tabFromSel(); app.screens.show('lobby'); } });
+app.session.on('lobby', () => { if (app.rt && app.session.rt) return; if (app.rt) app.stopGame(); if (app.isV3()) return; if (app.screens.cur === 'lobby' || !app.screens.cur) { app.screens.tabFromSel(); app.screens.show('lobby'); } });
 app.session.on('start', (rt, msg) => { const go = () => { if (app.session.rt === rt) app.startGame(rt, msg); }; if (app.assetsLoaded) go(); else { app.toast('載入中…'); (app.assetsReady || Promise.resolve()).then(() => { app.assetsLoaded = true; go(); }); } });
 app.session.on('note', (s) => { app.toast(s); if (app.chat.where) app.chat.system(s); });
 app.session.on('chat', (id, s) => app.chat.onMsg(id, s));

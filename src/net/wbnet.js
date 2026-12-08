@@ -41,6 +41,7 @@ export class WbNet {
     document.body.appendChild(el); this.hudAt = 0;
   }
   hudDraw() {
+    if (!this.el) return;
     const s = Math.max(0, Math.ceil((this.end - Date.now() - this.off) / 1000)), esc = (x) => String(x).replace(/[&<>"]/g, '');
     this.el.querySelector('.wbh').innerHTML = `<div class="wbt">${this.killed ? '世界王倒下了！' : `剩下 <b>${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}</b>`}　<span>戰場 ${this.n} 人${this.wk > 1 ? `・王虛弱 ×${this.wk}` : ''}</span></div>`
       + this.top.map((t, i) => `<div class="wbr"><i>${i + 1}</i>${esc(t[0])}<b>${Number(t[1]).toLocaleString()}</b></div>`).join('')
