@@ -214,14 +214,16 @@ export class Hud {
     const rw = save.settle(Object.assign({}, res, { myChar: me.charId }));
     const rows = res.players.map((p, i) => `<tr style="color:${SLOT_COLORS[i]}"><td>${esc(p.name)}・${CHARS[p.charId].name}${p.gone ? '（離線）' : ''}</td><td>${fmt(p.dmg)}</td><td>${p.kills}</td><td>${fmt(p.heal)}</td><td>${fmt(p.taken)}</td><td>${p.downs}</td></tr>`).join('');
     const host = this.app.session.isHost();
-    this.showModal(`<div class="panel result ${won ? 'won' : 'lost'} scroll"><div class="sub">${won ? 'STAGE CLEAR' : 'DEFEATED'}</div><h1>${won ? '關卡完成' : '作戰失敗'}</h1>
+    const wb = res.wb, wbKill = wb && /打倒/.test(wb.why || '');
+    this.showModal(`<div class="panel result ${won ? 'won' : 'lost'} scroll"><div class="sub">${wb ? 'WORLD BOSS' : won ? 'STAGE CLEAR' : 'DEFEATED'}</div><h1>${wb ? (wbKill ? '世界王倒下了！' : esc(wb.why || '離開戰場')) : won ? '關卡完成' : '作戰失敗'}</h1>
       <div class="dim" style="margin-top:4px">${res.stage} ${STAGES[res.stage].name}・${DIFFS[res.diff].name}　時間 ${Math.floor(res.time / 60)}:${String(res.time % 60).padStart(2, '0')}　隊伍等級 ${res.level}　擊殺 ${res.kills}</div>
+      ${wb ? `<div class="wbres">對世界王造成傷害 <b>${fmt(wb.dmg || 0)}</b>${wbKill ? '<br>依傷害名次的獎勵（金幣＋裝備）請到「世界王戰場入口」領取' : '<br>王還沒倒，傷害會一直累積；打倒後就能到「世界王戰場入口」領獎'}</div>` : ''}
       <table><tr><th>隊員</th><th>傷害</th><th>擊殺</th><th>治療</th><th>承傷</th><th>倒地</th></tr>${rows}</table>
       ${dropsHtml(rw.drops)}
       ${rw.charms && rw.charms.length ? `<div class="drops">${rw.charms.map((c) => `<div style="--c:${CHARM[c.id].color}">★ 首領掉落御守　${CHARM[c.id].name}${c.isNew ? '（新取得，可在商城裝備）' : `　升到 ${c.star} 星`}</div>`).join('')}</div>` : ''}
       ${rw.newSubs && rw.newSubs.length ? `<div class="drops">${rw.newSubs.map((id) => `<div style="--c:#ff8ad8">★ 取得新副武器　${WEAPONS[id].name}（已加入抽卡池，可在角色頁調整）</div>`).join('')}</div>` : ''}
-      <div class="rewards"><div><b>+${rw.coins}</b>金幣${rw.first ? '（首次通關 ×2）' : ''}</div><div><b>+${rw.xp}</b>${CHARS[me.charId].name} 經驗</div><div><b style="color:var(--teal)">Lv ${rw.rank + 1}</b>${rw.ranksUp ? `升級！素質點 +${rw.ranksUp * 3}` : '目前等級'}</div></div>
-      <button class="btn primary" data-a="lobby">${host ? '返回大廳' : '返回大廳（等待房主）'}</button></div>`);
+      <div class="rewards"><div><b>+${rw.coins}</b>${wb ? '金幣（戰場內拾取）' : '金幣'}${rw.first ? '（首次通關 ×2）' : ''}</div><div><b>+${rw.xp}</b>${CHARS[me.charId].name} 經驗</div><div><b style="color:var(--teal)">Lv ${rw.rank + 1}</b>${rw.ranksUp ? `升級！素質點 +${rw.ranksUp * 3}` : '目前等級'}</div></div>
+      <button class="btn primary" data-a="lobby">${wb ? '回到世界王戰場入口' : host ? '返回大廳' : '返回大廳（等待房主）'}</button></div>`);
     sfx(won ? 'chest' : 'down');
   }
 }

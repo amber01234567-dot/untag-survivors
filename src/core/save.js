@@ -374,7 +374,7 @@ export const save = {
   // 結算：回傳這一場拿到的東西
   settle(res) {
     const d = this.data, st = STAGES[res.stage], diff = DIFFS[res.diff], won = res.state === 'won';
-    const first = won && !((d.cleared[res.stage] || 0) > res.diff);
+    const first = won && !st.wb && !((d.cleared[res.stage] || 0) > res.diff);
     this.lastRes = { stage: res.stage, won, firstClear: won && !d.cleared[res.stage] };      // 回選單時用來接劇情（不存檔）
     const b = this.bonusFor(res.myChar);
     let coins = res.coins + (won ? st.coins * diff.reward * (first ? 2 : 1) : st.coins * 0.12 * Math.max(0, res.zones));

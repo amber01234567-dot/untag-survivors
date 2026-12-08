@@ -220,6 +220,7 @@ body.touch .pausebtn span { display: none; }
 .result.won h1 { color: var(--gold2); text-shadow: 0 0 30px rgba(255, 215, 107, .6); }
 .result.lost h1 { color: var(--red); text-shadow: 0 0 30px rgba(255, 90, 107, .5); }
 .result table { width: 100%; border-collapse: collapse; margin: 14px 0; font-size: 13px; }
+.result .wbres { margin: 10px auto 0; padding: 8px 12px; max-width: 520px; border: 1px solid rgba(255,90,61,.45); border-radius: 8px; background: rgba(255,90,61,.08); font-size: 13px; line-height: 1.7; color: #e8eefc; } .result .wbres b { color: #ffb36b; font-size: 18px; }
 .result th { color: var(--dim); font-weight: 400; font-size: 11px; letter-spacing: .1em; padding: 4px; border-bottom: 1px solid var(--line); }
 .result td { padding: 6px 4px; border-bottom: 1px solid rgba(120, 140, 170, .1); }
 .result td:first-child, .result th:first-child { text-align: left; }
