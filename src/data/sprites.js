@@ -7621,5 +7621,27 @@ export const SPRITE_SHEETS = {
    333
   ],
   "one": 1
+ },
+ "diaodu": {
+  "px": 250,
+  "walk": [
+   193,
+   254
+  ],
+  "attack": [
+   341,
+   254
+  ]
+ },
+ "diaodu_evo": {
+  "px": 250,
+  "walk": [
+   208,
+   264
+  ],
+  "attack": [
+   340,
+   255
+  ]
  }
 };
