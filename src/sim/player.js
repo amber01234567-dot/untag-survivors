@@ -57,7 +57,7 @@ export function recalc(p) {
   const d = p.def, b = p.bonus, old = p.st ? p.st.maxHp : 0;
   const s = {
     maxHp: d.hp * (1 + b.hp), speed: d.speed * (1 + b.speed), dmg: 1 + b.dmg, cd: 1 - b.cd, area: 1 + (b.area || 0),
-    crit: 0.05 + b.crit, critDmg: 2, armor: d.armor + b.armor, regen: b.regen, magnet: 100 * (1 + b.magnet),
+    crit: 0.05 + b.crit, critDmg: 2 + (b.critDmg || 0), armor: d.armor + b.armor, regen: b.regen, magnet: 100 * (1 + b.magnet),
     xp: 1 + b.xp, heal: 1 + (b.healMul || 0), ultRate: 1 + b.ult, haste: 1 + (b.haste || 0), dotMul: 1 + (b.dotMul || 0),
   };
   if (b.regenPct) s.regen += d.hp * (1 + b.hp) * b.regenPct;
@@ -217,7 +217,8 @@ export function updatePlayer(W, p, dt) {
   if (!p.jump) for (const w of p.weapons) { const n0 = w.n; BEH[w.def.beh](W, p, w, dt); if (p.bonus.echo && w.n !== n0 && w === p.weapons[0] && W.rng.next() < p.bonus.echo) w.t = Math.min(w.t, 0.08); }      // 敏捷里程碑「連擊」
 
   // 主動技能 / 寶具
-  if (!(p.cdFz > 0)) p.skillCd -= dt; else p.cdFz -= dt;      // 區域十：被空白人抓住時技能冷卻暫停
+  if (!(p.cdFz > 0)) p.skillCd -= p.ovT > W.time ? dt * 2 : dt; else p.cdFz -= dt;      // 智力 150「過載」：寶具後技能冷卻兩倍速
+  if (p.bonus.crowd && !((p.crowdT -= dt) > 0)) { p.crowdT = 0.5; let n = 0; W.hash.query(p.x, p.y, 300, () => { n++; }); p.crowdK = Math.min(0.25, Math.floor(n / 10) * 0.05); }      // 力量 150「一騎當千」      // 區域十：被空白人抓住時技能冷卻暫停
   if (p.bf.xs_rage && !p.down) { p.xsRageT = (p.xsRageT === undefined ? p.bf.xs_rage : p.xsRageT) - dt; if (p.xsRageT <= 0) { p.xsRageT = p.bf.xs_rage; addBuff(p, 'catrage', { t: 2.5 }); } }      // 分支（小順子・貓貓暴動）：定期自動狂暴
   const mute = p.tags & 4;      // 區域十：被貼上「沉默」標籤不能放技能與寶具
   if ((p.in.k & 1) && p.skillCd <= 0 && !p.jump && !p.dash && !mute) {
@@ -226,7 +227,7 @@ export function updatePlayer(W, p, dt) {
     SKILLS[p.skill.id](W, p);
   }
   if ((p.in.k & 2) && p.ult >= p.ultMax && !p.jump && !p.dash && !mute) {
-    p.ult = 0; p.castN++;
+    p.ult = 0; p.castN++; if (p.bonus.overload) p.ovT = W.time + 6;
     const u = ultOf(p);                         // 武器進化後改用覺醒寶具
     W.emit('sk', p.id, 1, u.name);
     SKILLS[u.id](W, p);

@@ -29,7 +29,7 @@ export class Hud {
     addEventListener('keydown', (e) => {
       if (!this.choices || this.choices.done) return;
       if (e.target && e.target.tagName === 'INPUT') return;      // 正在打聊天訊息
-      const i = ['Digit1', 'Digit2', 'Digit3'].indexOf(e.code);
+      const i = ['Digit1', 'Digit2', 'Digit3', 'Digit4'].indexOf(e.code);
       if (i >= 0 && i < this.choices.opts.length) this.act('opt', i); else if (e.code === 'KeyR') this.act('reroll');
     });
     this.choices = null; this.build = []; this.acc = 0; this.mode = null;

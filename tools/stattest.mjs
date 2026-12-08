@@ -26,8 +26,8 @@ function run(al, stage, seed) {
   return W.state === 'won' ? 1 : 0;
 }
 const base = dps({});
-const sets = { 不點: {}, 全力量60: { str: 60 }, 全敏捷60: { agi: 60 }, 全體質60: { vit: 60 }, 全智力60: { int: 60 }, 全幸運60: { luk: 60 }, '力60體60': { str: 60, vit: 60 }, '力60敏60': { str: 60, agi: 60 }, '平均各24': { str: 24, agi: 24, vit: 24, int: 24, luk: 24 } };
+const sets = { 不點: {}, 全力量60: { str: 60 }, 全敏捷60: { agi: 60 }, 全體質60: { vit: 60 }, 全智力60: { int: 60 }, 全幸運60: { luk: 60 }, '力60體60': { str: 60, vit: 60 }, '力60敏60': { str: 60, agi: 60 }, '平均各24': { str: 24, agi: 24, vit: 24, int: 24, luk: 24 }, 全力量150: { str: 150 }, 全敏捷150: { agi: 150 }, 全體質150: { vit: 150 }, 全智力150: { int: 150 }, 全幸運150: { luk: 150 }, '力150體150': { str: 150, vit: 150 }, '平均各60': { str: 60, agi: 60, vit: 60, int: 60, luk: 60 } };
 for (const [n, al] of Object.entries(sets)) {
   let r; try { r = dps(al); const w = [1, 2].map((s) => run(al, '2-2', 100 + s)).reduce((a, b) => a + b, 0) + [1, 2].map((s) => run(al, '4-2', 200 + s)).reduce((a, b) => a + b, 0); console.log(n.padEnd(8, '　'), `輸出 ${(r.dps / base.dps).toFixed(2)}x  生命 ${r.hp}  護甲 ${r.armor}  移速 ${r.spd}  暴擊 ${r.crit}  過關(2-2,4-2 各兩場) ${w}/4`); } catch (e) { console.log(n, 'ERROR', e.stack.split('\n').slice(0, 2).join(' | ')); }
 }
-let tot = 0; for (let r = 0; r < 39; r++) tot += levelNeed(r); console.log('1→40 級總經驗', tot, '；每場約 150～340 經驗 → 約', Math.round(tot / 300), '～', Math.round(tot / 220), '場');
+let tot = 0; for (let r = 0; r < 99; r++) tot += levelNeed(r); console.log('1→100 級總經驗', tot);

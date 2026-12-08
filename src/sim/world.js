@@ -254,6 +254,7 @@ export class World {
   strike(p, e, base, o) {
     let d = base * (p ? p.st.dmg * bDmg(p) : 1), crit = false;
     if (p && p.bonus.boss && (e.def.boss || e.elite)) d *= 1 + p.bonus.boss;
+    if (p && p.crowdK) d *= 1 + p.crowdK;
     if (p && p.bonus.lucky && this.rng.next() < p.bonus.lucky) { d *= 2; this.emit('t', e.x | 0, (e.y - e.r - 10) | 0, '幸運一擊', 1); }      // 幸運里程碑
     if (p && p.bf) {      // 打法分支
       if (p.bf.bossDmg && (e.def.boss || e.elite)) d *= 1 + p.bf.bossDmg;
@@ -494,11 +495,13 @@ export class World {
     if (p.shield > 0) { const a = Math.min(p.shield, amount); p.shield -= a; amount -= a; }
     if (amount <= 0) return;
     p.hp -= amount; p.stats.taken += amount; p.hurt = 0.2;
+    if (p.bonus.gale && !(p.galeCd > this.time) && p.hp > 0) { p.galeCd = this.time + 8; p.invuln = Math.max(p.invuln, 0.3); addBuff(p, 'gale', { t: 1, speed: 0.3 }); }      // 敏捷 150「疾風」
     if (p.assets > 0 && !(p.assetCd > this.time)) { p.assetCd = this.time + 0.5; if (!(p.bf && p.bf.ds_keep && this.rng.next() < p.bf.ds_keep)) p.assets--; }      // 董事長：被打到掉 1 層資產（0.5 秒內最多一次）
     this.emit('d', p.x | 0, (p.y - 40) | 0, Math.round(amount), 3);
     if (p.hp <= 0) {
       p.hp = 0;
       if (p.buffs.aegis) { delete p.buffs.aegis; p.hp = p.st.maxHp * 0.35; p.invuln = 2; this.emit('t', p.x | 0, (p.y - 60) | 0, '不落之燈！', 2); this.addZone({ kind: 'lampburst', owner: p, x: p.x, y: p.y, r: 170, dur: 0.8, tick: 9, upd() {} }); this.emit('sh', 6); }
+      else if (p.bonus.undying && !p.undyUsed) { p.undyUsed = 1; p.hp = 1; p.invuln = 2; this.emit('t', p.x | 0, (p.y - 60) | 0, '不死！', 2); }      // 體質 150「不死」
       else if (p.revives > 0) { p.revives--; this.revive(p, 0.5, true); this.emit('t', p.x | 0, (p.y - 60) | 0, '不死鳥！', 3); }
       else { p.down = true; p.reviveP = 0; if (p.tags) { p.tags = 0; delete p.buffs.t10s; delete p.buffs.t10f; delete p.buffs.t10m; } p.stats.downs++; this.emit('t', p.x | 0, (p.y - 60) | 0, '倒地', 3); this.emit('a', 'down'); }
     }
@@ -938,7 +941,7 @@ export class World {
   startPicks(reason) {
     if (this.state !== 'play') { if (reason === 'chest') this.lvQueue++; return; }
     this.state = 'levelup'; this.pickReason = reason; this.picks = {}; this.pickT = 25;
-    for (const p of this.players) { if (p.gone) continue; this.picks[p.id] = { opts: rollOptions(this, p, 3), done: false, rerolls: p.rerolls }; }
+    for (const p of this.players) { if (p.gone) continue; this.picks[p.id] = { opts: rollOptions(this, p, p.bonus.pick4 ? 4 : 3), done: false, rerolls: p.rerolls }; }
     this.pickSeq = (this.pickSeq || 0) + 1;
     this.emit('a', reason === 'chest' ? 'chest' : 'levelup');
   }
@@ -954,7 +957,7 @@ export class World {
   reroll(pid) {
     const pk = this.picks && this.picks[pid], p = this.player(pid);
     if (!pk || pk.done || p.rerolls <= 0) return;
-    p.rerolls--; pk.rerolls = p.rerolls; pk.opts = rollOptions(this, p, 3); pk.seq = (pk.seq || 0) + 1;
+    p.rerolls--; pk.rerolls = p.rerolls; pk.opts = rollOptions(this, p, p.bonus.pick4 ? 4 : 3); pk.seq = (pk.seq || 0) + 1;
   }
   removePlayer(pid) {
     const p = this.player(pid);
