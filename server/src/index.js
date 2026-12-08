@@ -10,10 +10,14 @@
 //   /world GET         （需登入）全服進度：前線、各區進度條、攻克紀錄、貢獻排行
 //   /world/clear POST  （需登入）通關一關，替該區加全服進度 { region, goal, diff }
 //   /world/conquer POST（需登入）打倒區域首領：首次攻克 { region }
+//   /wb GET            （需登入）世界王：開放時段、血量、前五名、我的傷害、待領獎數
+//   /wb/claim POST     （需登入）領世界王獎勵（打倒的王裡有出手、還沒領的）
+//   /wbws              世界王戰場 WebSocket（開放時段才能進）
 // 帳號與存檔放在單一 Durable Object（SQLite）。幾百人以內夠用；之後要拆分只改這個檔。
 import { DurableObject } from 'cloudflare:workers';
 import { World } from './world.js';
 export { Lobby } from './lobby.js';
+export { WBoss } from './wboss.js';
 
 const CORS = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'content-type, authorization', 'access-control-allow-methods': 'GET, POST, PUT, OPTIONS', 'access-control-max-age': '86400' };
 export const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', ...CORS } });
@@ -151,6 +155,18 @@ export default {
       const me = await who.json(), room = (url.searchParams.get('room') || 'main').replace(/[^a-z0-9_-]/gi, '').slice(0, 24) || 'main';
       const fwd = new Request(req.url, req); fwd.headers.set('x-player-id', me.id); fwd.headers.set('x-player-name', encodeURIComponent(me.name || ''));
       return env.LOBBY.get(env.LOBBY.idFromName(room)).fetch(fwd);
+    }
+    if (url.pathname === '/wb' || url.pathname === '/wb/claim' || url.pathname === '/wbws') {      // 世界王：先確認身分，再交給世界王物件
+      if (url.pathname === '/wbws' && req.headers.get('upgrade') !== 'websocket') return json({ error: 'expected_websocket' }, 426);
+      if (url.pathname === '/wb/claim' && req.method !== 'POST') return json({ error: 'not_found' }, 404);
+      const tk = url.searchParams.get('t') || (/^Bearer (\w+)$/.exec(req.headers.get('authorization') || '') || [])[1] || '';
+      const who = await hub.fetch(new Request('https://hub/whoami', { headers: { authorization: 'Bearer ' + tk } }));
+      if (who.status !== 200) return json({ error: 'unauthorized' }, 401);
+      const me = await who.json(), fwd = new Request(req.url, req);
+      fwd.headers.set('x-player-id', me.id); fwd.headers.set('x-player-name', encodeURIComponent(me.name || ''));
+      const r = await env.WBOSS.get(env.WBOSS.idFromName('main')).fetch(fwd);
+      if (r.status === 101) return r;
+      return new Response(r.body, { status: r.status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', ...CORS } });
     }
     if (API.test(url.pathname)) { try { return await hub.fetch(req); } catch (e) { return json({ error: 'server_error' }, 500); } }
     return site(req, url);

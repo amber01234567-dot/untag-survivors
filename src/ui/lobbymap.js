@@ -11,6 +11,7 @@ export const BOUND = { x0: WALL + 50, y0: WALL + 40, x1: LW - WALL - 50, y1: LH 
 // 配置：三廣場（2026-12 定案 C）。北＝出擊廣場、西＝市集廣場、中＝大樹廣場、東＝公會綠地、南＝施工區（之後的功能）
 // 設施：位置（底部中心）、顯示寬度、碰撞（寬度比例、深度 px）、互動。img＝完成時的圖；act＝screens.fromPlaza 的動作；ready＝功能已完成（否則顯示施工中）
 export const FAC = [
+  { id: 'wbgate', name: '世界王戰場入口', x: 630, y: 660, w: 400, cw: 0.85, cd: 120, act: 'wboss', icon: '☠' },
   { id: 'command', name: '戰況指揮所', x: 1560, y: 560, w: 480, cw: 0.85, cd: 170, act: 'command', icon: '⚑' },
   { id: 'portal', name: '出擊傳送門', x: 2400, y: 590, w: 380, cw: 0.8, cd: 140, act: 'world', icon: '⚔' },
   { id: 'board', name: '組隊告示板', x: 3180, y: 560, w: 290, cw: 0.9, cd: 50, act: 'party', icon: '☰' },
@@ -32,7 +33,7 @@ for (const f of FAC) f.ready = !!f.act;
 export const TREE = { id: 'tree', x: 2400, y: 1700, w: 640 };
 const CANAL = { x0: 2900, y0: 2290, x1: 3960, y1: LH - WALL + 10 };
 // 預留地：之後蓋新設施（全服進度、新功能）用，圍起來的空地
-export const LOTS = [{ x0: 260, y0: 300, x1: 1000, y1: 700 }, { x0: 4060, y0: 300, x1: 4640, y1: 800 }];
+export const LOTS = [{ x0: 4060, y0: 300, x1: 4640, y1: 800 }];      // 西北角那塊已蓋世界王戰場入口
 export const GATES = [{ x: 1960, y: WALL + 70, dir: 'n' }, { x: 2700, y: LH - WALL + 40, dir: 's' }, { x: WALL + 30, y: 1450, dir: 'w' }, { x: LW - WALL - 30, y: 1450, dir: 'e' }];
 export const SPAWN = { x: 2400, y: 1830 };
 

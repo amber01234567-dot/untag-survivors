@@ -14,6 +14,10 @@ class_name = "Hub"
 name = "LOBBY"
 class_name = "Lobby"
 
+[[durable_objects.bindings]]
+name = "WBOSS"
+class_name = "WBoss"
+
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["Hub"]
@@ -22,6 +26,10 @@ new_sqlite_classes = ["Hub"]
 tag = "v2"
 new_sqlite_classes = ["Lobby"]
 
-# 測試環境：全服進度用快轉（一週＝10 分鐘、進度條 12 點）。正式環境不要設這個
+[[migrations]]
+tag = "v3"
+new_sqlite_classes = ["WBoss"]
+
+# 測試環境：全服進度用快轉（一週＝10 分鐘、進度條 12 點）；世界王每 15 分鐘開 12 分鐘。正式環境不要設這個
 [vars]
 WORLD_FAST = "1"

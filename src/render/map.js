@@ -213,7 +213,8 @@ export function loadMapTextures(theme) {
 export const mapReady = (theme) => !!TEX[theme] || !MAP_THEMES.includes(theme);
 // 正式版割草地圖的室內貼圖（依地圖型態）：assets/map/in_<型態>/floor、wall、i14（1×4 貨架類）、i22（2×2 柱子 / 桌子）、out（室外地板，選用）
 const INTEX = {}, IN_LOADING = {};
-const ALL_IN = new Set(['corridor', 'factory', 'heart']);      // 區域十：整張地圖都用該區的牆面與道具（不混用主題的牆）
+const ALL_IN = new Set(['corridor', 'factory', 'heart', 'wb']);
+const ROOF_IN = { wb: ['#10141e', '#2c3c56'] };      // 整張用室內貼圖時的屋頂顏色（預設白色，區域十）      // 區域十：整張地圖都用該區的牆面與道具（不混用主題的牆）
 export function loadIndoor(kind) {
   if (!kind) return Promise.resolve();
   if (!IN_LOADING[kind]) IN_LOADING[kind] = (async () => {
@@ -275,8 +276,9 @@ export class MapRenderer {
       else {
         const edge = !isW(tx - 1, ty) || !isW(tx + 1, ty) || !isW(tx, ty - 1) || !isW(tx, ty + 2) || !isW(tx - 1, ty + 1) || !isW(tx + 1, ty + 1) || !isW(tx - 1, ty - 1) || !isW(tx + 1, ty - 1);
         if (edge) {
-          if (!rpat) { g.fillStyle = allIn ? '#c9ccd4' : th.roof; g.fillRect(x, y, TILE, TILE); }
-          g.fillStyle = allIn ? '#6c707c' : th.roofEdge;
+          const ri = allIn && ROOF_IN[L.mapKind];
+          if (!rpat) { g.fillStyle = ri ? ri[0] : allIn ? '#c9ccd4' : th.roof; g.fillRect(x, y, TILE, TILE); }
+          g.fillStyle = ri ? ri[1] : allIn ? '#6c707c' : th.roofEdge;
           if (!isW(tx - 1, ty)) g.fillRect(x, y, 2, TILE);
           if (!isW(tx + 1, ty)) g.fillRect(x + TILE - 2, y, 2, TILE);
           if (!isW(tx, ty - 1)) g.fillRect(x, y, TILE, 2);

@@ -357,3 +357,10 @@ E('r10format', { name: '格式化者', hp: 560, speed: 56, dmg: 22, r: 22, xp: 3
 E('r10gate', { name: '守門者', hp: 56000, speed: 80, dmg: 70, r: 52, xp: 4400, ai: 'boss_r10gate', kbRes: 1, boss: true, aura: '#ffffff', fxc: 5 });
 E('r10printer', { name: '印製機', hp: 50000, speed: 40, dmg: 72, r: 64, xp: 4600, ai: 'boss_r10printer', kbRes: 1, boss: true, aura: '#f2f2f2', fxc: 5 });
 E('r10tag', { name: 'TAG', hp: 46000, speed: 46, dmg: 76, r: 66, xp: 6000, ai: 'boss_r10tag', kbRes: 1, boss: true, aura: '#ffffff', fxc: 5 });
+// 世界王戰場（第 7 項）：小怪沿用區域十的圖、數值是區域一的強度（關卡等級另外放大）；世界王本身的血量以伺服器為準
+E('wbm_err', { name: '散落的索引', img: 'r10err', hp: 8, speed: 150, dmg: 4, r: 9, xp: 1, ai: 'swarm' });
+E('wbm_drone', { name: '巡檔無人機', img: 'r10drone', hp: 14, speed: 112, dmg: 4, r: 14, xp: 1, ai: 'swarm', fly: true });
+E('wbm_blank', { name: '待歸檔者', img: 'r10blank', hp: 30, speed: 74, dmg: 7, r: 16, xp: 2, ai: 'chase' });
+E('wbm_exec', { name: '歸檔執行者', img: 'r10exec', hp: 42, speed: 64, dmg: 8, r: 16, xp: 2, ai: 'chase', kbRes: 0.6 });
+E('wbm_elite', { name: '歸檔衛士', img: 'r10sorter', hp: 420, speed: 60, dmg: 11, r: 24, xp: 18, ai: 'chase', kbRes: 1 });
+E('wboss', { name: '總歸檔巨像', hp: 1e9, speed: 0, dmg: 22, r: 92, xp: 0, ai: 'boss_wb', kbRes: 1, boss: true, aura: '#ff5a3d', fxc: 5 });

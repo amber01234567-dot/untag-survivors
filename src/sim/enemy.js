@@ -115,6 +115,7 @@ function shootAt(W, e, kind, a, speed, dmg, o) {
 }
 
 const AI = {
+  boss_wb(W, e, dt) { if (W.wbAI) W.wbAI(W, e, dt); },      // 世界王：招式在 sim/wb.js
   chase(W, e, dt, sp) { if (!e.tgt) return wander(W, e, dt, sp); seek(W, e, dt, sp, e.tgt.x, e.tgt.y); },
   swarm(W, e, dt, sp) {
     if (!e.tgt) return wander(W, e, dt, sp);

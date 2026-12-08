@@ -6,6 +6,9 @@ import { STATS, STAT_CAP, MILESTONE, LEVEL_CAP, statPoints } from '../data/stats
 import { BRANCHES, BRANCH_MAX, SKILL_REQ, branchPoints, nodeOpen as brOpen } from '../data/branches.js';
 import { Plaza, EMOTES as EMO } from './plaza.js';
 import { world } from '../net/world.js';
+import { wbInfo } from '../net/wbnet.js';
+import { itemName } from '../data/equip.js';
+import '../data/wboss.js';
 import { TRAINING_ID, HORDE_ID } from '../data/chapters.js';
 import { REGIONS, GOAL_NAME, WORLD, BASE_POS, INTERLUDES, regionNodes } from '../data/regions.js';
 import { previewStats } from '../sim/player.js';
@@ -96,6 +99,8 @@ export class Screens {
     mount(this.el);
     if (name === 'lobby') this.drawTopo();
     if (name === 'home') startLogoFire(this.el);
+    clearInterval(this.wbT);
+    if (name === 'wboss') { wbInfo.load(true).then(() => { if (this.cur === 'wboss') this.refresh(); }); this.wbT = setInterval(() => { if (this.cur !== 'wboss') return clearInterval(this.wbT); const w = wbInfo.st; if (!w || Date.now() - wbInfo.at > 15e3) { wbInfo.load().then(() => this.cur === 'wboss' && this.refresh()); return; } const was = this.wbOpen, s = this.el.querySelector('.wbstate'); if (was !== (w.open && wbInfo.now() < w.end) || (!w.open && wbInfo.now() >= w.next)) { wbInfo.load(true).then(() => this.cur === 'wboss' && this.refresh()); return; } if (s) s.innerHTML = this.wbState(); }, 1000); }
     if (name === 'world' || name === 'region' || name === 'command') { world.onChange = () => { if (['world', 'region', 'command'].includes(this.cur)) this.refresh(); }; world.load(); }
   }
   refresh() { if (this.cur) { const sc = this.el.querySelector('.scroll'); const y = sc ? sc.scrollTop : 0; this.show(this.cur); const s2 = this.el.querySelector('.scroll'); if (s2) s2.scrollTop = y; } }
@@ -108,6 +113,7 @@ export class Screens {
     if (a === 'loadout') { this.back = this.loBack = 'plaza'; this.show('loadout'); return; }
     if (a === 'shop') { this.back = 'plaza'; this.show('shop'); return; }
     if (a === 'command') { this.back = 'plaza'; this.cmdBack = null; this.show('command'); return; }
+    if (a === 'wboss') { this.back = 'plaza'; this.show('wboss'); return; }
   }
   async act(a, v) {
     const app = this.app, ses = app.session;
@@ -124,6 +130,9 @@ export class Screens {
         case 'rsel': this.rsel = v; this.rclear = false; this.refresh(); break;
         case 'rclear': this.rclear = !this.rclear; this.refresh(); break;
         case 'cmd': this.cmdBack = this.cur; this.show('command'); break;
+        case 'wbgo': { const w = wbInfo.st; if (!w || !w.open) { this.app.toast('戰場還沒開放'); break; } if (w.boss.killed) { this.app.toast('這個時段的世界王已經被打倒了'); break; } this.app.startWB(); break; }
+        case 'wbclaim': { const list = await wbInfo.claim(); if (!list.length) { this.app.toast('沒有可以領的獎勵'); break; } const r = save.wbClaim(list); this.wbGot = { list, r }; wbInfo.load(true).then(() => this.cur === 'wboss' && this.refresh()); this.refresh(); break; }
+        case 'wbok': this.wbGot = null; this.refresh(); break;
         case 'wgo': this.worldBack = 'command'; this.il = null; this.show('world'); break;
         case 'rdiff': this.rdiff = +v; this.refresh(); break;
         case 'rclose': this.rsel = null; this.refresh(); break;
@@ -593,6 +602,7 @@ export class Screens {
   // 打完一場正式版關卡：回到區域頁；第一次通關而且有通關劇情，直接打開那一關的通關劇情
   afterV3() {
     const r = save.lastRes; save.lastRes = null;
+    if (r && r.stage === 'WB') { this.back = 'plaza'; this.show('wboss'); return; }
     if (r && STAGES[r.stage] && STAGES[r.stage].region) this.rreg = STAGES[r.stage].region;
     if (r && r.won && r.firstClear && STAGES[r.stage] && STAGES[r.stage].clearStory) { this.rsel = r.stage; this.rclear = true; } else this.rsel = null;
     this.show('region');
@@ -654,6 +664,31 @@ export class Screens {
       <div class="topbar"><button class="btn small ghost" data-a="back">← 返回</button><div class="title">⚑ 戰況指揮所</div><div class="dim" style="font-size:12px">全服一起把世界拿回來。前線：區域${CN[W.front - 1]}・${nextTxt}</div><div class="sp"></div>${IS_TEST ? '<button class="btn small" data-a="wgo">打開世界地圖</button>' : ''}</div>
       <div class="cmhelp">在開放中的區域通關就會替那區加全服進度（首領關加得多、難度越高越多；同一天在同一區打越多，之後加得越少）。進度條滿了，區域首領才能挑戰；第一支打倒它的隊伍刻名紀念碑。前線那一區被攻克後，下一區開放（最快每週一區）。</div>
       <div class="cmlist scroll">${rows}</div></div>`;
+  }
+  // ───────── 世界王戰場入口 ─────────
+  wboss() {
+    const w = wbInfo.st, top = '<div class="topbar"><button class="btn small ghost" data-a="back">← 返回</button><div class="title">☠ 世界王戰場</div></div>';
+    if (!w) return `<div class="page">${top}<div class="panel" style="margin:20px;padding:20px">${cloud.on ? '正在讀取戰場資料…' : '離線中，連上伺服器才能進入世界王戰場'}</div></div>`;
+    const b = w.boss, pct = b.max ? Math.max(0, b.hp / b.max * 100) : 0, state = this.wbState(); this.wbOpen = w.open;
+    const got = this.wbGot ? `<div class="wbgot"><b>領到獎勵！</b>${this.wbGot.list.map((x) => `<div>第 ${x.gen} 隻：傷害第 ${x.rank} 名／${x.n} 人</div>`).join('')}<div>金幣 +${this.wbGot.r.coins}</div><div>${this.wbGot.r.drops.map((d) => esc(itemName(d.it))).join('、')}</div><button class="btn small" data-a="wbok">好</button></div>` : '';
+    return `<div class="page wboss">${top}
+      <div class="wbbox">
+        <img class="wbart" src="assets/enemies/wboss.webp" alt="">
+        <div class="wbmain">
+          <div class="wbname">${esc(b.name)} <span class="dim">第 ${b.gen} 隻</span></div>
+          <div class="cmbar wbhp"><div style="width:${pct}%"></div><span>${b.killed ? '已被打倒' : `${Math.round(b.hp).toLocaleString()}／${b.max.toLocaleString()}`}</span></div>
+          <div class="wbstate">${state}</div>
+          <div class="dim">每天 20:00、22:00 開戰，各 30 分鐘。全服共用一條血，跨場次保留。開戰越久王越虛弱（目前受到傷害 ×${b.wk}）。</div>
+          <div class="wbtop">${w.top.length ? w.top.map((t, i) => `<span>${['🥇', '🥈', '🥉', '4.', '5.'][i]} ${esc(t[0])} <b>${t[1].toLocaleString()}</b></span>`).join('') : '<span class="dim">還沒有人出手</span>'}</div>
+          <div>我的傷害：<b>${(w.mine || 0).toLocaleString()}</b>${w.open ? `　戰場人數：${w.n}` : ''}</div>
+          <div class="wbbtns"><button class="btn big" data-a="wbgo" ${w.open && !b.killed ? '' : 'disabled'}>進入戰場</button>${w.rewards ? `<button class="btn" data-a="wbclaim">領取獎勵（${w.rewards}）</button>` : ''}</div>
+          <div class="dim" style="font-size:12px">戰場分成入口與王房：入口是安全區，先在入口選完強化再進去。王的大招看地上的預警圈；「集合分攤」要大家站進同一個圈，「散開」要離別人遠一點。倒地時旁邊的人可以救你，15 秒沒人救就回到入口。打倒後有出手的人都能領獎，傷害名次越前面越多。</div>
+        </div>
+      </div>${got}</div>`;
+  }
+  wbState() {
+    const w = wbInfo.st, now = wbInfo.now(), s = Math.max(0, Math.ceil((w.end - now) / 1000));
+    return w.boss.killed && w.open ? '<b class="ok">這個時段的世界王已經被打倒了！下個時段會出現新的一隻</b>' : w.open ? `<b class="full">開戰中・剩下 ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}</b>` : `下一場：${fmtDate(w.next)}（${fmtLeft(w.next - now)}後）`;
   }
   help() {
     const tab = this.htab || 'basic', pct = (x) => Math.round(x * 100) + '%';

@@ -9,6 +9,7 @@ import { makePlayer, updatePlayer, rollOptions, applyOption, bDmg, addBuff, reca
 import { spawnEnemy, updateEnemy, warn, iceFloor, burnFloor, belt, lavaPool, toxFloor, sporeCloud, coreClone } from './enemy.js';
 import { StageCtl } from './stagectl.js';
 import { HordeCtl } from './horde.js';
+import { WbCtl } from './wb.js';
 import { ACC, FOE, CHAPTER_EL, advMul, BEATS } from '../data/gear.js';
 import { gearFx } from './gearfx.js';
 
@@ -78,7 +79,7 @@ export class World {
     const devB = Math.min(0.5, Math.max(0, ...this.players.map((p) => p.bonus.dev || 0)));
     this.devPow = 1 + devB; this.devCd = 1 - devB;
     this.devices = this.L.devices.map((d) => ({ idx: d.idx, kind: d.kind, x: d.x, y: d.y, zone: d.zone, st: 0, t: 0, tk: 0 }));
-    this.ctl = stage.horde ? new HordeCtl(this) : new StageCtl(this);
+    this.ctl = stage.wb ? new WbCtl(this) : stage.horde ? new HordeCtl(this) : new StageCtl(this);
     if (stage.training) trainInit(this);
     this.flow.compute(this.players);
   }
@@ -194,7 +195,7 @@ export class World {
     this.projs = this.projs.filter((p) => !p.dead);
     if (this.decoys.length) this.decoys = this.decoys.filter((d) => !d.gone);
     if (this.endT > 0) { this.endT -= dt; if (this.endT <= 0) this.state = this.endState; return; }
-    if (!this.alive().length) { this.endState = 'lost'; this.endT = 1.6; this.emit('bn', '全員倒下', 'DEFEATED', 2); }
+    if (!this.alive().length && !this.stage.wb) { this.endState = 'lost'; this.endT = 1.6; this.emit('bn', '全員倒下', 'DEFEATED', 2); }
     else if (this.lvQueue > 0) { this.lvQueue--; this.startPicks(this.time < 1 ? 'supply' : 'level'); }
   }
   win() { if (this.endT > 0) return; this.endState = 'won'; this.endT = 3.2; this.emit('bn', '關卡完成', 'STAGE CLEAR', 1); for (const g of this.pickups.values()) if (g.type === 'g' || g.type === 'c') this.attract(g, this.alive()[0] || this.players[0]); }

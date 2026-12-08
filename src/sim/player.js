@@ -127,6 +127,7 @@ export function updatePlayer(W, p, dt) {
     // 隊友靠近 3 秒可救起；同一場每多倒一次要多花 0.75 秒（最多 6 秒），不然四個人輪流救就永遠不會輸
     let near = false;
     for (const q of W.players) if (q !== p && !q.down && !q.gone && dist2(p.x, p.y, q.x, q.y) < 80 * 80) near = true;
+    if (!near && W.wbNear && W.wbNear(p.x, p.y, 80)) near = true;      // 世界王戰場：其他玩家站在旁邊也能救
     p.reviveP = Math.max(0, p.reviveP + (near ? dt / Math.min(6, 3 + (p.stats.downs - 1) * 0.75) * (p.st.reviveRate || 1) : -dt / 2));
     // 續命守：每關一次，倒地一段時間後自動站起
     if (p.bonus.charm && p.bonus.charm[0] === 'revive' && !p.charmUsed) {

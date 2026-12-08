@@ -14,6 +14,8 @@ import { Input } from './ui/input.js';
 import { CHARS } from './data/characters.js';
 import { STAGES } from './data/chapters.js';
 import { cloud } from './net/cloud.js';
+import { WbNet } from './net/wbnet.js';
+import { wbPrepare } from './data/wboss.js';
 
 const qs = new URLSearchParams(location.search);
 save.load();
@@ -39,12 +41,15 @@ const app = {
     music('s' + (STAGES[msg.stage] ? STAGES[msg.stage].series : 1));
     this.renderer.fx.opts.shake = save.data.settings.shake; this.renderer.fx.opts.dmgNum = save.data.settings.dmgNum;
     rt.view.onEvent = (ev) => { if (ev[0] === 'evo' && ev[1] === rt.myId && ev[3]) { const c = (msg.players.find((q) => q.id === rt.myId) || {}).charId; if (c && save.unlockEvo(c, ev[3])) this.toast('已永久解鎖進化武器：' + ev[2] + '（可在角色頁切換）'); } this.renderer.fx.event(ev, this.frame && this.frame.players); };
-    rt.onEnd = (res) => this.hud.showResult(res);
+    rt.onEnd = (res) => { if (this.wb) { res.wb = { dmg: this.wb.mine, why: this.wb.why }; this.wb.close(); } this.hud.showResult(res); };
+    if (msg.stage === 'WB') this.wb = new WbNet(this, rt, save.data.char + '|' + (save.skinFor(save.data.char) || ''));
     this.hud.start(rt, msg);
     this.input.enabled = true;
     this.input.onPause = () => this.hud.togglePause();
   },
-  stopGame() { music('menu'); this.input.enabled = false; this.hud.stop(); this.rt = null; this.renderer = null; this.frame = null; const g = this.canvas.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, this.canvas.width, this.canvas.height); },
+  // 世界王戰場：單人模擬＋戰場連線（其他玩家由 WbNet 畫進來）
+  startWB() { wbPrepare(save.data.cleared); this.session.startSolo(); this.session.lobby.sel = { stage: 'WB', diff: 0 }; this.session.launch(); },
+  stopGame() { if (this.wb) { this.wb.close(); this.wb = null; } music('menu'); this.input.enabled = false; this.hud.stop(); this.rt = null; this.renderer = null; this.frame = null; const g = this.canvas.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, this.canvas.width, this.canvas.height); },
   // 結算後回大廳
   endGame() { const v3 = this.isV3(); this.stopGame(); this.session.backToLobby(); if (v3) { this.screens.afterV3(); return; } if (!this.screens.cur) this.screens.show('lobby'); },
   isV3() { const st = STAGES[this.session.lobby.sel && this.session.lobby.sel.stage]; return !!(st && st.v3 && this.session.mode !== 'client'); },
@@ -52,6 +57,7 @@ const app = {
   quitGame() {
     const tr = this.hud && this.hud.trainEl; if (tr) { tr.remove(); this.hud.trainEl = null; this.hud.el.classList.remove('training'); }
     const v3 = this.isV3(); this.stopGame();
+    if (v3 && this.session.lobby.sel.stage === 'WB') { save.lastRes = null; this.session.backToLobby(); this.screens.back = 'plaza'; this.screens.show('wboss'); return; }
     if (v3) { save.lastRes = null; this.session.backToLobby(); this.screens.rsel = null; this.screens.show('region'); return; }
     if (tr) { this.session.lobby.sel = { stage: '1-1', diff: 0 }; this.session.backToLobby(); this.screens.back = this.screens.loBack = 'home'; this.screens.show('loadout'); return; }
     if (this.session.mode === 'client') { this.session.leave(); this.session.lobby.players = []; this.screens.show('home'); } else { this.session.backToLobby(); if (!this.screens.cur) this.screens.show('lobby'); }
@@ -96,6 +102,7 @@ async function grantEvoReady() {
   app.toast('測試：進化條件已達成，選金色的進化卡');
 }
 app.grantEvoReady = grantEvoReady;
+addEventListener('keydown', (e) => { if (app.wb && /^Digit[1-6]$/.test(e.code)) app.wb.emote(+e.code[5] - 1); });      // 世界王戰場：1～6 送表情
 addEventListener('keydown', (e) => { if (e.code === 'F9' && app.rt && app.session.mode === 'solo') { e.preventDefault(); grantEvoReady(); } });
 
 let last = performance.now();
@@ -109,6 +116,7 @@ function loop(t) {
   rt.update(dt);
   const f = rt.view.frame(t / 1000, dt);
   if (!f.hud) return;
+  if (app.wb) app.wb.inject(f, dt);
   app.frame = f;
   app.renderer.draw(f, dt);
   app.hud.update(f, dt);
