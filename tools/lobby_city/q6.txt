@@ -1,0 +1,5 @@
+pigeon|s|ONE small city PIGEON standing, side view facing right, about 30 cm tall (tiny compared to a character), grey with an iridescent green-purple neck.
+pigeonfly|s|ONE small city PIGEON FLYING, side view facing right, wings spread up, about 30 cm tall (tiny).
+catloaf|s|ONE chubby orange tabby STREET CAT lying in a cosy loaf pose, side view facing right, eyes half closed, about 40 cm long, with a tiny torn barcode tag on its collar.
+catsit|s|ONE black-and-white tuxedo STREET CAT sitting upright, side view facing right, tail curled, curious, about 35 cm tall.
+catwalk|s|ONE grey tabby STREET CAT walking, side view facing right, tail up, about 45 cm long.

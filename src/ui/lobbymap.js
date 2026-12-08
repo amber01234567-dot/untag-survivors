@@ -286,7 +286,7 @@ export function drawSprite(g, s, me) {
 export function drawFlat(g, L) { for (const s of L) if (s.flat) drawSprite(g, s); }
 // 串燈：路燈頂端之間的下垂燈線，燈泡會發光、慢慢閃
 const BULB = ['#ffd77a', '#ffb36b', '#fff0b0', '#ff9c8a', '#bfe8ff'];
-export function drawLights(g, vx0, vx1, vy0, vy1, t) {
+export function drawLights(g, vx0, vx1, vy0, vy1, t, bright = 1) {
   decor(); if (!LIGHTS) return;
   const TOP = 172;
   for (const [a, b] of LIGHTS) {
@@ -296,23 +296,92 @@ export function drawLights(g, vx0, vx1, vy0, vy1, t) {
     g.strokeStyle = 'rgba(40,35,45,.85)'; g.lineWidth = 2; g.beginPath(); pts.forEach((p, i) => (i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1]))); g.stroke();
     for (let i = 1; i < n; i++) {
       const [x, y0] = pts[i], y = y0 + 8, c = BULB[(i + Math.round(ax)) % BULB.length], fl = 0.75 + 0.25 * Math.sin(t * 2 + i * 1.7 + ax);
-      const rg = g.createRadialGradient(x, y, 0, x, y, 24); rg.addColorStop(0, c + 'aa'); rg.addColorStop(1, c + '00');
-      g.globalAlpha = fl; g.fillStyle = rg; g.beginPath(); g.arc(x, y, 24, 0, 6.283); g.fill(); g.globalAlpha = 1;
+      const R = 24 * bright, rg = g.createRadialGradient(x, y, 0, x, y, R); rg.addColorStop(0, c + 'aa'); rg.addColorStop(1, c + '00');
+      g.globalAlpha = Math.min(1, fl * bright); g.fillStyle = rg; g.beginPath(); g.arc(x, y, R, 0, 6.283); g.fill(); g.globalAlpha = 1;
       g.fillStyle = '#3a3040'; g.fillRect(x - 2, y - 9, 4, 4);
       g.fillStyle = c; g.beginPath(); g.ellipse(x, y, 5, 6.5, 0, 0, 6.283); g.fill();
     }
   }
 }
-// 統一色調：午後暖光＋輕微暗角（畫在螢幕座標）
-export function drawGrade(g, w, h) {
+// 晝夜：跟著玩家電腦的時間。白天午後暖光、傍晚橘紅、晚上藍調（路燈與串燈亮起）
+export function dayPhase(d = new Date()) {
+  const h = d.getHours() + d.getMinutes() / 60;
+  const ramp = (a, b) => Math.max(0, Math.min(1, (h - a) / (b - a)));
+  const night = h < 12 ? 1 - ramp(5, 7) : ramp(18.5, 20);           // 0＝白天，1＝夜晚
+  const dusk = Math.max(0, 1 - Math.abs(h - 18) / 1.3) + Math.max(0, 1 - Math.abs(h - 6) / 1) * 0.6;  // 黃昏與清晨
+  return { night, dusk: Math.min(1, dusk) };
+}
+// 統一色調：午後暖光＋輕微暗角（畫在螢幕座標）；晚上整體壓成藍調
+export function drawGrade(g, w, h, ph = { night: 0, dusk: 0 }) {
   g.save(); g.globalCompositeOperation = 'soft-light';
-  const lg = g.createLinearGradient(0, 0, w, h); lg.addColorStop(0, 'rgba(255,200,120,.55)'); lg.addColorStop(1, 'rgba(255,170,130,.22)');
+  const lg = g.createLinearGradient(0, 0, w, h); lg.addColorStop(0, `rgba(255,${200 - ph.dusk * 70},${120 - ph.dusk * 60},${0.55 + ph.dusk * 0.2})`); lg.addColorStop(1, `rgba(255,${170 - ph.dusk * 60},130,${0.22 + ph.dusk * 0.2})`);
   g.fillStyle = lg; g.fillRect(0, 0, w, h); g.restore();
+  if (ph.night > 0) { g.save(); g.globalCompositeOperation = 'multiply'; g.fillStyle = `rgba(${255 - 135 * ph.night},${255 - 120 * ph.night},${255 - 60 * ph.night},1)`; g.fillRect(0, 0, w, h); g.restore(); }
   g.save(); g.globalCompositeOperation = 'multiply';
   const vg = g.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.45, w / 2, h / 2, Math.max(w, h) * 0.75); vg.addColorStop(0, '#fff'); vg.addColorStop(1, 'rgb(215,200,205)');
   g.fillStyle = vg; g.fillRect(0, 0, w, h); g.restore();
 }
 
+// 夜燈：暗下來以後，路燈與串燈的光暈（疊加光）
+export function drawGlow(g, vx0, vx1, vy0, vy1, t, ph) {
+  if (ph.night < 0.05) return;
+  g.save(); g.globalCompositeOperation = 'lighter';
+  const a = ph.night;
+  for (const o of decor()) {
+    if (o.x < vx0 || o.x > vx1 || o.y < vy0 || o.y > vy1) continue;
+    if (o.k === 'lamp') {
+      let rg = g.createRadialGradient(o.x + 14, o.y - 170, 0, o.x + 14, o.y - 170, 46); rg.addColorStop(0, `rgba(255,220,150,${0.8 * a})`); rg.addColorStop(1, 'rgba(255,200,120,0)'); g.fillStyle = rg; g.fillRect(o.x - 40, o.y - 220, 110, 100);
+      g.save(); g.translate(o.x + 10, o.y - 4); g.scale(1, 0.45); rg = g.createRadialGradient(0, 0, 0, 0, 0, 170); rg.addColorStop(0, `rgba(255,200,120,${0.35 * a})`); rg.addColorStop(1, 'rgba(255,190,110,0)'); g.fillStyle = rg; g.beginPath(); g.arc(0, 0, 170, 0, 6.283); g.fill(); g.restore();
+    } else if (o.k === 'vending') { const rg = g.createRadialGradient(o.x, o.y - 40, 0, o.x, o.y - 40, 70); rg.addColorStop(0, `rgba(160,220,255,${0.4 * a})`); rg.addColorStop(1, 'rgba(160,220,255,0)'); g.fillStyle = rg; g.fillRect(o.x - 70, o.y - 110, 140, 140); }
+  }
+  // 建築門口透出的燈光、傳送門的青光
+  for (const f of FAC) {
+    if (f.x < vx0 || f.x > vx1 || f.y < vy0 || f.y > vy1 || f.flat) continue;
+    const c = f.id === 'portal' ? '80,240,255' : '255,200,130', r = f.w * 0.55;
+    g.save(); g.translate(f.x, f.y - 30); g.scale(1, 0.5); const rg = g.createRadialGradient(0, 0, 0, 0, 0, r); rg.addColorStop(0, `rgba(${c},${(f.id === 'portal' ? 0.55 : 0.3) * a})`); rg.addColorStop(1, `rgba(${c},0)`); g.fillStyle = rg; g.beginPath(); g.arc(0, 0, r, 0, 6.283); g.fill(); g.restore();
+  }
+  g.restore();
+  drawLights(g, vx0, vx1, vy0 - 300, vy1, t, 1 + a * 1.5);
+}
+// 設施招牌：每棟建築頭上一直顯示名稱（施工中的標上工程圖示）
+export function drawSigns(g, vx0, vx1, vy0, vy1, near) {
+  g.font = '800 15px "Noto Sans TC", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  for (const f of FAC) {
+    if (f === near || f.x < vx0 || f.x > vx1 || f.y < vy0 || f.y > vy1) continue;
+    const im = IMG[f.ready ? (f.img || f.id) : 'c_' + f.id], h = im ? f.w * im.height / im.width : f.w * 0.8;
+    const y = f.flat ? f.y - h - 18 : f.y - h * 0.97 - 16, txt = (f.ready ? f.icon + ' ' : '🚧 ') + f.name, w = g.measureText(txt).width + 22;
+    g.fillStyle = f.ready ? 'rgba(16,20,30,.78)' : 'rgba(60,46,20,.72)'; g.beginPath(); g.roundRect(f.x - w / 2, y - 14, w, 28, 14); g.fill();
+    if (f.ready) { g.strokeStyle = 'rgba(45,226,230,.7)'; g.lineWidth = 1.5; g.stroke(); }
+    g.fillStyle = f.ready ? '#fff' : '#ffd98a'; g.fillText(txt, f.x, y + 1);
+  }
+}
+// 噴水池的水花
+export function drawFountain(g, t) {
+  const x = 880, y = 1480 - 70;
+  g.save(); g.fillStyle = 'rgba(220,245,255,.75)';
+  for (let i = 0; i < 14; i++) { const k = (t * 0.9 + i / 14) % 1, a = i * 2.4, r = 8 + k * 34; g.globalAlpha = 0.8 * (1 - k); g.beginPath(); g.arc(x + Math.cos(a) * r, y - 30 * Math.sin(k * Math.PI) + Math.sin(a) * r * 0.35, 2.4, 0, 6.283); g.fill(); }
+  g.restore();
+}
+// 落葉：從畫面裡的樹上慢慢飄下來（純畫面效果）
+const LEAF = [];
+export function drawLeaves(g, vx0, vx1, vy0, vy1, dt) {
+  if (LEAF.length < 26 && Math.random() < dt * 3) {
+    const trees = decor().filter((o) => (o.k === 'streettree' || o.k === 'planter') && o.x > vx0 && o.x < vx1 && o.y > vy0 && o.y < vy1);
+    const tr = trees.length ? trees[(Math.random() * trees.length) | 0] : (TREE.x > vx0 && TREE.x < vx1 ? { x: TREE.x, y: TREE.y, k: 'tree', w: 300 } : null);
+    if (tr) LEAF.push({ x: tr.x + (Math.random() - 0.5) * tr.w * 0.7, y: tr.y - (tr.k === 'tree' ? 420 : 170) + Math.random() * 60, gy: tr.y + Math.random() * 60, t: Math.random() * 6, c: Math.random() < 0.6 ? '#8fb24a' : '#e0b24a' });
+  }
+  for (let i = LEAF.length - 1; i >= 0; i--) {
+    const l = LEAF[i]; l.t += dt;
+    if (l.y < l.gy) { l.y += dt * 38; l.x += Math.sin(l.t * 2.2) * dt * 40 + dt * 10; } else l.rest = (l.rest || 0) + dt;
+    if (l.rest > 4) { LEAF.splice(i, 1); continue; }
+    g.save(); g.globalAlpha = l.rest ? Math.max(0, 1 - l.rest / 4) : 1; g.translate(l.x, l.y); g.rotate(l.y < l.gy ? Math.sin(l.t * 3) * 1.2 : 0.6); g.fillStyle = l.c; g.beginPath(); g.ellipse(0, 0, 5, 2.6, 0, 0, 6.283); g.fill(); g.restore();
+  }
+}
+// 設施的範圍（點建築走過去用）
+export function facilityAt(x, y) {
+  for (const f of FAC) { const im = IMG[f.ready ? (f.img || f.id) : 'c_' + f.id], h = im ? f.w * im.height / im.width : f.w * 0.8; if (Math.abs(x - f.x) < f.w * 0.45 && y < f.y + 10 && y > f.y - h * 0.95) return f; }
+  return null;
+}
 // 小地圖（右上角）：設施與自己的位置
 export function drawMini(g, x, y, w, me, peers) {
   const h = w * LH / LW, s = w / LW;

@@ -14,7 +14,7 @@ for f in sorted(os.listdir(SRC)):
     else:
         bb = im.getchannel('A').point(lambda a: 255 if a > 8 else 0).getbbox()
         if bb: im = im.crop(bb)
-        m = BIG.get(k, 300 if k in SMALL else 760); s = min(1, m / max(im.size))
+        m = BIG.get(k, 160 if k.startswith(('pigeon', 'cat')) else 300 if k in SMALL else 760); s = min(1, m / max(im.size))
         im = im.resize((round(im.width * s), round(im.height * s)), Image.LANCZOS)
     im.save(OUT + k + '.webp', quality=86)
     print(k, im.size)

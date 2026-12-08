@@ -44,7 +44,12 @@ export class Lobby extends DurableObject {
       me.cn = cn - 1; me.ct = now; ws.serializeAttachment(me);
       const text = String(m.text || '').replace(/[\u0000-\u001f\u007f]/g, '').slice(0, 60);
       if (text) this.cast({ t: 'say', id: me.id, text });
-    } else if (m.t === 'emo') { this.cast({ t: 'emo', id: me.id, e: String(m.e || '').slice(0, 12) }, ws); }
+    } else if (m.t === 'emo') {   // 表情：0～5 號，跟聊天共用頻率限制
+      const e = m.e | 0; if (e < 0 || e > 5) return;
+      const cn = Math.min(4, me.cn + (now - me.ct) / 1500); if (cn < 1) return;
+      me.cn = cn - 1; me.ct = now; ws.serializeAttachment(me);
+      this.cast({ t: 'emo', id: me.id, e }, ws);
+    }
   }
   async webSocketClose(ws) { const me = this.info(ws); this.cast({ t: 'leave', id: me.id }, ws); }
   async webSocketError(ws) { const me = this.info(ws); this.cast({ t: 'leave', id: me.id }, ws); }

@@ -1,10 +1,15 @@
-// 據點大廳：城市祕密據點。可以走動、看到其他玩家、聊天，走到設施前按 E（手機點按鈕）使用設施。
+// 據點大廳：城市祕密據點。可以走動、看到其他玩家、聊天、做表情，走到設施前按 E（手機點按鈕）使用設施；
+// 也可以直接點地面走過去、點建築走過去並打開。鴿子、街貓、落葉、晝夜都只在各自畫面上跑，不佔伺服器流量。
 // 省伺服器用量：位置只在改變方向 / 停下時送出，而且最快每 2 秒一次；其他人的位置由各自畫面依方向推算（含碰撞），收到新位置再平滑修正。
 import { SERVER } from '../core/config.js';
 import { cloud } from '../net/cloud.js';
 import { drawChar, charHeight, loadSet } from '../render/chibi.js';
 import { CHARS } from '../data/characters.js';
-import { LW as W, LH as H, BOUND, SPAWN, loadLobby, drawGround, sprites, drawSprite, drawFlat, drawShadows, drawLights, drawGrade, blocked, nearFacility, drawMini } from './lobbymap.js';
+import { LW as W, LH as H, BOUND, SPAWN, loadLobby, drawGround, sprites, drawSprite, drawFlat, drawShadows, drawLights, drawGrade, drawGlow, drawSigns, drawFountain, drawLeaves, dayPhase, facilityAt, blocked, nearFacility, drawMini } from './lobbymap.js';
+import { Life } from './lobbylife.js';
+
+// 表情（鍵盤 1～6）。伺服器只轉發這幾種
+export const EMOTES = ['👋', '❤️', '😂', '🎉', '👍', '😢'];
 
 const SPEED = 260, SEND_GAP = 2000;      // 免費額度：50 人測試約每人每分鐘 11 則（含聊天）
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -16,15 +21,20 @@ export class Plaza {
     this.cv = root.querySelector('#plazacv'); this.g = this.cv.getContext('2d'); this.log = root.querySelector('#plazalog'); this.inp = root.querySelector('#plazain'); this.stat = root.querySelector('#plazastat');
     this.me = { id: cloud.id, name: this.app.saveName(), x: SPAWN.x + (Math.random() - 0.5) * 300, y: SPAWN.y + (Math.random() - 0.5) * 100, dx: 0, dy: 0, face: 1, t: 0, look, say: '', sayT: 0 };
     this.lastSent = { dx: 0, dy: 0, at: 0 }; this.pend = false;
-    this.loadLook(look); loadLobby(); this.L = sprites(); this.fac = null;
+    this.loadLook(look); loadLobby(); this.L = sprites(); this.fac = null; this.life = new Life(); this.goal = null; this.ph = dayPhase(); this.phAt = 0; this.emoAt = 0;
+    root.querySelectorAll('[data-emo]').forEach((b) => b.addEventListener('click', () => this.emote(+b.dataset.emo)));
     this.useBtn = root.querySelector('#plazause'); if (this.useBtn) this.useBtn.addEventListener('click', () => this.use());
     this.inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') { this.say(this.inp.value); this.inp.value = ''; } e.stopPropagation(); });
-    this.onKey = (e) => { if (!this.on || document.activeElement === this.inp) return; if (e.key === 'Enter') { this.inp.focus(); e.preventDefault(); } else if (e.code === 'KeyE' || e.code === 'Space') { this.use(); e.preventDefault(); } };
+    this.onKey = (e) => { if (!this.on || document.activeElement === this.inp) return; if (e.key === 'Enter') { this.inp.focus(); e.preventDefault(); } else if (e.code === 'KeyE' || e.code === 'Space') { this.use(); e.preventDefault(); } else if (/^Digit[1-6]$/.test(e.code)) { this.emote(+e.code.slice(5) - 1); } };
     addEventListener('keydown', this.onKey);
     this.touch = { id: null, ox: 0, oy: 0, mx: 0, my: 0 };
-    this.cv.addEventListener('pointerdown', (e) => { if (e.pointerType === 'mouse') return; this.touchUI = true; this.touch.id = e.pointerId; this.touch.ox = e.clientX; this.touch.oy = e.clientY; this.cv.setPointerCapture(e.pointerId); });
-    this.cv.addEventListener('pointermove', (e) => { if (e.pointerId !== this.touch.id) return; const dx = e.clientX - this.touch.ox, dy = e.clientY - this.touch.oy, d = Math.hypot(dx, dy); this.touch.mx = d < 10 ? 0 : dx / Math.max(d, 50); this.touch.my = d < 10 ? 0 : dy / Math.max(d, 50); });
-    const end = (e) => { if (e.pointerId === this.touch.id) { this.touch.id = null; this.touch.mx = this.touch.my = 0; } };
+    // 滑鼠點一下：走到那裡（點到建築就走過去並打開）。手指：拖曳＝搖桿，輕點＝走過去
+    this.cv.addEventListener('pointerdown', (e) => {
+      if (e.pointerType === 'mouse') { if (e.button === 0) this.clickTo(e.clientX, e.clientY); return; }
+      this.touchUI = true; this.touch.id = e.pointerId; this.touch.ox = e.clientX; this.touch.oy = e.clientY; this.touch.drag = false; this.cv.setPointerCapture(e.pointerId);
+    });
+    this.cv.addEventListener('pointermove', (e) => { if (e.pointerId !== this.touch.id) return; const dx = e.clientX - this.touch.ox, dy = e.clientY - this.touch.oy, d = Math.hypot(dx, dy); if (d > 14) { this.touch.drag = true; this.goal = null; } this.touch.mx = d < 10 ? 0 : dx / Math.max(d, 50); this.touch.my = d < 10 ? 0 : dy / Math.max(d, 50); });
+    const end = (e) => { if (e.pointerId === this.touch.id) { if (!this.touch.drag && e.type === 'pointerup') this.clickTo(e.clientX, e.clientY); this.touch.id = null; this.touch.mx = this.touch.my = 0; } };
     this.cv.addEventListener('pointerup', end); this.cv.addEventListener('pointercancel', end);
     this.connect();
     this.last = performance.now();
@@ -52,6 +62,7 @@ export class Plaza {
     else if (m.t === 'join') { this.addPeer(m.p, now); this.sys(`${m.p.name || '玩家'} 進入大廳`); this.count(); }
     else if (m.t === 'leave') { const p = this.peers.get(m.id); if (p) { this.sys(`${p.name || '玩家'} 離開了`); this.peers.delete(m.id); this.count(); } }
     else if (m.t === 'mv') { const p = this.peers.get(m.id); if (p) { p.sx = m.x; p.sy = m.y; p.dx = m.dx; p.dy = m.dy; p.at = now; if (Math.abs(m.dx) > 0.15) p.face = m.dx > 0 ? 1 : -1; } }
+    else if (m.t === 'emo') { const p = this.peers.get(m.id); if (p && EMOTES[m.e] !== undefined) { p.emo = EMOTES[m.e]; p.emoT = 2.6; } }
     else if (m.t === 'say') { const p = m.id === this.me.id ? this.me : this.peers.get(m.id); if (p) { p.say = m.text; p.sayT = 4.5; this.line(p.name || '玩家', m.text, p === this.me); } }
   }
   loadLook(look) { const [c, set] = String(look || '').split('|'); if (set && CHARS[c]) loadSet(c, set); }
@@ -60,6 +71,21 @@ export class Plaza {
   line(name, text, mine) { const d = document.createElement('div'); d.innerHTML = `<b${mine ? ' class="me"' : ''}>${esc(name)}</b> ${esc(text)}`; this.log.appendChild(d); while (this.log.children.length > 40) this.log.firstChild.remove(); this.log.scrollTop = 1e6; }
   sys(text) { const d = document.createElement('div'); d.className = 'sys'; d.textContent = text; this.log.appendChild(d); while (this.log.children.length > 40) this.log.firstChild.remove(); this.log.scrollTop = 1e6; }
   say(text) { text = String(text || '').trim().slice(0, 60); if (text && this.ws && this.ws.readyState === 1) { this.ws.send(JSON.stringify({ t: 'say', text })); this.sent++; } this.inp.blur(); }
+  emote(i) {
+    const now = performance.now(); if (EMOTES[i] === undefined || now - this.emoAt < 1500) return; this.emoAt = now;
+    this.me.emo = EMOTES[i]; this.me.emoT = 2.6;
+    if (this.ws && this.ws.readyState === 1) { this.ws.send(JSON.stringify({ t: 'emo', e: i })); this.sent++; }
+  }
+  // 螢幕座標 → 地圖座標，設定要走去的地方
+  clickTo(sx, sy) {
+    const v = this.view; if (!v) return; const r = this.cv.getBoundingClientRect();
+    const x = (sx - r.left) / v.sc + v.cx - v.vw / 2, y = (sy - r.top) / v.sc + v.cy - v.vh / 2;
+    const cat = this.life.catNear(x, y);
+    const f = facilityAt(x, y);
+    if (f) this.goal = { x: f.x, y: f.flat ? f.y - 120 : f.y + 40, f, stuck: 0 };
+    else this.goal = { x, y, cat, stuck: 0 };
+    this.mark = { x: this.goal.x, y: this.goal.y, t: 0 };
+  }
   sendMove(force) {
     const me = this.me, now = performance.now();
     if (!this.ws || this.ws.readyState !== 1) return;
@@ -72,23 +98,35 @@ export class Plaza {
     let mx = 0, my = 0;
     if (!typing) { const k = this.app.input.keys; mx = (k.has('KeyD') || k.has('ArrowRight') ? 1 : 0) - (k.has('KeyA') || k.has('ArrowLeft') ? 1 : 0); my = (k.has('KeyS') || k.has('ArrowDown') ? 1 : 0) - (k.has('KeyW') || k.has('ArrowUp') ? 1 : 0); }
     if (!mx && !my) { mx = this.touch.mx; my = this.touch.my; }
+    if (mx || my) this.goal = null;
     const l = Math.hypot(mx, my); if (l > 1) { mx /= l; my /= l; }
     // 方向量化成 8 向，避免搖桿的微小抖動一直觸發回報
     let qx = 0, qy = 0; if (l > 0.2) { const a = Math.round(Math.atan2(my, mx) / (Math.PI / 4)) * (Math.PI / 4); qx = Math.cos(a); qy = Math.sin(a); }
-    { const nx = me.x + qx * SPEED * dt, ny = me.y + qy * SPEED * dt; if (!blocked(nx, me.y)) me.x = nx; if (!blocked(me.x, ny)) me.y = ny; }
+    // 點地面走路：直線走過去（方向不變就不送訊息），被擋住太久就放棄
+    const gl = this.goal;
+    if (gl && !qx && !qy) {
+      const d = Math.hypot(gl.x - me.x, gl.y - me.y);
+      if (d < 10 || gl.stuck > 0.6 || (gl.f && nearFacility(me.x, me.y) === gl.f)) { const tf = gl.f; this.goal = null; if (tf && nearFacility(me.x, me.y) === tf) { this.fac = tf; this.use(); } else if (gl.cat && this.life.catNear(me.x, me.y) === gl.cat) this.life.pet(gl.cat); }
+      else { const a = Math.atan2(gl.y - me.y, gl.x - me.x); qx = +Math.cos(a).toFixed(2); qy = +Math.sin(a).toFixed(2); }
+    }
+    { const ox = me.x, oy = me.y, nx = me.x + qx * SPEED * dt, ny = me.y + qy * SPEED * dt; if (!blocked(nx, me.y)) me.x = nx; if (!blocked(me.x, ny)) me.y = ny; if (this.goal) this.goal.stuck = Math.hypot(me.x - ox, me.y - oy) < SPEED * dt * 0.3 ? this.goal.stuck + dt : 0; }
     const f = nearFacility(me.x, me.y); if (f !== this.fac) { this.fac = f; if (this.useBtn) { this.useBtn.hidden = !f; if (f) this.useBtn.textContent = f.ready ? f.name : f.name + '（施工中）'; } }
     if (Math.abs(qx) > 0.15) me.face = qx > 0 ? 1 : -1;
     if (Math.abs(qx - me.dx) > 0.01 || Math.abs(qy - me.dy) > 0.01) { me.dx = qx; me.dy = qy; this.sendMove(false); }
     else if (this.pend && now - this.lastSent.at >= SEND_GAP) this.sendMove(false);
-    me.t += dt; if (me.sayT > 0) me.sayT -= dt;
+    me.t += dt; if (me.sayT > 0) me.sayT -= dt; if (me.emoT > 0) me.emoT -= dt;
+    if (this.mark) { this.mark.t += dt; if (this.mark.t > 0.8) this.mark = null; }
+    this.life.update(dt, [me, ...this.peers.values()]);
+    if ((this.phAt += dt) > 30) { this.phAt = 0; this.ph = dayPhase(); }
     for (const p of this.peers.values()) {
       // 依最後回報的位置與方向往前推算（跟自己一樣會被建築擋住），畫面上的位置再平滑靠過去
       const el = (now - p.at) / 1000, go = el < 12;      // 超過 12 秒沒消息就停下，避免斷線的人一直走
       if (go && (p.dx || p.dy)) { const nx = p.sx + p.dx * SPEED * dt, ny = p.sy + p.dy * SPEED * dt; if (!blocked(nx, p.sy)) p.sx = nx; if (!blocked(p.sx, ny)) p.sy = ny; }
       const k = Math.min(1, dt * 6); p.x += (p.sx - p.x) * k; p.y += (p.sy - p.y) * k;
       p.moving = go && (Math.abs(p.dx) + Math.abs(p.dy) > 0.1);
-      p.t += dt; if (p.sayT > 0) p.sayT -= dt;
+      p.t += dt; if (p.sayT > 0) p.sayT -= dt; if (p.emoT > 0) p.emoT -= dt;
     }
+    this.dt = dt;
   }
   draw(t) {
     const cv = this.cv, g = this.g, dpr = Math.min(2, window.devicePixelRatio || 1), cw = cv.clientWidth, ch = cv.clientHeight;
@@ -96,17 +134,28 @@ export class Plaza {
     const sc = Math.max(cw / 1280, ch / 720) * (cw < 700 ? 1.25 : 1), vw = cw / sc, vh = ch / sc, me = this.me;
     const cx = Math.max(vw / 2, Math.min(W - vw / 2, me.x)), cy = Math.max(vh / 2, Math.min(H - vh / 2, me.y - 40));
     g.setTransform(dpr * sc, 0, 0, dpr * sc, 0, 0); g.fillStyle = '#07090f'; g.fillRect(0, 0, vw, vh);
-    g.translate(vw / 2 - cx, vh / 2 - cy);
+    g.translate(vw / 2 - cx, vh / 2 - cy); this.view = { sc, cx, cy, vw, vh };
     drawGround(g, cx - vw / 2, cy - vh / 2, vw, vh, t);
+    // 點地面的落點標記
+    if (this.mark) { const k = this.mark.t / 0.8; g.strokeStyle = `rgba(45,226,230,${1 - k})`; g.lineWidth = 3; g.beginPath(); g.ellipse(this.mark.x, this.mark.y, 10 + k * 18, (10 + k * 18) * 0.45, 0, 0, 6.283); g.stroke(); }
     drawFlat(g, this.L);
     const vx0 = cx - vw / 2 - 600, vx1 = cx + vw / 2 + 600, vy0 = cy - vh / 2 - 100, vy1 = cy + vh / 2 + 900;
     drawShadows(g, this.L, vx0, vx1, vy0, vy1);
+    this.life.shadows(g, vx0, vx1, vy0, vy1);
     for (const p of [...this.peers.values(), me]) { g.fillStyle = 'rgba(26,20,48,.28)'; g.beginPath(); g.ellipse(p.x + 10, p.y + 2, 24, 8, -0.2, 0, 6.283); g.fill(); }
-    const all = [...this.peers.values(), me].map((p) => ({ p, y: p.y })).concat(this.L.filter((s) => !s.flat && s.x > vx0 && s.x < vx1 && s.y + (s.oy || 0) > vy0 && s.y + (s.oy || 0) < vy1)).sort((a, b) => a.y - b.y);
-    for (const o of all) { if (o.p) this.drawOne(g, o.p, t, o.p === me); else drawSprite(g, o, me); }
+    // 自己腳下的青色圈：人多時一眼找到自己
+    g.strokeStyle = 'rgba(45,226,230,.85)'; g.lineWidth = 2.5; g.beginPath(); g.ellipse(me.x, me.y + 2, 26, 10, 0, 0, 6.283); g.stroke();
+    const all = [...this.peers.values(), me].map((p) => ({ p, y: p.y })).concat(this.L.filter((s) => !s.flat && s.x > vx0 && s.x < vx1 && s.y + (s.oy || 0) > vy0 && s.y + (s.oy || 0) < vy1), this.life.items(vx0, vx1, vy0, vy1)).sort((a, b) => a.y - b.y);
+    for (const o of all) { if (o.p) this.drawOne(g, o.p, t, o.p === me); else if (o.draw) o.draw(g); else drawSprite(g, o, me); }
+    drawFountain(g, t); drawLeaves(g, vx0, vx1, vy0, vy1, this.dt || 0.016); this.life.drawHearts(g);
     drawLights(g, vx0, vx1, vy0 - 300, vy1, t);
-    g.setTransform(dpr, 0, 0, dpr, 0, 0); drawGrade(g, cw, ch);
+    g.setTransform(dpr, 0, 0, dpr, 0, 0); drawGrade(g, cw, ch, this.ph);
     g.setTransform(dpr * sc, 0, 0, dpr * sc, 0, 0); g.translate(vw / 2 - cx, vh / 2 - cy);
+    drawGlow(g, vx0, vx1, vy0, vy1, t, this.ph);
+    // 名字與對話框畫在色調之上，晚上也看得清楚
+    const crowd = this.peers.size > 8;
+    for (const p of [...this.peers.values(), me]) if (p.x > vx0 && p.x < vx1 && p.y > vy0 && p.y < vy1) this.drawTag(g, p, p === me, crowd);
+    drawSigns(g, vx0, vx1, vy0, vy1 + 400, this.fac);
     if (this.fac) this.drawPrompt(g, this.fac, t);
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     const mw = Math.min(220, cw * 0.28); drawMini(g, cw - mw - 12, 54, mw, me, this.peers.values());
@@ -119,15 +168,27 @@ export class Plaza {
     g.strokeStyle = '#2de2e6'; g.lineWidth = 2; g.stroke(); g.fillStyle = '#fff'; g.fillText(txt, f.x, y + 1);
   }
   use() {
-    const f = this.fac; if (!f) return;
+    const f = this.fac;
+    if (!f) { const c = this.life.catNear(this.me.x, this.me.y); if (c) this.life.pet(c); return; }
     if (!f.ready) { this.app.toast(`${f.name}：施工中，功能完成後就會蓋好`); return; }
     this.app.screens.fromPlaza(f.act);
   }
   drawOne(g, p, t, mine) {
     const [charId, set] = String(p.look || '').split('|'), id = CHARS[charId] ? charId : 'tingge', moving = mine ? (Math.abs(p.dx) + Math.abs(p.dy) > 0.1) : p.moving;
-    g.save(); g.translate(p.x, p.y); drawChar(g, id, { t: p.t, moving, atk: 0, aim: 0, flip: p.face < 0, set: set || '-' }); g.restore();
-    const top = p.y - charHeight(id) * 1.15 - 14;
-    g.font = '700 13px "Noto Sans TC", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'alphabetic'; g.lineWidth = 3; g.strokeStyle = 'rgba(0,0,0,.8)'; g.strokeText(p.name || '玩家', p.x, top); g.fillStyle = mine ? '#2de2e6' : '#e9eef5'; g.fillText(p.name || '玩家', p.x, top);
+    const hop = p.emoT > 2.1 ? Math.sin((2.6 - p.emoT) / 0.5 * Math.PI) * 10 : 0;      // 做表情時跳一下
+    g.save(); g.translate(p.x, p.y - hop); drawChar(g, id, { t: p.t, moving, atk: 0, aim: 0, flip: p.face < 0, set: set || '-' }); g.restore();
+  }
+  // 名字、表情、對話框。人多時只顯示附近、正在說話或做表情的人的名字，畫面才不會被名字蓋滿
+  drawTag(g, p, mine, crowd) {
+    const [charId] = String(p.look || '').split('|'), id = CHARS[charId] ? charId : 'tingge', top = p.y - charHeight(id) * 1.15 - 14, me = this.me;
+    const dist = Math.hypot(p.x - me.x, p.y - me.y), talk = p.sayT > 0 || p.emoT > 0;
+    const na = mine || talk || !crowd ? 1 : Math.max(0, Math.min(1, (420 - dist) / 160));
+    if (na > 0) { g.globalAlpha = na; g.font = '700 13px "Noto Sans TC", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'alphabetic'; g.lineWidth = 3; g.strokeStyle = 'rgba(0,0,0,.8)'; g.strokeText(p.name || '玩家', p.x, top); g.fillStyle = mine ? '#2de2e6' : '#e9eef5'; g.fillText(p.name || '玩家', p.x, top); g.globalAlpha = 1; }
+    if (p.emoT > 0 && p.emo) {
+      const k = 2.6 - p.emoT, s = k < 0.2 ? k / 0.2 * 1.25 : k < 0.35 ? 1.25 - (k - 0.2) / 0.15 * 0.25 : 1, y = top - (p.sayT > 0 ? 64 : 22) - Math.min(8, k * 20);
+      g.globalAlpha = Math.min(1, p.emoT * 2); g.fillStyle = 'rgba(255,255,255,.95)'; g.beginPath(); g.arc(p.x, y, 19 * s, 0, 6.283); g.fill();
+      g.font = `${Math.round(24 * s)}px sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(p.emo, p.x, y + 1); g.globalAlpha = 1; g.textBaseline = 'alphabetic';
+    }
     if (p.sayT > 0 && p.say) {
       g.font = '700 14px "Noto Sans TC", sans-serif'; const w = Math.min(260, g.measureText(p.say).width + 18), a = Math.min(1, p.sayT * 2);
       g.globalAlpha = a; g.fillStyle = 'rgba(245,247,250,.96)'; g.beginPath(); g.roundRect(p.x - w / 2, top - 44, w, 26, 8); g.fill(); g.beginPath(); g.moveTo(p.x - 6, top - 19); g.lineTo(p.x + 6, top - 19); g.lineTo(p.x, top - 12); g.fill();

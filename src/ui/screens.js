@@ -4,7 +4,7 @@ import { cloud } from '../net/cloud.js';
 import { IS_TEST } from '../core/config.js';
 import { STATS, STAT_CAP, MILESTONE, LEVEL_CAP, statPoints } from '../data/stats.js';
 import { BRANCHES, BRANCH_MAX, SKILL_REQ, branchPoints, nodeOpen as brOpen } from '../data/branches.js';
-import { Plaza } from './plaza.js';
+import { Plaza, EMOTES as EMO } from './plaza.js';
 import { TRAINING_ID, HORDE_ID } from '../data/chapters.js';
 import { REGIONS, GOAL_NAME, WORLD, BASE_POS, INTERLUDES, regionNodes } from '../data/regions.js';
 import { previewStats } from '../sim/player.js';
@@ -683,9 +683,10 @@ export class Screens {
   plaza() {
     return `<div class="page plaza">
       <canvas id="plazacv"></canvas>
-      <div class="plazatop"><button class="btn small ghost" data-a="back">← 離開大廳</button><span id="plazastat" class="dim">連線中…</span><span class="dim plazahint">WASD／方向鍵移動・E 使用設施・Enter 聊天</span></div>
+      <div class="plazatop"><button class="btn small ghost" data-a="back">← 離開大廳</button><span id="plazastat" class="dim">連線中…</span><span class="dim plazahint">WASD／方向鍵或點地面移動・E 使用設施・1～6 表情・Enter 聊天</span></div>
       <button class="btn plazause" id="plazause" hidden></button>
       <div class="plazaquick"><button class="btn small" data-a="pq" data-v="world">⚔ 出擊</button><button class="btn small" data-a="pq" data-v="loadout">⚒ 角色</button><button class="btn small" data-a="pq" data-v="gacha">◎ 轉蛋</button><button class="btn small" data-a="pq" data-v="shop">⚗ 商店</button><button class="btn small" data-a="pq" data-v="party">☰ 組隊</button></div>
+      <div class="plazaemo">${EMO.map((e, i) => `<button class="btn small" data-emo="${i}" title="表情（鍵盤 ${i + 1}）">${e}</button>`).join('')}</div>
       <div class="plazachat"><div id="plazalog"></div><input class="field" id="plazain" maxlength="60" placeholder="說點什麼…（Enter 送出）"></div>
     </div>`;
   }
