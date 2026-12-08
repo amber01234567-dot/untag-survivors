@@ -5,6 +5,7 @@ import { IS_TEST } from '../core/config.js';
 import { STATS, STAT_CAP, MILESTONE, LEVEL_CAP, statPoints } from '../data/stats.js';
 import { BRANCHES, BRANCH_MAX, SKILL_REQ, branchPoints, nodeOpen as brOpen } from '../data/branches.js';
 import { Plaza, EMOTES as EMO } from './plaza.js';
+import { world } from '../net/world.js';
 import { TRAINING_ID, HORDE_ID } from '../data/chapters.js';
 import { REGIONS, GOAL_NAME, WORLD, BASE_POS, INTERLUDES, regionNodes } from '../data/regions.js';
 import { previewStats } from '../sim/player.js';
@@ -67,6 +68,9 @@ function slotCfg(p) {
 }
 // 正式版世界地圖：打倒區域首領（該區最後一關）就算解放；下一區在劇情裡被提到後才顯示名字
 function regionsCleared() { const cl = save.data.cleared || {}; return REGIONS.filter((R) => { const M = R.maps[R.maps.length - 1], S = M.stages[M.stages.length - 1]; return cl[S.id]; }).map((R) => R.id); }
+const CN = '一二三四五六七八九十';
+const fmtDate = (t) => { const d = new Date(t); return `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
+const fmtLeft = (ms) => { const m = Math.max(1, Math.ceil(ms / 60e3)); return m >= 1440 ? `${Math.floor(m / 1440)} 天 ${Math.floor(m % 1440 / 60)} 小時` : m >= 60 ? `${Math.floor(m / 60)} 小時 ${m % 60} 分` : `${m} 分鐘`; };
 function regionKnown(id) { return id === 1 || regionsCleared().includes(id) || regionsCleared().includes(id - 1); }
 // 選關畫面：世界地圖上九個系列的位置（百分比）；SER_ART = 已經有主視覺圖的系列
 const SER_POS = { 1: [14, 70], 2: [49, 72], 3: [85, 68], 4: [83, 40], 5: [53, 42], 6: [16, 40], 7: [21, 13], 8: [50, 15], 9: [85, 13] };
@@ -92,6 +96,7 @@ export class Screens {
     mount(this.el);
     if (name === 'lobby') this.drawTopo();
     if (name === 'home') startLogoFire(this.el);
+    if (name === 'world' || name === 'region' || name === 'command') { world.onChange = () => { if (['world', 'region', 'command'].includes(this.cur)) this.refresh(); }; world.load(); }
   }
   refresh() { if (this.cur) { const sc = this.el.querySelector('.scroll'); const y = sc ? sc.scrollTop : 0; this.show(this.cur); const s2 = this.el.querySelector('.scroll'); if (s2) s2.scrollTop = y; } }
 
@@ -102,6 +107,7 @@ export class Screens {
     if (a === 'gacha') { this.ltab = 'gear'; a = 'loadout'; }
     if (a === 'loadout') { this.back = this.loBack = 'plaza'; this.show('loadout'); return; }
     if (a === 'shop') { this.back = 'plaza'; this.show('shop'); return; }
+    if (a === 'command') { this.back = 'plaza'; this.cmdBack = null; this.show('command'); return; }
   }
   async act(a, v) {
     const app = this.app, ses = app.session;
@@ -110,13 +116,15 @@ export class Screens {
         case 'training': if (!IS_TEST) break; ses.startSolo(); ses.select(TRAINING_ID, 0); ses.launch(); break;
         case 'horde': if (!IS_TEST) break; ses.startSolo(); ses.select(HORDE_ID, 0); ses.launch(); break;
         case 'world': if (!IS_TEST) break; this.worldBack = null; this.il = null; this.show('world'); break;
-        case 'wreg': { const w = WORLD.find((x) => x.id === +v); if (!w) break; if (!w.ready) { this.app.toast(`${regionKnown(w.id) ? w.name : '這個區域'}還在系統的黑霧裡（製作中）`); break; } this.rreg = w.id; this.rsel = null; this.show('region'); break; }
+        case 'wreg': { const w = WORLD.find((x) => x.id === +v); if (!w) break; if (!w.ready) { this.app.toast(`${regionKnown(w.id) ? w.name : '這個區域'}還在系統的黑霧裡（製作中）`); break; } if (!this.rAll && !world.open(w.id)) { this.app.toast(`前線還沒推進到這裡。全服一起攻克區域${CN[w.id - 1]}之後才會開放`); break; } this.rreg = w.id; this.rsel = null; this.show('region'); break; }
         case 'region': if (!IS_TEST) break; this.rsel = null; this.show('region'); break;
         case 'ilnext': if (!this.il) break; if (++this.il.i >= INTERLUDES[this.il.key].lines.length) this.endIl(); else this.refresh(); break;
         case 'ilskip': if (this.il) this.endIl(); break;
         case 'ilplay': this.il = { key: v, i: 0, replay: true }; this.refresh(); break;
         case 'rsel': this.rsel = v; this.rclear = false; this.refresh(); break;
         case 'rclear': this.rclear = !this.rclear; this.refresh(); break;
+        case 'cmd': this.cmdBack = this.cur; this.show('command'); break;
+        case 'wgo': this.worldBack = 'command'; this.il = null; this.show('world'); break;
         case 'rdiff': this.rdiff = +v; this.refresh(); break;
         case 'rclose': this.rsel = null; this.refresh(); break;
         case 'rall': this.rAll = !this.rAll; this.refresh(); break;
@@ -134,7 +142,7 @@ export class Screens {
         case 'gchar': save.data.char = v; save.write(); if (ses.lobby.players.length) ses.updateMe(); this.refresh(); break;
         case 'eqf': case 'eqsel': case 'eqwear': case 'equnwear': case 'eqlock': case 'eqenh': case 'eqrr': case 'eqsalv': case 'eqbulk': case 'eqtest': { const r = gearAct(a, v, this, app); if (r === 'me' && ses.lobby.players.length) ses.updateMe(); this.refresh(); break; }
         case 'gacha': gachaAct(v, app); sfx('chest'); this.refresh(); break;
-        case 'back': if (this.cur === 'region') { this.show('world'); break; } if (this.cur === 'world') { this.show(this.worldBack || 'home'); break; } if (this.back === 'plaza' && this.cur !== 'plaza') { this.show('plaza'); break; } if (this.cur === 'loadout' && this.loBack === 'plaza') { this.show('plaza'); break; } if (this.cur === 'loadout' && (this.back === 'world' || this.back === 'region')) { this.show(this.back); break; } if (this.cur === 'shop' && this.back === 'loadout') { this.back = this.loBack || 'home'; this.show('loadout'); break; } this.show(this.back === 'lobby' && ses.lobby.players.length ? 'lobby' : 'home'); break;
+        case 'back': if (this.cur === 'command' && this.cmdBack) { const b = this.cmdBack; this.cmdBack = null; this.show(b); break; } if (this.cur === 'region') { this.show('world'); break; } if (this.cur === 'world') { this.show(this.worldBack || 'home'); break; } if (this.back === 'plaza' && this.cur !== 'plaza') { this.show('plaza'); break; } if (this.cur === 'loadout' && this.loBack === 'plaza') { this.show('plaza'); break; } if (this.cur === 'loadout' && (this.back === 'world' || this.back === 'region')) { this.show(this.back); break; } if (this.cur === 'shop' && this.back === 'loadout') { this.back = this.loBack || 'home'; this.show('loadout'); break; } this.show(this.back === 'lobby' && ses.lobby.players.length ? 'lobby' : 'home'); break;
         case 'leave': ses.leave(); ses.lobby.players = []; this.show('home'); break;
         case 'tab': this.tab = +v; this.show('lobby'); break;
         case 'series': { const c0 = CHAPTERS.find((c) => (c.series || 1) === +v); if (c0) { this.tab = c0.id; this.show('lobby'); } break; }
@@ -545,16 +553,17 @@ export class Screens {
     }
     const n = done.length - (this.il && this.il.key === 'end' + last && !this.il.replay ? 1 : 0), bw = n >= 10 ? 240 : 5 + n * 5, grow = this.wGrow; this.wGrow = 0;
     const regs = WORLD.map((w) => {
-      const clr = done.includes(w.id), known = regionKnown(w.id), next = !clr && known, st = clr ? 'clr' : w.ready ? 'open' : 'lock';
+      const clr = done.includes(w.id), known = regionKnown(w.id), next = !clr && known, wr = world.reg(w.id), front = world.st && !world.open(w.id), st = clr ? 'clr' : w.ready && !front ? 'open' : 'lock';
+      const gtag = !world.st ? '' : front ? '<em class="wgl">全服封鎖中</em>' : wr && wr.conquered ? '<em class="wgl ok">全服已攻克</em>' : wr ? `<em class="wgl"><span style="width:${world.pct(w.id)}%"></span>全服 ${world.pct(w.id)}%</em>` : '';
       const fog = clr || w.ready ? '' : `<div class="wfog" style="left:${w.pos[0]}%;top:${w.pos[1]}%;width:${w.fog}%"></div>`;
       const stamp = clr ? `<div class="wtorn" style="left:${w.pos[0]}%;top:${w.pos[1] - 7}%">標籤已撕下</div>` : '';
       return fog + stamp + `<button class="wreg ${st}${next ? ' next' : ''}" style="left:${w.pos[0]}%;top:${w.pos[1]}%;--c:${w.col}" data-a="wreg" data-v="${w.id}">
-        <i>${w.id}</i><b>${known ? esc(w.name) : '？？？'}</b><small>Lv ${w.lv[0]}～${w.lv[1]}${clr ? '・已解放' : !w.ready ? (next ? '・下一站' : '') : ''}</small></button>`;
+        <i>${w.id}</i><b>${known ? esc(w.name) : '？？？'}</b><small>Lv ${w.lv[0]}～${w.lv[1]}${clr ? '・已解放' : !w.ready ? (next ? '・下一站' : '') : ''}</small>${gtag}</button>`;
     }).join('');
     const base = `<div class="wbase${grow ? ' grow' : ''}" style="left:${BASE_POS[0]}%;top:${BASE_POS[1]}%;width:${bw}%;--from:${((bw - 5) / bw).toFixed(3)}"><span>UNTAG 據點</span></div>`;
     const seenIl = Object.keys(INTERLUDES).filter((k) => save.data.seen[k]);
     return `<div class="page world">
-      <div class="topbar"><button class="btn small ghost" data-a="back">← 返回</button><div class="title">世界地圖</div><div class="dim" style="font-size:12px">UNTAG 的作戰地圖。沿著系統處理廢棄物的路線，從下城區被丟出去，再一路打回正中央的系統核心。</div><div class="sp"></div>
+      <div class="topbar"><button class="btn small ghost" data-a="back">← 返回</button><div class="title">世界地圖</div><div class="dim" style="font-size:12px">UNTAG 的作戰地圖。沿著系統處理廢棄物的路線，從下城區被丟出去，再一路打回正中央的系統核心。</div><div class="sp"></div>${world.st ? `<button class="btn small" data-a="cmd">⚑ 全服前線：區域${CN[world.st.front - 1]}</button>` : ''}
         ${seenIl.map((k) => `<button class="btn small ghost" data-a="ilplay" data-v="${k}">${esc(INTERLUDES[k].title)}</button>`).join('')}<button class="btn small ghost" data-a="loadout">角色</button></div>
       <div class="wv3"><div class="wv3in" style="background-image:url(assets/ui/world_v3.webp)">${base}${regs}</div></div>${this.ilHtml()}</div>`;
   }
@@ -571,7 +580,16 @@ export class Screens {
     this.show(this.cur === 'world' ? 'world' : this.cur);
   }
   // 正式版關卡依序解鎖（測試按鈕可以暫時全開）
-  rOpen(id) { if (this.rAll) return true; const cl = save.data.cleared || {}, ids = REGIONS.flatMap((R) => R.maps.flatMap((M) => M.stages.map((S) => S.id))), i = ids.indexOf(id); return i <= 0 || !!cl[ids[i - 1]] || !!cl[id]; }
+  rOpen(id) { return !this.rWhy(id); }
+  // 關卡為什麼不能打（可以打就回傳空字串）：個人依序解鎖＋全服前線＋區域首領要等全服進度條滿
+  rWhy(id) {
+    if (this.rAll) return '';
+    const cl = save.data.cleared || {}, ids = REGIONS.flatMap((R) => R.maps.flatMap((M) => M.stages.map((S) => S.id))), i = ids.indexOf(id), st = STAGES[id];
+    if (st && !world.open(st.region)) return '🔒 全服前線還沒推進到這一區';
+    if (!(i <= 0 || !!cl[ids[i - 1]] || !!cl[id])) return '🔒 先打過上一關才能出發';
+    if (st && world.finalOf(st.region) === id && !cl[id] && !world.bossOpen(st.region)) return `🔒 全服進度 ${world.pct(st.region)}%：進度條滿了才能挑戰區域首領`;
+    return '';
+  }
   // 打完一場正式版關卡：回到區域頁；第一次通關而且有通關劇情，直接打開那一關的通關劇情
   afterV3() {
     const r = save.lastRes; save.lastRes = null;
@@ -605,12 +623,37 @@ export class Screens {
         <div class="rlines">${lines.map(([who, t]) => `<div class="rl"><b>${esc(who)}</b><span>${esc(t)}</span></div>`).join('')}</div>
         ${sel.clearStory && cl[sel.id] ? `<button class="btn small ghost" data-a="rclear">${this.rclear ? '看開場劇情' : '看通關劇情'}</button>` : ''}
         <div class="rdiff">${DIFFS.map((x, i) => `<button class="btn small ${i === d ? 'primary' : 'ghost'}" data-a="rdiff" data-v="${i}">${x.name}</button>`).join('')}</div>
-        ${this.rOpen(sel.id) ? `<button class="btn primary wide" data-a="rgo" data-v="${sel.id}">出發（單人・角色：${esc(CHARS[save.data.char].name)}）</button>` : '<button class="btn wide" disabled>🔒 先打過上一關才能出發</button>'}
+        ${this.rOpen(sel.id) ? `<button class="btn primary wide" data-a="rgo" data-v="${sel.id}">出發（單人・角色：${esc(CHARS[save.data.char].name)}）</button>` : `<button class="btn wide" disabled>${this.rWhy(sel.id)}</button>`}
       </div></div>`;
     }
     return `<div class="page region">
       <div class="topbar"><button class="btn small ghost" data-a="back">← 返回</button><div class="title">區域${'一二三四五六七八九十'[R.id - 1]}　${R.name}</div><div class="dim" style="font-size:12px">${esc(R.intro)}</div><div class="sp"></div>${IS_TEST ? `<button class="btn small testbtn" data-a="rall">${this.rAll ? '測試：恢復依序解鎖' : '測試：全部解鎖'}</button>` : ''}<button class="btn small ghost" data-a="loadout">角色</button></div>
-      ${maps}${detail}</div>`;
+      ${this.wbar(R.id)}${maps}${detail}</div>`;
+  }
+  // 區域頁上方的全服進度條
+  wbar(rid) {
+    const r = world.reg(rid); if (!r) return '';
+    const p = world.pct(rid), txt = r.conquered ? `全服已攻克・${fmtDate(r.conquered)}・${r.team.map(esc).join('、')}` : p >= 100 ? '全服進度已滿：區域首領可以挑戰了！第一支打倒它的隊伍會刻在紀念碑上' : `全服進度 ${p}%（${r.pts}／${r.need}）・在這區通關就會增加，滿了才能挑戰區域首領`;
+    return `<div class="wbar${r.conquered ? ' ok' : p >= 100 ? ' full' : ''}" data-a="cmd"><div class="wbarfill" style="width:${r.conquered ? 100 : p}%"></div><span>⚑ ${txt}</span></div>`;
+  }
+  // ───────── 戰況指揮所：全服前線 ─────────
+  command() {
+    const W = world.st;
+    if (!W) return `<div class="page"><div class="topbar"><button class="btn small ghost" data-a="back">← 返回</button><div class="title">戰況指揮所</div></div><div class="panel" style="margin:20px;padding:20px">${cloud.on ? '正在讀取前線資料…' : '離線中，連上伺服器才看得到全服前線'}</div></div>`;
+    const now = world.now(), last = W.regions[W.regions.length - 1];
+    const nextTxt = W.front >= W.total ? '所有區域都已開放' : last.conquered ? (W.nextAt > now ? `區域${CN[W.front]}將在 ${fmtLeft(W.nextAt - now)} 後開放` : `區域${CN[W.front]}即將開放`) : `攻克區域${CN[W.front - 1]}後，區域${CN[W.front]}${W.nextAt > now ? `最快 ${fmtLeft(W.nextAt - now)} 後` : '就會'}開放`;
+    const rows = REGIONS.map((R) => {
+      const r = W.regions.find((x) => x.id === R.id), p = r ? world.pct(R.id) : 0;
+      if (!r) return `<div class="cmrow lock"><div class="cmh"><i>${R.id}</i><b>${R.id <= W.front + 1 ? esc(R.name) : '？？？'}</b><span class="dim">封鎖中・黑霧</span></div></div>`;
+      const st = r.conquered ? `<span class="ok">已攻克 ${fmtDate(r.conquered)}</span>` : p >= 100 ? '<span class="full">首領戰開放中</span>' : `<span>全服進度 ${p}%</span>`;
+      return `<div class="cmrow${r.conquered ? ' ok' : ''}"><div class="cmh"><i>${R.id}</i><b>${esc(R.name)}</b>${st}</div>
+        <div class="cmbar"><div style="width:${r.conquered ? 100 : p}%"></div><span>${r.conquered ? '首次攻克：' + r.team.map(esc).join('、') : `${r.pts}／${r.need}`}</span></div>
+        ${r.top.length ? `<div class="cmtop">貢獻：${r.top.map((t, i) => `<span>${['🥇', '🥈', '🥉', '4.', '5.'][i]} ${esc(t.name)} <b>${t.pts}</b></span>`).join('')}</div>` : '<div class="cmtop dim">還沒有人貢獻，成為第一個吧</div>'}</div>`;
+    }).join('');
+    return `<div class="page command">
+      <div class="topbar"><button class="btn small ghost" data-a="back">← 返回</button><div class="title">⚑ 戰況指揮所</div><div class="dim" style="font-size:12px">全服一起把世界拿回來。前線：區域${CN[W.front - 1]}・${nextTxt}</div><div class="sp"></div>${IS_TEST ? '<button class="btn small" data-a="wgo">打開世界地圖</button>' : ''}</div>
+      <div class="cmhelp">在開放中的區域通關就會替那區加全服進度（首領關加得多、難度越高越多；同一天在同一區打越多，之後加得越少）。進度條滿了，區域首領才能挑戰；第一支打倒它的隊伍刻名紀念碑。前線那一區被攻克後，下一區開放（最快每週一區）。</div>
+      <div class="cmlist scroll">${rows}</div></div>`;
   }
   help() {
     const tab = this.htab || 'basic', pct = (x) => Math.round(x * 100) + '%';

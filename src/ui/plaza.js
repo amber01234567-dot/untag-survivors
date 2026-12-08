@@ -62,6 +62,7 @@ export class Plaza {
     else if (m.t === 'join') { this.addPeer(m.p, now); this.sys(`${m.p.name || '玩家'} 進入大廳`); this.count(); }
     else if (m.t === 'leave') { const p = this.peers.get(m.id); if (p) { this.sys(`${p.name || '玩家'} 離開了`); this.peers.delete(m.id); this.count(); } }
     else if (m.t === 'mv') { const p = this.peers.get(m.id); if (p) { p.sx = m.x; p.sy = m.y; p.dx = m.dx; p.dy = m.dy; p.at = now; if (Math.abs(m.dx) > 0.15) p.face = m.dx > 0 ? 1 : -1; } }
+    else if (m.t === 'news') { this.sys('⚑ ' + m.text); this.app.toast('⚑ ' + m.text); }      // 全服消息：進度里程碑、首次攻克、新區域開放
     else if (m.t === 'emo') { const p = this.peers.get(m.id); if (p && EMOTES[m.e] !== undefined) { p.emo = EMOTES[m.e]; p.emoT = 2.6; } }
     else if (m.t === 'say') { const p = m.id === this.me.id ? this.me : this.peers.get(m.id); if (p) { p.say = m.text; p.sayT = 4.5; this.line(p.name || '玩家', m.text, p === this.me); } }
   }

@@ -11,7 +11,7 @@ export const BOUND = { x0: WALL + 50, y0: WALL + 40, x1: LW - WALL - 50, y1: LH 
 // 配置：三廣場（2026-12 定案 C）。北＝出擊廣場、西＝市集廣場、中＝大樹廣場、東＝公會綠地、南＝施工區（之後的功能）
 // 設施：位置（底部中心）、顯示寬度、碰撞（寬度比例、深度 px）、互動。img＝完成時的圖；act＝screens.fromPlaza 的動作；ready＝功能已完成（否則顯示施工中）
 export const FAC = [
-  { id: 'command', name: '戰況指揮所', x: 1560, y: 560, w: 480, cw: 0.85, cd: 170, icon: '⚑' },
+  { id: 'command', name: '戰況指揮所', x: 1560, y: 560, w: 480, cw: 0.85, cd: 170, act: 'command', icon: '⚑' },
   { id: 'portal', name: '出擊傳送門', x: 2400, y: 590, w: 380, cw: 0.8, cd: 140, act: 'world', icon: '⚔' },
   { id: 'board', name: '組隊告示板', x: 3180, y: 560, w: 290, cw: 0.9, cd: 50, act: 'party', icon: '☰' },
   { id: 'rank', name: '排行榜塔', x: 3780, y: 600, w: 190, cw: 0.55, cd: 50, icon: '♛' },

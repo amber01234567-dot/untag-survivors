@@ -13,6 +13,7 @@ import { SAVE_KEY, IS_TEST, LEGACY_KEY, LEGACY_DONE_KEY } from './config.js';
 import { BRANCHES, branchPoints, cleanAlloc, allocSpent, nodeOpen, branchSkill } from '../data/branches.js';
 import { STAT, STAT_CAP, statPoints, cleanStats, applyStats, levelNeed } from '../data/stats.js';
 import { LEVEL_CAP } from '../data/stats.js';
+import { world } from '../net/world.js';
 const KEY = SAVE_KEY;      // v3：新的存檔名稱，不讀寫現行版本的存檔
 export const SAVE_VERSION = 3;
 const DEV = new URLSearchParams(location.search).get('dev') === '1' || (typeof window !== 'undefined' && !!window.__TEST);
@@ -383,6 +384,7 @@ export const save = {
     const ranksUp = this.addCharXp(res.myChar, xp);
     const newSubs = won && !d.cleared[res.stage] ? SUB_WEAPONS.filter((id) => WEAPONS[id].unlock === res.stage) : [];      // 第一次打倒這個首領：解鎖牠身上的副武器
     if (won) d.cleared[res.stage] = Math.max(d.cleared[res.stage] || 0, res.diff + 1);
+    if (won && st.v3) world.report(st, res.diff | 0);      // 全服進度：每個打贏的人各自回報自己這一場
     d.stats.runs++; if (won) d.stats.wins++; d.stats.kills += res.kills;
     // 裝備掉落：精英與首領倒下時噴的裝備箱，結算時一次領（多人各拿各的）。幸運與老瑾的撒幣會提高掉寶與稀有度
     const drops = [], ch = st.chapter || 1, el = ch >= 7 && EL[res.el] ? res.el : '';

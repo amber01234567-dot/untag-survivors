@@ -15,6 +15,7 @@ export class Lobby extends DurableObject {
   cast(msg, except) { const s = JSON.stringify(msg); for (const ws of this.peers()) if (ws !== except) { try { ws.send(s); } catch (e) { /* 已斷線 */ } } }
   async fetch(req) {
     const url = new URL(req.url);
+    if (url.pathname === '/news' && req.method === 'POST') { const m = await req.json(); this.cast({ t: 'news', text: String(m.text || '').slice(0, 120), kind: String(m.kind || '') }); return new Response('ok'); }      // 全服消息（只有伺服器內部會呼叫）
     if (url.pathname === '/lobby-stats') return new Response(JSON.stringify({ n: this.peers().length, stats: (await this.ctx.storage.get('stats')) || {} }), { headers: { 'content-type': 'application/json' } });
     if (this.peers().length >= MAX) return new Response(JSON.stringify({ error: 'room_full' }), { status: 503, headers: { 'content-type': 'application/json' } });
     const id = req.headers.get('x-player-id'), name = decodeURIComponent(req.headers.get('x-player-name') || '');

@@ -6,9 +6,13 @@
 //   /me                （需登入）帳號資料
 //   /me/name           （需登入）改名
 //   /save GET / PUT    （需登入）雲端存檔；PUT 帶 rev，版本不符回 409
-//   /lobby?room=..     大廳 WebSocket（原型）
+//   /lobby?room=..     大廳 WebSocket
+//   /world GET         （需登入）全服進度：前線、各區進度條、攻克紀錄、貢獻排行
+//   /world/clear POST  （需登入）通關一關，替該區加全服進度 { region, goal, diff }
+//   /world/conquer POST（需登入）打倒區域首領：首次攻克 { region }
 // 帳號與存檔放在單一 Durable Object（SQLite）。幾百人以內夠用；之後要拆分只改這個檔。
 import { DurableObject } from 'cloudflare:workers';
+import { World } from './world.js';
 export { Lobby } from './lobby.js';
 
 const CORS = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'content-type, authorization', 'access-control-allow-methods': 'GET, POST, PUT, OPTIONS', 'access-control-max-age': '86400' };
@@ -32,6 +36,7 @@ export class Hub extends DurableObject {
     sql.exec(`CREATE UNIQUE INDEX IF NOT EXISTS accounts_code ON accounts(code_hash)`);
     sql.exec(`CREATE TABLE IF NOT EXISTS saves (id TEXT PRIMARY KEY, rev INTEGER NOT NULL, data TEXT NOT NULL, updated INTEGER NOT NULL)`);
     sql.exec(`CREATE TABLE IF NOT EXISTS limits (k TEXT PRIMARY KEY, n INTEGER NOT NULL, reset INTEGER NOT NULL)`);
+    this.world = new World(ctx, env);
   }
   one(q, ...a) { const r = this.ctx.storage.sql.exec(q, ...a).toArray(); return r[0] || null; }
   // 簡易頻率限制：同一個 key 在 windowSec 內最多 max 次
@@ -102,13 +107,22 @@ export class Hub extends DurableObject {
       sql.exec('INSERT OR REPLACE INTO saves (id, rev, data, updated) VALUES (?, ?, ?, ?)', me.id, rev + 1, data, now);
       return json({ ok: true, rev: rev + 1 });
     }
+    if (p === '/world' && req.method === 'GET') return json(this.world.state(now));
+    if (p === '/world/clear' && req.method === 'POST') {
+      if (this.limited('wclear:' + me.id, 1, this.world.cfg.clearGapSec)) return json({ error: 'rate_limited' }, 429);      // 一關至少要打幾分鐘：太密集的不算
+      return json(this.world.clear(me, body, now));
+    }
+    if (p === '/world/conquer' && req.method === 'POST') {
+      if (this.limited('wconq:' + me.id, 3, 600)) return json({ error: 'rate_limited' }, 429);
+      return json(this.world.conquer(me, body, now));
+    }
     if (p === '/whoami') return json({ id: me.id, name: me.name });
     return json({ error: 'not_found' }, 404);
   }
 }
 
 // 測試網頁：直接讀 GitHub 上 v3-dev 分支的檔案（公開的 repo）。只有測試環境這樣做；正式版的網頁放在 GitHub Pages。
-const API = /^\/(auth|me|save|whoami)(\/|$)/;
+const API = /^\/(auth|me|save|whoami|world)(\/|$)/;
 const REPO = 'https://raw.githubusercontent.com/amber01234567-dot/untag-survivors/v3-dev';
 const TYPES = { html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8', mjs: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8', json: 'application/json; charset=utf-8', webp: 'image/webp', png: 'image/png', jpg: 'image/jpeg', svg: 'image/svg+xml', mp3: 'audio/mpeg', woff2: 'font/woff2', ico: 'image/x-icon' };
 async function site(req, url) {
