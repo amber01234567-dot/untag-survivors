@@ -7831,7 +7831,7 @@ export const SPRITE_SHEETS = {
    256
   ],
   "attack": [
-   297,
+   329,
    254
   ],
   "one": 1
@@ -7843,7 +7843,7 @@ export const SPRITE_SHEETS = {
    257
   ],
   "attack": [
-   314,
+   301,
    254
   ],
   "one": 1
@@ -7855,8 +7855,8 @@ export const SPRITE_SHEETS = {
    257
   ],
   "attack": [
-   308,
-   257
+   302,
+   256
   ],
   "one": 1
  },
