@@ -6,9 +6,9 @@ import { buffBits, bHaste } from '../sim/player.js';
 import { SKINS } from '../sim/const.js';
 import { EL_IDS } from '../data/gear.js';
 
-export const PROTO = 27;
+export const PROTO = 28;
 const STATES = ['play', 'levelup', 'won', 'lost'];
-const PF = ['id', 'x', 'y', 'face', 'aim', 'hp', 'maxHp', 'shield', 'fl', 'rev', 'atkN', 'atkA', 'cdP', 'ult', 'buffs', 'jz', 'ack', 'castN', 'spd', 'skin', 'set', 'sx', 'ch', 'cos', 'pl', 'gd', 'as', 'wn', 'cr', 'zp'];
+const PF = ['id', 'x', 'y', 'face', 'aim', 'hp', 'maxHp', 'shield', 'fl', 'rev', 'atkN', 'atkA', 'cdP', 'ult', 'buffs', 'jz', 'ack', 'castN', 'spd', 'skin', 'set', 'sx', 'ch', 'cos', 'pl', 'gd', 'as', 'wn', 'cr', 'zp', 'tg'];
 
 export function snapOf(W) {
   const s = {
@@ -30,6 +30,7 @@ export function snapOf(W) {
       wn: p.buffs.r6wind ? p.windN | 0 : 0,      // 風蝕層數
       cr: p.buffs.r7crack ? p.crackN | 0 : 0,      // 碎甲層數
       zp: p.zapS > 0 ? 6 : p.buffs.r8zap ? p.zapN | 0 : 0,      // 感電層數（6 = 放電麻痺中）
+      tg: (p.tags | 0) | (p.tearP > 0 ? 8 : 0),      // 區域十的標籤：1 緩慢 2 脆弱 4 沉默；8 = 隊友正在幫忙撕
       gd: p.gildS > 0 ? 6 : p.buffs.r5gild ? p.gildN : 0,      // 鍍金層數（6 = 變成金像）
       as: p.assetMax ? p.assets | 0 : -1,      // 董事長的資產層數（-1 = 沒有資產機制）
       pl: p.buffs.r4pull ? [Math.round(p.plx || 0), Math.round(p.ply || 0)] : 0,      // 被拖動的速度（客戶端一起預測）
@@ -78,7 +79,7 @@ export function encode(s, events) {
   w.u16(s.en.length);
   for (const e of s.en) {
     const hp = Math.round(e.hp * 255), m = (hp < 255 ? 1 : 0) | (e.st ? 2 : 0) | (e.sx ? 4 : 0);
-    w.u16(e.id); w.u8(e.d); w.u16(q8(e.x)); w.u16(q8(e.y)); w.u8(e.fl); w.u8(m);
+    w.u16(e.id); w.u16(e.d); w.u16(q8(e.x)); w.u16(q8(e.y)); w.u8(e.fl); w.u8(m);
     if (m & 1) w.u8(hp); if (m & 2) w.u8(e.st); if (m & 4) w.u8(e.sx);
   }
   // 技能範圍效果：固定 14 bytes（種類用 2 bytes：特效種類超過 255 種），角度 / 長寬 / aux 有值才送
@@ -104,8 +105,8 @@ export function decode(buf) {
   s.s = h.s.map((a) => ({ id: a[0], k: a[1], x: a[2], y: a[3], face: a[4], st: a[5] }));
   let n = dv.getUint16(o, true); o += 2;
   for (let i = 0; i < n; i++) {
-    const e = { id: dv.getUint16(o, true), d: dv.getUint8(o + 2), x: dv.getUint16(o + 3, true) / 8, y: dv.getUint16(o + 5, true) / 8, hp: 1, fl: dv.getUint8(o + 7), st: 0, sx: 0 }, m = dv.getUint8(o + 8);
-    o += 9;
+    const e = { id: dv.getUint16(o, true), d: dv.getUint16(o + 2, true), x: dv.getUint16(o + 4, true) / 8, y: dv.getUint16(o + 6, true) / 8, hp: 1, fl: dv.getUint8(o + 8), st: 0, sx: 0 }, m = dv.getUint8(o + 9);
+    o += 10;      // 怪物種類用 2 bytes（超過 255 種）
     if (m & 1) e.hp = dv.getUint8(o++) / 255; if (m & 2) e.st = dv.getUint8(o++); if (m & 4) e.sx = dv.getUint8(o++);
     s.en.push(e);
   }

@@ -5,6 +5,8 @@ import { VENT_PERIOD, VENT_WARN, SPIKE_PERIOD, SPIKE_WARN, SPIKE_UP, SPIKE_SIZE 
 import { EL_IDS } from '../data/gear.js';
 import { PROJ_KINDS, ZONE_KINDS, SUMMON_KINDS, BUFF_BITS, VIEW_H } from '../sim/const.js';
 import { ENEMY_LIST } from '../data/enemies.js';
+const GATE_FORMS = ['r1judge', 'r2keeper', 'r3dragon', 'r4purifier', 'r5chair', 'r6weather', 'r7mother', 'r8hub', 'r9whale'].map((id) => ENEMY_LIST.findIndex((d) => d.id === id));      // 守門者換裝：第幾位首領的樣子
+const TAG_COL = ['#5aa0ff', '#ff963c', '#b478ff'], TAG_TXT = ['緩慢', '脆弱', '沉默'];
 import { TAU, clamp } from '../core/util.js';
 import { zoneAt } from '../sim/levelgen.js';
 import { MapRenderer } from './map.js';
@@ -271,6 +273,11 @@ export class Renderer {
     g.fillStyle = 'rgba(5,6,10,.8)'; g.fillRect(p.x - w / 2 - 1, y + 3, w + 2, 6);
     g.fillStyle = hp > 0.5 ? '#5dff9d' : hp > 0.25 ? '#ffc53d' : '#ff5a6b'; g.fillRect(p.x - w / 2, y + 4, w * hp, 4);
     if (p.shield > 0) { g.fillStyle = '#a0dcff'; g.fillRect(p.x - w / 2, y + 4, w * clamp(p.shield / p.maxHp, 0, 1), 1.6); }
+    if (p.tg & 7) {      // 區域十：身上被貼的標籤（緩慢、脆弱、沉默）
+      let n = 0; for (let i = 0; i < 3; i++) if (p.tg & (1 << i)) n++;
+      for (let i = 0, k = 0; i < 3; i++) if (p.tg & (1 << i)) { this.labelOn(g, p.x + (k - (n - 1) / 2) * 50, y - 16, TAG_TXT[i], (k % 2 ? 0.12 : -0.12) + Math.sin(t * 3 + i) * 0.05, 0.75, TAG_COL[i]); k++; g.textBaseline = 'alphabetic'; }
+      if (p.tg & 8) { g.font = `700 11px ${FONT}`; g.fillStyle = '#ffffff'; g.strokeStyle = 'rgba(5,6,10,.9)'; g.lineWidth = 3; g.strokeText('隊友撕標籤中…', p.x, y - 34); g.fillText('隊友撕標籤中…', p.x, y - 34); }
+    }
     if (down) {
       g.fillStyle = '#ff5a6b'; g.font = `900 13px ${FONT}`; g.strokeText('倒地・靠近救援', p.x, p.y - 44); g.fillText('倒地・靠近救援', p.x, p.y - 44);
       g.strokeStyle = 'rgba(255,255,255,.25)'; g.lineWidth = 4; g.beginPath(); g.arc(p.x, p.y - 8, 26, 0, TAU); g.stroke();
@@ -283,17 +290,24 @@ export class Renderer {
     const def = ENEMY_LIST[e.d], el = e.fl & 1, spawning = e.fl & 64;
     if (def.id === 'r9echo' || def.id === 'r9echo2') return this.echoDraw(g, e, def, t);
     if (def.id === 'r9whale' && e.st === 5) return this.finDraw(g, e, def, t);
-    const sp = enemySprite(e.d, Math.floor(t * (def.boss ? 4 : 7) + e.id) & 3, !!(e.fl & 2)), sc = (el ? 1.45 : 1) * (e.sx & 128 ? 1.45 : 1);      // sx 128：雪球機器人滾大了
+    if (def.id === 'r10snake' && e.st > 1) this.snakeTrail(g, e, def, t);
+    const gf = def.id === 'r10gate' && e.st >= 1 && e.st <= 9 && GATE_FORMS[e.st - 1] >= 0 ? GATE_FORMS[e.st - 1] : -1;      // 守門者換成別區首領的樣子
+    const sp = enemySprite(gf >= 0 ? gf : e.d, Math.floor(t * (def.boss ? 4 : 7) + e.id) & 3, !!(e.fl & 2)), sc = (el ? 1.45 : 1) * (e.sx & 128 ? 1.45 : 1) * (gf >= 0 ? Math.min(1.25, def.r / ENEMY_LIST[gf].r) : 1);      // sx 128：雪球機器人滾大了
     if (def.aura) this.bossAura(g, e, def, t, 0);
     g.fillStyle = 'rgba(0,0,0,.35)'; g.beginPath(); g.ellipse(e.x, e.y, def.r * sc * 1.05, def.r * sc * 0.4, 0, 0, TAU); g.fill();
     if (el) { g.strokeStyle = '#ffb52f'; g.lineWidth = 2.5; g.globalAlpha = 0.6 + Math.sin(t * 6) * 0.25; g.beginPath(); g.ellipse(e.x, e.y, def.r * 2.1, def.r * 0.85, 0, 0, TAU); g.stroke(); g.globalAlpha = 1; }
     if (e.fl & 128) { g.strokeStyle = '#ff5a6b'; g.lineWidth = 1.5; g.beginPath(); g.ellipse(e.x, e.y, def.r * 1.5, def.r * 0.6, 0, 0, TAU); g.stroke(); }
     if (spawning) g.globalAlpha = 0.45;
     else if (def.ghost && !e.st) g.globalAlpha = 0.32 + 0.08 * Math.sin(t * 5 + e.id);      // 迴音蝙蝠：平常半透明，發出聲波時才看得清楚
+    let jx = 0;
+    if (def.id === 'r8clone' && !spawning) { const ph = (t * 0.45 + e.id * 0.37) % 1; if (ph < 0.1) { g.globalAlpha = 0.4; jx = (Math.floor(t * 40) % 2 ? 4 : -4); } else g.globalAlpha = 0.86; }      // 千核的分身：每隔約 2 秒閃一下（訊號不穩），平常也略淡；本體不會
     const fy = def.fly ? Math.sin(t * 4 + e.id) * 3 : 0;
     if (e.st === 2 && (def.ai === 'charger' || def.boss)) { g.globalAlpha = 0.3; g.drawImage(sp.c, e.x - sp.ox * sc - (e.fl & 32 ? -14 : 14), e.y - sp.oy * sc, sp.w * sc, sp.h * sc); g.globalAlpha = 1; }
-    if (e.fl & 32) { g.save(); g.translate(e.x, e.y + fy); g.scale(-1, 1); g.drawImage(sp.c, -sp.ox * sc, -sp.oy * sc, sp.w * sc, sp.h * sc); g.restore(); }
-    else g.drawImage(sp.c, e.x - sp.ox * sc, e.y + fy - sp.oy * sc, sp.w * sc, sp.h * sc);
+    if (e.fl & 32) { g.save(); g.translate(e.x + jx, e.y + fy); g.scale(-1, 1); g.drawImage(sp.c, -sp.ox * sc, -sp.oy * sc, sp.w * sc, sp.h * sc); g.restore(); }
+    else g.drawImage(sp.c, e.x + jx - sp.ox * sc, e.y + fy - sp.oy * sc, sp.w * sc, sp.h * sc);
+    if (gf >= 0 || (def.id === 'r10tag' && e.st === 2)) this.labelOn(g, e.x, e.y - sp.oy * sc * 0.55, gf >= 0 ? '守門者' : '有用', gf >= 0 ? -0.25 : 0.15, def.id === 'r10tag' ? 1.4 : 1);      // 貼在身上的白色標籤
+    if (def.id === 'r10tag' && e.st === 0) { g.save(); g.globalCompositeOperation = 'lighter'; g.fillStyle = `rgba(255,60,60,${0.35 + 0.25 * Math.sin(t * 7)})`; g.beginPath(); g.arc(e.x, e.y - sp.oy * sc * 0.55, 26, 0, TAU); g.fill(); g.restore(); }
+    if (jx) { g.globalAlpha = 0.5; g.fillStyle = '#b48cff'; for (let i = 0; i < 4; i++) g.fillRect(e.x - def.r * sc, e.y - sp.oy * sc + (i + 0.5) * sp.h * sc / 4, def.r * sc * 2, 2); }
     g.globalAlpha = 1;
     if (e.fl & 4) { g.fillStyle = 'rgba(140,210,255,.35)'; g.beginPath(); g.ellipse(e.x, e.y - 2, def.r * sc, def.r * sc * 0.4, 0, 0, TAU); g.fill(); }
     if (e.sx & 63) this.statusFx(g, e.x, e.y + fy, def.r * sc, (sp.oy || def.r * 2) * sc, e.sx & 63, t, e.id);
@@ -307,6 +321,32 @@ export class Renderer {
     if (def.aura) this.bossAura(g, e, def, t, 1);
   }
   // 區域九・回聲：畫成目標玩家的角色（依 bx9_echo 標記的 aux 找出是哪一位），整個人染成冷色的倒影、加上掃描線
+  // 白色標籤（守門者換裝時貼在身上、TAG 本體的「有用」、玩家身上被貼的標籤）
+  labelOn(g, x, y, txt, rot, k, col) {
+    const w = (16 + txt.length * 15) * k, h = 22 * k;
+    g.save(); g.translate(x, y); g.rotate(rot);
+    g.fillStyle = '#f6f6f0'; g.strokeStyle = '#1c1c26'; g.lineWidth = 2;
+    g.beginPath(); g.moveTo(-w / 2 + h * 0.45, -h / 2); g.lineTo(w / 2, -h / 2); g.lineTo(w / 2, h / 2); g.lineTo(-w / 2 + h * 0.45, h / 2); g.lineTo(-w / 2, 0); g.closePath(); g.fill(); g.stroke();
+    if (col) { g.fillStyle = col; g.fillRect(w / 2 - 6 * k, -h / 2, 6 * k, h); }
+    g.fillStyle = '#1c1c26'; g.beginPath(); g.arc(-w / 2 + h * 0.5, 0, 2.5 * k, 0, TAU); g.fill();
+    g.font = `900 ${Math.round(13 * k)}px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(txt, h * 0.2, 1);
+    g.restore();
+  }
+  // 標籤蛇：身後拖著一串標籤（依最近走過的位置）
+  snakeTrail(g, e, def, t) {
+    const T = this.snk || (this.snk = new Map());
+    let a = T.get(e.id); if (!a) { a = []; T.set(e.id, a); }
+    const h = a[0]; if (!h || Math.hypot(h[0] - e.x, h[1] - e.y) > 12) { a.unshift([e.x, e.y]); if (a.length > 40) a.pop(); }
+    if (T.size > 120) for (const k of T.keys()) { T.delete(k); if (T.size < 80) break; }
+    for (let i = Math.min(e.st, 8); i >= 1; i--) {
+      const q = a[Math.min(a.length - 1, i * 2)] || [e.x, e.y], q2 = a[Math.min(a.length - 1, i * 2 + 1)] || q;
+      g.fillStyle = 'rgba(0,0,0,.25)'; g.beginPath(); g.ellipse(q[0], q[1], 11, 4, 0, 0, TAU); g.fill();
+      g.save(); g.translate(q[0], q[1] - 12 + Math.sin(t * 8 + i) * 2); g.rotate(Math.atan2(q[1] - q2[1], q[0] - q2[0]) * 0.3);
+      g.fillStyle = '#f6f6f0'; g.strokeStyle = '#1c1c26'; g.lineWidth = 2; g.fillRect(-11, -7, 22, 14); g.strokeRect(-11, -7, 22, 14);
+      g.fillStyle = TAG_COL[i % 3]; g.fillRect(6, -7, 5, 14); g.fillStyle = '#1c1c26'; for (let k = -7; k < 4; k += 3) g.fillRect(k, -4, 1.5, 8);
+      g.restore();
+    }
+  }
   echoDraw(g, e, def, t) {
     let slot = 0, best = 1e12;
     for (const z of this.fz || []) if (ZONE_KINDS[z.k] === 'bx9_echo') { const d = (z.x - e.x) ** 2 + (z.y - e.y) ** 2; if (d < best) { best = d; slot = (z.aux | 0) - 1; } }

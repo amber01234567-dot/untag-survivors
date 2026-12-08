@@ -14,7 +14,7 @@ export const ESLOTS = [
 ];
 export const ESLOT = Object.fromEntries(ESLOTS.map((s) => [s.id, s]));
 export const ESLOT_IDS = ESLOTS.map((s) => s.id);
-export const ILV_MAX = 90, ENH_MAX = 10, BAG_MAX = 300;
+export const ILV_MAX = 100, ENH_MAX = 10, BAG_MAX = 300;
 
 export const RARITY = [
   { name: '普通', color: '#c9ced8', aff: 0, mul: 1 },
@@ -196,6 +196,12 @@ export const SETS = [
     s2: { st: { crit: 0.04 }, b: { drop: 0.08 } }, s4: { fx: [{ on: 'crit', k: 'chain', chance: 0.15, cd: 0.5, n: 4, mul: 0.6 }, { on: 'kill', k: 'ult', chance: 0.08, cd: 0.5, amt: 0.03 }] }, names: ['考古探照頭燈', '多口袋考古背心', '耐磨田野褲', '沙地考古靴', '修復用小刷子'] },
   { id: 'r9echo', region: 9, map: 'trench', name: '回聲', two: '傷害 +5%，技能冷卻 -5%', four: '受傷時 15% 機率放出回聲，暈眩周圍的敵人 0.5 秒；每 8 秒獲得 6% 生命的護盾；對首領與精英傷害 +6%',
     s2: { st: { dmg: 0.05, cd: 0.05 } }, s4: { f: { bossDmg: 0.06 }, fx: [{ on: 'hurt', k: 'nova', chance: 0.15, cd: 1.5, r: 150, mul: 1.6, stun: 0.5 }, { on: 'tick', k: 'shield', cd: 8, pct: 0.06 }] }, names: ['鏡面頭冠', '回聲長袍', '殘影護腿', '倒影長靴', '鏡片吊墜'] },
+  { id: 'r10free', region: 10, map: 'corridor', name: '無標籤者', two: '最大生命 +6%，移動速度 +4%', four: '被貼上標籤時 30% 機率當場撕掉；每 8 秒獲得 6% 生命的護盾',
+    s2: { st: { hp: 0.06, speed: 0.04 } }, s4: { f: { untag: 0.3 }, fx: [{ on: 'tick', k: 'shield', cd: 8, pct: 0.06 }] }, names: ['空白頭巾', '無標籤外套', '撕痕工作褲', '白色跑鞋', '撕下的標籤吊飾'] },
+  { id: 'r10sort', region: 10, map: 'factory', name: '分類員', two: '傷害 +5%，暴擊率 +4%', four: '暴擊時 15% 機率蓋下印章，在敵人之間彈跳 4 次；擊殺時 8% 機率大招充能 +3%',
+    s2: { st: { dmg: 0.05, crit: 0.04 } }, s4: { fx: [{ on: 'crit', k: 'chain', chance: 0.15, cd: 0.5, n: 4, mul: 0.6 }, { on: 'kill', k: 'ult', chance: 0.08, cd: 0.5, amt: 0.03 }] }, names: ['分類員帽', '標籤工作服', '多袋分類褲', '防滑工作鞋', '條碼掃描器'] },
+  { id: 'r10err', region: 10, map: 'heart', name: '錯誤', two: '傷害 +6%，技能冷卻 -5%', four: '受傷時 15% 機率爆出亂碼，暈眩周圍的敵人 0.5 秒；對首領與精英傷害 +8%；擊殺時 10% 機率恢復 2% 生命',
+    s2: { st: { dmg: 0.06, cd: 0.05 } }, s4: { f: { bossDmg: 0.08 }, fx: [{ on: 'hurt', k: 'nova', chance: 0.15, cd: 1.5, r: 160, mul: 1.8, stun: 0.5 }, { on: 'kill', k: 'heal', chance: 0.1, cd: 1, pct: 0.02 }] }, names: ['亂碼頭盔', '錯誤代碼外套', '故障護腿', '跳針長靴', '紅色驚嘆號吊飾'] },
   { id: 'r3belt', region: 3, map: 'belt', name: '產線工人', two: '傷害 +5%，移動速度 +4%', four: '擊殺時 12% 機率引爆燃料，炸傷並燒傷周圍的敵人',
     s2: { st: { dmg: 0.05, speed: 0.04 } }, s4: { fx: [{ on: 'kill', k: 'nova', chance: 0.12, cd: 0.4, r: 110, mul: 1.5, burn: 1 }] }, names: ['產線安全帽', '燃料工連身服', '防火工作褲', '鋼頭工作靴', '產線識別證'] },
   { id: 'r3forge', region: 3, map: 'forge', name: '鍛造師', two: '護甲 +1，暴擊傷害 +10%', four: '暴擊時 20% 機率敲出火焰震波，燒傷並暈眩周圍的敵人 0.4 秒',
@@ -310,7 +316,14 @@ const R_LOOSE = {
     pants: [['衝浪短褲', 'speed'], ['潛水綁腿', 'hp'], ['海溝工作褲', 'dr'], ['回收站長褲', 'luk']],
     shoes: [['蛙鞋', 'haste'], ['沙灘涼鞋', 'magnet'], ['深海重靴', 'armor'], ['位元滑鞋', 'dmg']],
     acc: [['貝殼隨身碟', 'drop'], ['水母吊飾', 'critDmg'], ['游標戒指', 'dmg'], ['舊磁碟片', 'xp']],
+  },  10: {
+    head: [['白色鴨舌帽', 'hp'], ['掃描護目鏡', 'crit'], ['降噪耳罩', 'xp'], ['條碼頭帶', 'eres']],
+    top: [['白色制服', 'armor'], ['紙片斗篷', 'dodge'], ['標籤背心', 'speed'], ['無塵衣', 'cd']],
+    pants: [['白色工作褲', 'hp'], ['輸送帶護腿', 'speed'], ['印章短褲', 'dr'], ['分類長褲', 'luk']],
+    shoes: [['無塵室拖鞋', 'magnet'], ['白色運動鞋', 'haste'], ['工廠安全鞋', 'armor'], ['滑輪鞋', 'dmg']],
+    acc: [['空白標籤', 'drop'], ['小印章', 'critDmg'], ['條碼戒指', 'dmg'], ['識別證夾', 'xp']],
   },
+
 };
 // 精英專屬（必定稀有以上）與首領專屬（必定史詩以上）：[id, 怪物 id, 部位, 名稱, 固定詞綴, 特效, 說明]
 const R_ELITE = [
@@ -368,6 +381,12 @@ const R_ELITE = [
   ['e_r9gc_acc', 'r9gc', 'acc', '壓縮核心', { st: { dmg: 0.05 } }, [{ on: 'kill', k: 'nova', chance: 0.12, cd: 0.5, r: 120, mul: 1.5 }], '傷害 +5%；擊殺時 12% 機率把殘骸壓縮爆開，傷害周圍的敵人'],
   ['e_r9backup_shoes', 'r9backup', 'shoes', '還原步伐', { st: { speed: 0.05 } }, [{ on: 'tick', k: 'heal', cd: 9, pct: 0.04, team: 220 }], '移動速度 +5%；每 9 秒替附近隊友恢復 4% 生命'],
   ['e_r9backup_acc', 'r9backup', 'acc', '備份權杖吊飾', { st: { cd: 0.05 } }, [{ on: 'crit', k: 'chain', chance: 0.15, cd: 0.5, n: 4, mul: 0.5 }], '技能冷卻 -5%；暴擊時 15% 機率複製攻擊，在敵人之間彈跳 4 次'],
+  ['e_r10judge_head', 'r10judge', 'head', '審判官面具', { st: { hp: 0.05, armor: 1 } }, [{ on: 'tick', k: 'shield', cd: 9, pct: 0.06 }], '最大生命 +5%，護甲 +1；每 9 秒獲得 6% 生命的護盾'],
+  ['e_r10judge_acc', 'r10judge', 'acc', '無敵印章', { st: { dmg: 0.05 } }, [{ on: 'hurt', k: 'nova', chance: 0.12, cd: 1.5, r: 150, mul: 1.6, stun: 0.5 }], '傷害 +5%；受傷時 12% 機率蓋下印章，暈眩周圍的敵人'],
+  ['e_r10sorter_top', 'r10sorter', 'top', '三臂分類背架', { st: { hp: 0.06, armor: 1 } }, [], '最大生命 +6%，護甲 +1'],
+  ['e_r10sorter_pants', 'r10sorter', 'pants', '輸送帶護腿', { st: { speed: 0.05 } }, [{ on: 'kill', k: 'nova', chance: 0.12, cd: 0.5, r: 120, mul: 1.5 }], '移動速度 +5%；擊殺時 12% 機率把殘骸分類炸開，傷害周圍的敵人'],
+  ['e_r10format_shoes', 'r10format', 'shoes', '清除者長靴', { st: { speed: 0.05 }, f: { dodge: 0.03 } }, [], '移動速度 +5%，閃避 +3%'],
+  ['e_r10format_acc', 'r10format', 'acc', '橡皮擦槍管', { st: { crit: 0.05 } }, [{ on: 'crit', k: 'chain', chance: 0.15, cd: 0.5, n: 4, mul: 0.55 }], '暴擊率 +5%；暴擊時 15% 機率射出清除光，在敵人之間彈跳 4 次'],
 ];
 const R_BOSS = [
   ['b_r1sweeper_top', 'R1-5', 'top', '清道夫吸塵背包', { b: { magnet: 0.4 } }, [{ on: 'tick', k: 'nova', cd: 8, r: 150, mul: 1.3, color: 1 }], '拾取範圍 +40%；每 8 秒噴出一圈垃圾打周圍的敵人'],
@@ -451,6 +470,15 @@ const R_BOSS = [
   ['b_r9source_acc', 'R9-15', 'acc', '第一行程式碼', { st: { dmg: 0.12, hp: 0.06 } }, [{ on: 'kill', k: 'ult', chance: 0.08, cd: 0.5, amt: 0.03 }], '傷害 +12%，最大生命 +6%；擊殺時 8% 機率大招充能 +3%'],
   ['b_r9source_top', 'R9-15', 'top', '分類機外殼', { st: { hp: 0.12, armor: 2 }, el: { eres: 0.1 }, f: { dr: 0.04 } }, [], '最大生命 +12%，護甲 +2，屬性抗性 +10%，受到的傷害 -4%'],
   ['b_r9source_head', 'R9-15', 'head', '失物招領天線', { st: { cd: 0.08 }, f: { bossDmg: 0.1 }, b: { drop: 0.1 } }, [], '技能冷卻 -8%，對首領與精英傷害 +10%，掉寶率 +10%'],
+  ['b_r10gate_top', 'R10-5', 'top', '標籤拼布鎧甲', { st: { hp: 0.12, armor: 2 }, el: { eres: 0.1 } }, [], '最大生命 +12%，護甲 +2，屬性抗性 +10%'],
+  ['b_r10gate_head', 'R10-5', 'head', '守門者頭盔', { st: { hp: 0.06, cd: 0.06 } }, [{ on: 'tick', k: 'shield', cd: 8, pct: 0.07 }], '最大生命 +6%，技能冷卻 -6%；每 8 秒獲得 7% 生命的護盾'],
+  ['b_r10gate_acc', 'R10-5', 'acc', '撕下的九張標籤', { st: { dmg: 0.12, critDmg: 0.1 } }, [{ on: 'crit', k: 'chain', chance: 0.2, cd: 0.4, n: 5, mul: 0.6 }], '傷害 +12%，暴擊傷害 +10%；暴擊時 20% 機率甩出標籤，在敵人之間跳 5 次'],
+  ['b_r10printer_pants', 'R10-10', 'pants', '印製機履帶護腿', { st: { hp: 0.1 }, f: { dr: 0.05 } }, [], '最大生命 +10%，受到的傷害 -5%'],
+  ['b_r10printer_shoes', 'R10-10', 'shoes', '印章踏靴', { st: { speed: 0.08 } }, [{ on: 'hurt', k: 'nova', chance: 0.15, cd: 1.5, r: 180, mul: 2.0, stun: 0.5 }], '移動速度 +8%；受傷時 15% 機率踩下印章，暈眩周圍的敵人'],
+  ['b_r10printer_acc', 'R10-10', 'acc', '最後一卷墨帶', { st: { dmg: 0.12, cd: 0.06 } }, [{ on: 'kill', k: 'ult', chance: 0.08, cd: 0.5, amt: 0.03 }], '傷害 +12%，技能冷卻 -6%；擊殺時 8% 機率大招充能 +3%'],
+  ['b_r10tag_acc', 'R10-15', 'acc', '「有用」的標籤', { st: { dmg: 0.15, hp: 0.08 }, el: { eres: 0.15 }, f: { bossDmg: 0.1 } }, [{ on: 'tick', k: 'nova', cd: 6, r: 200, mul: 2.0, kb: 320 }], '全屬性：沒有單一屬性，屬性抗性 +15%；傷害 +15%，最大生命 +8%，對首領與精英傷害 +10%；每 6 秒震開並傷害周圍的敵人'],
+  ['b_r10tag_top', 'R10-15', 'top', '核心白袍', { st: { hp: 0.14, armor: 3 }, el: { eres: 0.1 }, f: { dr: 0.05 } }, [], '最大生命 +14%，護甲 +3，屬性抗性 +10%，受到的傷害 -5%'],
+  ['b_r10tag_head', 'R10-15', 'head', '單眼掃描頭冠', { st: { crit: 0.06, cd: 0.08 }, b: { drop: 0.12 } }, [], '暴擊率 +6%，技能冷卻 -8%，掉寶率 +12%'],
 ];
 export const BASES = [];
 for (const slot of ESLOT_IDS) LOOSE[slot].forEach(([name, fix], i) => BASES.push({ id: `l_${slot}${i}`, kind: 'loose', slot, name, fix }));
@@ -460,6 +488,7 @@ for (const rid in R_LOOSE) for (const slot of ESLOT_IDS) R_LOOSE[rid][slot].forE
 for (const [id, enemy, slot, name, mod, fx, desc] of R_ELITE) BASES.push({ id, kind: 'unique', src: 'elite', floor: 2, slot, name, el: '', mod, fx, desc, enemy, region: +id.match(/_r(\d+)/)[1] });
 for (const [id, stage, slot, name, mod, fx, desc] of R_BOSS) BASES.push({ id, kind: 'unique', src: 'boss', floor: 3, slot, name, el: '', mod, fx, desc, stage, region: +stage.slice(1).split('-')[0] });
 export const BASE = Object.fromEntries(BASES.map((b) => [b.id, b]));
+BASE.b_r10tag_acc.noEl = true;      // TAG 的「有用」標籤：全屬性飾品，不帶單一屬性
 export const UNIQUE_BY_STAGE = Object.fromEntries(BASES.filter((b) => b.kind === 'unique' && !b.region).map((b) => [b.stage, b.id]));
 // 正式版：每個首領關的專屬裝備（多件，掉的時候抽一件）
 export const BOSS_GEAR = {}; for (const b of BASES) if (b.src === 'boss') (BOSS_GEAR[b.stage] = BOSS_GEAR[b.stage] || []).push(b.id);
@@ -518,7 +547,7 @@ export function makeItem(rng, o) {
   const lv = o.ilv || stageIlv(o.chapter || 1, o.diff || 0);
   // 飾品屬性：底材指定的屬性；正式版下城區（無屬性區域）掉的飾品沒有屬性；其他隨機
   const rel = REGION_EL[o.region || base.region];      // 有屬性的區域：飾品一半是該區的屬性
-  const el = base.slot !== 'acc' ? '' : base.el ? base.el : (o.region && regionNoEl(o.region)) || base.region === 1 ? '' : rel && rng() < 0.5 ? rel : EL_IDS[Math.floor(rng() * EL_IDS.length)];
+  const el = base.slot !== 'acc' || base.noEl ? '' : base.el ? base.el : (o.region && regionNoEl(o.region)) || base.region === 1 ? '' : rel && rng() < 0.5 ? rel : EL_IDS[Math.floor(rng() * EL_IDS.length)];
   return [base.id, lv, r, 0, rollAffixes(rng, base, r), el];
 }
 export const itemValid = (it) => Array.isArray(it) && BASE[it[0]] && it[1] >= 1 && it[2] >= 0 && it[2] < RARITY.length;

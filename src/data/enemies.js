@@ -313,7 +313,7 @@ E('r8charger', { name: '充電樁祭司', hp: 560, speed: 50, dmg: 17, r: 21, xp
 E('r8pylon', { name: '輸電者', hp: 50000, speed: 62, dmg: 62, r: 54, xp: 3000, ai: 'boss_r8pylon', kbRes: 1, boss: true, aura: '#ffe14d', fxc: 2 });
 E('r8core', { name: '千核', hp: 40000, speed: 70, dmg: 62, r: 50, xp: 3100, ai: 'boss_r8core', kbRes: 1, boss: true, aura: '#b48cff', fxc: 5 });
 E('r8clone', { name: '千核', hp: 900, speed: 70, dmg: 30, r: 50, xp: 0, ai: 'r8clone', kbRes: 1, aura: '#b48cff', fxc: 5 });                                // 千核的行程分身：跟本體長得一樣；打錯了會分裂出更多
-E('r8hub', { name: '調度中樞', hp: 60000, speed: 0, dmg: 66, r: 64, xp: 3400, ai: 'boss_r8hub', kbRes: 1, boss: true, aura: '#8fd8ff', fxc: 5 });
+E('r8hub', { name: '調度中樞', hp: 72000, speed: 0, dmg: 66, r: 64, xp: 3400, ai: 'boss_r8hub', kbRes: 1, boss: true, aura: '#8fd8ff', fxc: 5 });
 
 // ── 區域九：數據之海（Lv 81～90，混合屬性：每波大怪潮輪替一種屬性）──
 E('r9fish', { name: '位元魚群', hp: 24, speed: 128, dmg: 5, r: 10, xp: 1, ai: 'r9fish' });                                            // 一大群同時轉向、一起衝
@@ -338,3 +338,22 @@ E('r9whale', { name: '記憶之鯨', hp: 54000, speed: 74, dmg: 66, r: 58, xp: 3
 E('r9echo', { name: '回聲', hp: 46000, speed: 118, dmg: 64, r: 34, xp: 3700, ai: 'boss_r9echo', kbRes: 1, boss: true, aura: '#cfe8ff', fxc: 5 });
 E('r9echo2', { name: '回聲', img: 'r9echo', hp: 2000, speed: 118, dmg: 40, r: 30, xp: 0, ai: 'r9echo2', kbRes: 1, aura: '#cfe8ff', fxc: 5 });      // 多人時：其他隊友各自的回聲
 E('r9source', { name: '原始碼', hp: 42000, speed: 48, dmg: 68, r: 60, xp: 4000, ai: 'boss_r9source', kbRes: 1, boss: true, aura: '#e8fff8', fxc: 5 });
+// ── 區域十：系統核心（Lv 91～100，全屬性；新機制「標籤」：緩慢／脆弱／沉默，持續到被撕掉為止）──
+E('r10drone', { name: '標籤無人機', hp: 70, speed: 92, dmg: 8, r: 14, xp: 2, ai: 'r10drone', fly: true });                          // 射出標籤，打中會被貼標籤
+E('r10arm', { name: '分類手臂', hp: 150, speed: 48, dmg: 10, r: 20, xp: 3, ai: 'r10arm', kbRes: 1 });                               // 靠近後往旁邊一掃，把人推開
+E('r10orb', { name: '格式化光球', hp: 95, speed: 58, dmg: 9, r: 16, xp: 2, ai: 'r10orb', fly: true });                             // 靠近後爆開，清掉身上的增益與護盾
+E('r10exec', { name: '白色執行者', hp: 120, speed: 62, dmg: 9, r: 16, xp: 2, ai: 'r10exec', kbRes: 0.6, armor: 0.15 });            // 六個一組，排成方陣推進
+E('r10bar', { name: '條碼牆', hp: 420, speed: 150, dmg: 12, r: 22, xp: 3, ai: 'r10bar', kbRes: 1 });                                // 一整排條碼柱從一端推到另一端
+E('r10err', { name: '錯誤碼', hp: 26, speed: 150, dmg: 5, r: 9, xp: 1, ai: 'r10err' });                                             // 小而多，閃爍亂竄
+E('r10blank', { name: '空白人', hp: 115, speed: 76, dmg: 9, r: 16, xp: 2, ai: 'r10blank' });                                        // 抓住你時技能冷卻暫停
+E('r10stamp', { name: '印章蟲', hp: 85, speed: 64, dmg: 9, r: 15, xp: 2, ai: 'r10stamp' });                                         // 跳起來蓋章，落點有預警
+E('r10snake', { name: '標籤蛇', hp: 180, speed: 100, dmg: 8, r: 14, xp: 3, ai: 'r10snake' });                                       // 一長串標籤，打斷會變兩條
+E('r10shred', { name: '撕碎的標籤', hp: 40, speed: 70, dmg: 3, r: 14, xp: 1, ai: 'r10shred', fly: true });                           // 不太會攻擊，打掉會掉回血球
+// 精英
+E('r10judge', { name: '審判官', hp: 700, speed: 50, dmg: 20, r: 24, xp: 32, ai: 'r10judge', kbRes: 1 });                            // 替周圍的怪蓋上「無敵」印章 3 秒
+E('r10sorter', { name: '分類者', hp: 680, speed: 48, dmg: 19, r: 24, xp: 30, ai: 'r10sorter', kbRes: 1 });                          // 把小怪分成三群，從三個方向包圍
+E('r10format', { name: '格式化者', hp: 560, speed: 56, dmg: 22, r: 22, xp: 30, ai: 'r10format', kbRes: 0.7 });                       // 清除光束：打中會清掉增益
+// 首領
+E('r10gate', { name: '守門者', hp: 56000, speed: 80, dmg: 70, r: 52, xp: 4400, ai: 'boss_r10gate', kbRes: 1, boss: true, aura: '#ffffff', fxc: 5 });
+E('r10printer', { name: '印製機', hp: 50000, speed: 40, dmg: 72, r: 64, xp: 4600, ai: 'boss_r10printer', kbRes: 1, boss: true, aura: '#f2f2f2', fxc: 5 });
+E('r10tag', { name: 'TAG', hp: 46000, speed: 46, dmg: 76, r: 66, xp: 6000, ai: 'boss_r10tag', kbRes: 1, boss: true, aura: '#ffffff', fxc: 5 });

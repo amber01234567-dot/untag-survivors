@@ -217,14 +217,15 @@ export function updatePlayer(W, p, dt) {
   if (!p.jump) for (const w of p.weapons) { const n0 = w.n; BEH[w.def.beh](W, p, w, dt); if (p.bonus.echo && w.n !== n0 && w === p.weapons[0] && W.rng.next() < p.bonus.echo) w.t = Math.min(w.t, 0.08); }      // 敏捷里程碑「連擊」
 
   // 主動技能 / 寶具
-  p.skillCd -= dt;
+  if (!(p.cdFz > 0)) p.skillCd -= dt; else p.cdFz -= dt;      // 區域十：被空白人抓住時技能冷卻暫停
   if (p.bf.xs_rage && !p.down) { p.xsRageT = (p.xsRageT === undefined ? p.bf.xs_rage : p.xsRageT) - dt; if (p.xsRageT <= 0) { p.xsRageT = p.bf.xs_rage; addBuff(p, 'catrage', { t: 2.5 }); } }      // 分支（小順子・貓貓暴動）：定期自動狂暴
-  if ((p.in.k & 1) && p.skillCd <= 0 && !p.jump && !p.dash) {
+  const mute = p.tags & 4;      // 區域十：被貼上「沉默」標籤不能放技能與寶具
+  if ((p.in.k & 1) && p.skillCd <= 0 && !p.jump && !p.dash && !mute) {
     p.skillCd = p.bonus.freeCast && W.rng.next() < p.bonus.freeCast ? 0.4 : p.skill.cd * p.st.cd * (p.bf.skillCd || 1); p.castN++;      // 智力里程碑「迴響」
     W.emit('sk', p.id, 0, p.skill.name);
     SKILLS[p.skill.id](W, p);
   }
-  if ((p.in.k & 2) && p.ult >= p.ultMax && !p.jump && !p.dash) {
+  if ((p.in.k & 2) && p.ult >= p.ultMax && !p.jump && !p.dash && !mute) {
     p.ult = 0; p.castN++;
     const u = ultOf(p);                         // 武器進化後改用覺醒寶具
     W.emit('sk', p.id, 1, u.name);

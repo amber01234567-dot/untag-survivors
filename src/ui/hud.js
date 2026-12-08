@@ -111,8 +111,10 @@ export class Hud {
     if (!h || !me) return;
     if (this.trainEl && this.rt && this.rt.world && this.rt.world.train) { const W = this.rt.world, T = W.train; this.trainEl.querySelector('.trdps').textContent = fmt(Math.round(trainDps(W))); this.trainEl.querySelector('.trtot').textContent = fmt(Math.round(W.players[0].stats.dmg - T.dmg0)); }
     // 技能鈕每幀更新，其餘 8Hz
-    r.skcd.style.height = me.cdP + '%'; r.sk.classList.toggle('ready', me.cdP <= 0 && !(me.fl & 1));
-    r.ultf.style.height = me.ult + '%'; r.ult.classList.toggle('ready', me.ult >= 100); r.ult.classList.toggle('off', me.ult < 100);
+    const mute = (me.tg | 0) & 4;      // 區域十：被貼上「沉默」標籤時技能和寶具都不能用
+    r.skcd.style.height = (mute ? 100 : me.cdP) + '%'; r.sk.classList.toggle('ready', !mute && me.cdP <= 0 && !(me.fl & 1));
+    r.ultf.style.height = me.ult + '%'; r.ult.classList.toggle('ready', !mute && me.ult >= 100); r.ult.classList.toggle('off', !!mute || me.ult < 100);
+    if (this._mute !== mute) { this._mute = mute; r.sk.classList.toggle('muted', !!mute); r.ult.classList.toggle('muted', !!mute); }
     if (h.st === 1) this.seenLv = true;
     if (this.choices && this.seenLv && h.st !== 1 && this.mode === 'lvup') { this.choices = null; this.closeModal(); }   // 快照比選項訊息晚到，要等看過升級狀態才關
     this.acc += dt; if (this.acc < 0.12) return; this.acc = 0;

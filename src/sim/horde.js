@@ -6,7 +6,7 @@
 //       右下角一棟大型室內建築（外牆有幾扇大門、裡面是房間與 7 格寬的走廊、一區柱子停車場）。
 import { TILE, T_WALL, T_FLOOR, T_OBST } from './const.js';
 import { RNG, TAU, dist2 } from '../core/util.js';
-import { spawnEnemy, belt, lavaPool, bogPool, smog, coinFountain, laserPost, windBand, speakerWall, tornado, rockfall, quicksand, quakeLines, teslaPair, tileGrid, dataTide, sceneFrags, deleteZones } from './enemy.js';
+import { spawnEnemy, belt, lavaPool, bogPool, smog, coinFountain, laserPost, windBand, speakerWall, tornado, rockfall, quicksand, quakeLines, teslaPair, tileGrid, dataTide, sceneFrags, deleteZones, tearPoints, tagRain, sortBelts } from './enemy.js';
 import { EL, EL_IDS, FOE } from '../data/gear.js';
 import { solidAt } from './levelgen.js';
 import { ENEMIES } from '../data/enemies.js';
@@ -26,7 +26,7 @@ export function buildHorde(stage, seed) {
   // ── 室內建築（右下角）：先保留範圍，街區不蓋在這裡 ──
   // 地圖型態：alley 後巷（預設）／arena 格鬥城（室內建築大很多）／plaza 塔前廣場（中央大廣場，塔在上方）
   const mk = stage.mapKind || 'alley';
-  const lk = { cold: 'alley', vault: 'arena', core: 'plaza', belt: 'alley', forge: 'arena', furnace: 'plaza', ash: 'alley', swamp: 'arena', tower: 'plaza', blvd: 'alley', auction: 'arena', bank: 'plaza', antenna: 'alley', radio: 'arena', spire: 'plaza', subway: 'alley', ruins: 'arena', rootheart: 'plaza', substation: 'alley', serverfarm: 'arena', reactor: 'plaza', shallows: 'alley', echosea: 'arena', trench: 'plaza' }[mk] || mk;      // 區域二～四的地圖沿用區域一的三種配置（貼圖另外換）
+  const lk = { cold: 'alley', vault: 'arena', core: 'plaza', belt: 'alley', forge: 'arena', furnace: 'plaza', ash: 'alley', swamp: 'arena', tower: 'plaza', blvd: 'alley', auction: 'arena', bank: 'plaza', antenna: 'alley', radio: 'arena', spire: 'plaza', subway: 'alley', ruins: 'arena', rootheart: 'plaza', substation: 'alley', serverfarm: 'arena', reactor: 'plaza', shallows: 'alley', echosea: 'arena', trench: 'plaza', corridor: 'alley', factory: 'arena', heart: 'plaza' }[mk] || mk;      // 區域二～四的地圖沿用區域一的三種配置（貼圖另外換）
   const B = lk === 'arena' ? { x0: Math.round(W * 0.42), y0: Math.round(H * 0.38), x1: W - 6, y1: H - 6 } : lk === 'plaza' ? { x0: Math.round(W * 0.3), y0: 6, x1: Math.round(W * 0.72), y1: Math.round(H * 0.36) } : { x0: Math.round(W * 0.6), y0: Math.round(H * 0.55), x1: W - 6, y1: H - 6 };
   const inBuilding = (x0, y0, x1, y1) => x1 > B.x0 - 6 && y1 > B.y0 - 6 && x0 < B.x1 + 6 && y0 < B.y1 + 6;
   // ── 中央廣場與出生點 ──
@@ -183,6 +183,10 @@ export class HordeCtl {
     if (mk === 'shallows' || mk === 'trench') dataTide(W, mk === 'shallows' ? 20 : 34, 9 * W.dmgMul);      // 區域九：資料浪潮（定時一波推過全場）
     if (mk === 'echosea' || mk === 'trench') sceneFrags(W, mk === 'echosea' ? 9 : 4, (L.seed || 1) * 5 + 1);      // 場景碎片：踩上去帶該區的地形效果
     if (mk === 'trench') deleteZones(W, 9, 7 * W.dmgMul);      // 刪除區：地面像素慢慢消失
+    if (W.stage.region === 10) tearPoints(W, mk === 'corridor' ? 5 : 6);      // 區域十：撕標籤點
+    if (mk === 'corridor' || mk === 'heart') sortBelts(W, mk === 'corridor' ? 8 : 4);      // 白色走廊與系統之心：分類輸送帶
+    if (mk === 'factory' || mk === 'heart') tagRain(W, mk === 'factory' ? 20 : 26, mk === 'factory' ? 5 : 4, 8 * W.dmgMul);      // 標籤工廠與系統之心：定時的標籤雨
+    if (mk === 'heart') sceneFrags(W, 6, (L.seed || 1) * 5 + 3);      // 系統之心：前面每一區的地形碎片
     if (!nb && !nl && !ns && !ng && !nf && !nz && !nw && !nk && !nt && !nq && !np) return;
     const R = new RNG((L.seed || 1) * 7 + 3), far = (x, y, d) => Math.hypot(x - sp.x, y - sp.y) > d;
     const open = (x, y) => x > 80 && y > 80 && x < L.pxW - 80 && y < L.pxH - 80 && !solidAt(L, x, y);
@@ -255,6 +259,7 @@ export class HordeCtl {
     }
   }
   update(dt) {
+    if (this.W.stage.region === 10) this.W.tagTick(dt);      // 區域十：隊友互相撕標籤
     const W = this.W;
     if (W.endT > 0) return;
     if (!this.hz) { this.hz = 1; this.hazards(); }

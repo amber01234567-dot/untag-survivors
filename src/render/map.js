@@ -213,6 +213,7 @@ export function loadMapTextures(theme) {
 export const mapReady = (theme) => !!TEX[theme] || !MAP_THEMES.includes(theme);
 // 正式版割草地圖的室內貼圖（依地圖型態）：assets/map/in_<型態>/floor、wall、i14（1×4 貨架類）、i22（2×2 柱子 / 桌子）、out（室外地板，選用）
 const INTEX = {}, IN_LOADING = {};
+const ALL_IN = new Set(['corridor', 'factory', 'heart']);      // 區域十：整張地圖都用該區的牆面與道具（不混用主題的牆）
 export function loadIndoor(kind) {
   if (!kind) return Promise.resolve();
   if (!IN_LOADING[kind]) IN_LOADING[kind] = (async () => {
@@ -250,14 +251,15 @@ export class MapRenderer {
     const isW = (x, y) => this.tile(x, y) === T_WALL;
     let tex = TEX[L.theme] || {}, fpat = tex.floor && pattern(g, tex.floor, 512), rpat = tex.roof && pattern(g, tex.roof, 512);
     // 割草地圖：室內建築範圍用室內貼圖；有 out 貼圖的地圖型態換掉室外地板
-    const B = L.horde && L.building, IN = L.horde && INTEX[L.mapKind] || {}, inB = (tx, ty) => B && tx >= B.x0 && tx < B.x1 && ty >= B.y0 && ty < B.y1;
+    const B = L.horde && L.building, IN = L.horde && INTEX[L.mapKind] || {}, allIn = L.horde && ALL_IN.has(L.mapKind), inB = (tx, ty) => allIn || (B && tx >= B.x0 && tx < B.x1 && ty >= B.y0 && ty < B.y1);
     const ipat = IN.floor && pattern(g, IN.floor, 384), opat = IN.out && pattern(g, IN.out, 640);
     if (opat) fpat = opat;
+    if (allIn) rpat = null;
     if (rpat) { g.fillStyle = rpat; g.fillRect(cx * px, cy * px, px, px); g.fillStyle = `rgba(0,0,0,${th.roofDim === undefined ? 0.35 : th.roofDim})`; g.fillRect(cx * px, cy * px, px, px); }
     for (let ty = cy * CH - 1; ty <= (cy + 1) * CH; ty++) for (let tx = cx * CH - 1; tx <= (cx + 1) * CH; tx++) {
       const x = tx * TILE, y = ty * TILE, t = this.tile(tx, ty);
       if (t !== T_WALL) {
-        const fp = ipat && inB(tx, ty) ? ipat : fpat;
+        const fp = ipat && inB(tx, ty) && !(allIn && !(B && tx >= B.x0 && tx < B.x1 && ty >= B.y0 && ty < B.y1)) ? ipat : fpat;
         if (fp) { g.fillStyle = fp; g.fillRect(x, y, TILE + 0.5, TILE + 0.5); } else th.floor(g, x, y, tx, ty);
         if (isW(tx, ty - 1)) { const gr = g.createLinearGradient(0, y, 0, y + 20); gr.addColorStop(0, 'rgba(0,0,0,.5)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(x, y, TILE, 20); }
         if (isW(tx - 1, ty)) { const gr = g.createLinearGradient(x, 0, x + 12, 0); gr.addColorStop(0, 'rgba(0,0,0,.35)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(x, y, 12, TILE); }
@@ -273,8 +275,8 @@ export class MapRenderer {
       else {
         const edge = !isW(tx - 1, ty) || !isW(tx + 1, ty) || !isW(tx, ty - 1) || !isW(tx, ty + 2) || !isW(tx - 1, ty + 1) || !isW(tx + 1, ty + 1) || !isW(tx - 1, ty - 1) || !isW(tx + 1, ty - 1);
         if (edge) {
-          if (!rpat) { g.fillStyle = th.roof; g.fillRect(x, y, TILE, TILE); }
-          g.fillStyle = th.roofEdge;
+          if (!rpat) { g.fillStyle = allIn ? '#c9ccd4' : th.roof; g.fillRect(x, y, TILE, TILE); }
+          g.fillStyle = allIn ? '#6c707c' : th.roofEdge;
           if (!isW(tx - 1, ty)) g.fillRect(x, y, 2, TILE);
           if (!isW(tx + 1, ty)) g.fillRect(x + TILE - 2, y, 2, TILE);
           if (!isW(tx, ty - 1)) g.fillRect(x, y, TILE, 2);
@@ -283,14 +285,14 @@ export class MapRenderer {
       }
     }
     const x0 = cx * px - 80, y0 = cy * px - 80, x1 = (cx + 1) * px + 80, y1 = (cy + 1) * px + 80;
-    for (const d of L.deco) if (d.t === 'decal' && d.x > x0 && d.x < x1 && d.y > y0 && d.y < y1) {
+    if (!allIn) for (const d of L.deco) if (d.t === 'decal' && d.x > x0 && d.x < x1 && d.y > y0 && d.y < y1) {
       const dc = tex.decals && tex.decals.length && tex.decals[d.v % tex.decals.length];
       if (dc) { const w = dc.size, h = w * dc.im.height / dc.im.width; g.globalAlpha = 0.9; g.drawImage(dc.im, d.x - w / 2, d.y - h / 2, w, h); g.globalAlpha = 1; } else th.decal(g, d.x, d.y, d.v);
     }
     for (const p of L.props) {
       const x = p.x * TILE, y = p.y * TILE;
       if (!(x + p.w * TILE > x0 && x < x1 && y + p.h * TILE > y0 && y < y1)) continue;
-      const inIm = inB(p.x, p.y) && (p.w === 1 && p.h === 4 ? IN.i14 : p.w === 2 && p.h === 2 ? IN.i22 : null);
+      const inIm = inB(p.x, p.y) && (p.w === 1 && p.h === 4 ? IN.i14 : p.w === 2 && p.h === 2 ? IN.i22 : allIn ? (p.h > p.w ? IN.i14 : IN.i22) : null);
       if (inIm) { const W = p.w * TILE, H = p.h * TILE, ar = inIm.width / inIm.height; let dh = Math.max(H * 1.15, W * 1.14 / ar), dw = dh * ar; if (dw > W * 1.7) { dw = W * 1.7; dh = dw / ar; } g.fillStyle = 'rgba(0,0,0,.35)'; g.beginPath(); g.ellipse(x + W / 2, y + H - 1, W * 0.6, Math.min(9, H * 0.2), 0, 0, TAU); g.fill(); g.drawImage(inIm, x + W / 2 - dw / 2, y + H + 2 - dh, dw, dh); continue; }
       const list = tex.props && tex.props[p.w + 'x' + p.h];
       if (!list || !list.length) { th.prop(g, x, y, p.w, p.h, p.v); continue; }

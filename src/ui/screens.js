@@ -520,7 +520,7 @@ export class Screens {
       if (!save.data.seen.prologue) this.il = { key: 'prologue', i: 0 };
       else if (last && INTERLUDES['end' + last] && !save.data.seen['end' + last]) this.il = { key: 'end' + last, i: 0 };
     }
-    const n = done.length - (this.il && this.il.key === 'end' + last && !this.il.replay ? 1 : 0), bw = 5 + n * 5, grow = this.wGrow; this.wGrow = 0;
+    const n = done.length - (this.il && this.il.key === 'end' + last && !this.il.replay ? 1 : 0), bw = n >= 10 ? 240 : 5 + n * 5, grow = this.wGrow; this.wGrow = 0;
     const regs = WORLD.map((w) => {
       const clr = done.includes(w.id), known = regionKnown(w.id), next = !clr && known, st = clr ? 'clr' : w.ready ? 'open' : 'lock';
       const fog = clr || w.ready ? '' : `<div class="wfog" style="left:${w.pos[0]}%;top:${w.pos[1]}%;width:${w.fog}%"></div>`;

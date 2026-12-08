@@ -43,6 +43,7 @@ class Hash {
 }
 
 const SUPPLY_BASE = 12;
+const TAG_NAMES = ['緩慢', '脆弱', '沉默'];      // 區域十的三種標籤
 export class World {
   constructor({ stage, diff = 0, seed, players, el }) {
     this.rot = el === 'mix';      // 區域九：混合屬性，每波大怪潮輪替（HordeCtl 會改 this.el / this.foe）
@@ -362,6 +363,7 @@ export class World {
     if (e.iceSh > 0) amount *= 0.4;
     if (e.eshT > this.time) amount *= 0.5;      // 充電樁祭司的電盾
     if (e.subm) amount *= 0.3;      // 記憶之鯨潛在資料海裡
+    if (e.inv10 > this.time && !(o && o.true)) { if (!(o && o.quiet) && this.rng.next() < 0.06) this.emit('t', e.x | 0, (e.y - e.r * 2.6) | 0, '無敵', 1); return; }      // 區域十：審判官蓋的「無敵」印章
     if (e.fwEl) { const k = p && p.gs ? advMul(p.gs, e.fwEl) : 1; amount *= k > 1 ? 1.25 * k : 0.6; if (k <= 1 && !(o && o.quiet) && this.rng.next() < 0.05) this.emit('t', e.x | 0, (e.y - e.r * 2.6) | 0, '屬性盾', 1); }      // 防火牆衛士的屬性盾：只怕剋它的屬性
     if (e.stoneT > this.time) amount *= 0.5;      // 地脈祭司的石甲                // 凍結祭司的冰盾
     if (e.guardN) amount *= 1 - Math.min(0.6, e.guardN * 0.2);      // 封存者：冰像在場時受到的傷害降低
@@ -421,6 +423,10 @@ export class World {
     if (def.deathTox && !silent) toxFloor(this, e.x, e.y, 54, 4, e.dmg * 0.25);
     if (def.deathSpore && !silent) sporeCloud(this, e.x, e.y, 80, 3.5, e.dmg * 0.2);      // 蘑菇孢子：死掉放出孢子雲
     if (def.deathBlast && !silent && this.zones.length < 240) this.addZone({ kind: 'bx8_slam', team: 1, x: e.x, y: e.y, r: 72, delay: 0.8, dur: 1.2, tick: 9, dmg: e.dmg * 1.2, once: true, aux: 2, onStart: (W2) => W2.emit('sh', 2) });      // 電池兵：死掉 0.8 秒後爆炸
+    if (def.id === 'r10snake' && !silent && (e.st | 0) >= 4 && this.enemies.length < 280) {      // 標籤蛇：打斷會變成兩條（各一半長）
+      for (const sg of [-1, 1]) { const o = spawnEnemy(this, 'r10snake', e.x + sg * 24, e.y + sg * 10, { zone: e.zone, noDrop: true }); o.st = (e.st >> 1); o.maxHp = o.hp = o.maxHp * o.st / 6; o.ai.a = (e.ai.a || 0) + sg * 1.2; o.spawnT = 0.3; }
+    }
+    if (def.id === 'r10shred' && !silent && this.rng.next() < 0.35) this.drop('h', e.x, e.y, 12);      // 撕碎的標籤：打掉會掉回血球
     if (this.r9rec > this.time && !silent && !def.boss && !def.structure && !e.elite && !e.hunt && !e.restored && def.xp > 0 && def.id !== 'r9popup') { const d = this.r9dead; d.push({ id: def.id, x: e.x, y: e.y, t: this.time }); if (d.length > 80) d.shift(); }      // 備份祭司在場：記下剛死掉的怪
     if (def.deathFuse && !silent) {                 // 保險絲蟲：燒斷時替附近的怪充電（加速 4 秒）
       if (this.zones.length < 240) this.addZone({ kind: 'bx8_cast', team: 0, x: e.x, y: e.y, r: 200, dur: 0.6, upd() {} });
@@ -494,12 +500,54 @@ export class World {
       p.hp = 0;
       if (p.buffs.aegis) { delete p.buffs.aegis; p.hp = p.st.maxHp * 0.35; p.invuln = 2; this.emit('t', p.x | 0, (p.y - 60) | 0, '不落之燈！', 2); this.addZone({ kind: 'lampburst', owner: p, x: p.x, y: p.y, r: 170, dur: 0.8, tick: 9, upd() {} }); this.emit('sh', 6); }
       else if (p.revives > 0) { p.revives--; this.revive(p, 0.5, true); this.emit('t', p.x | 0, (p.y - 60) | 0, '不死鳥！', 3); }
-      else { p.down = true; p.reviveP = 0; p.stats.downs++; this.emit('t', p.x | 0, (p.y - 60) | 0, '倒地', 3); this.emit('a', 'down'); }
+      else { p.down = true; p.reviveP = 0; if (p.tags) { p.tags = 0; delete p.buffs.t10s; delete p.buffs.t10f; delete p.buffs.t10m; } p.stats.downs++; this.emit('t', p.x | 0, (p.y - 60) | 0, '倒地', 3); this.emit('a', 'down'); }
     }
   }
   // 區域怪物的負面效果：mark 標記（受傷 +20%）、slow 罰單（緩速）、err 錯誤章（攻擊 −30%）
+  // ── 區域十：標籤 ──
+  // 三種標籤（1 緩慢：移速 −25%／2 脆弱：受到的傷害 +25%／4 沉默：不能放技能與寶具），持續到被撕掉為止。
+  // 撕掉的方法：站上場上的「撕標籤點」，或讓隊友待在身邊 1 秒（一次撕一張）。撕掉後 2 秒內不會再被貼。倒地時全部掉光。
+  tagPlayer(p, which) {
+    if (p.down || p.gone || p.tagImm > this.time || p.tagCd > this.time) return;
+    const all = [0, 1, 2].filter((i) => !(p.tags & (1 << i)));
+    if (!all.length) return;
+    let i = which >= 0 ? (all.includes(which) ? which : -1) : -1;
+    if (which < 0) { const wt = all.map((k) => (k === 2 ? 1 : 2)), sum = wt.reduce((a, b) => a + b, 0); let r = this.rng.next() * sum; i = all[all.length - 1]; for (let k = 0; k < all.length; k++) { r -= wt[k]; if (r < 0) { i = all[k]; break; } } }      // 隨機貼的時候「沉默」機率較低
+    if (i < 0) return;
+    if (p.bf && p.bf.untag && this.rng.next() < p.bf.untag) { p.tagCd = this.time + 1.0; this.emit('t', p.x | 0, (p.y - 64) | 0, '標籤當場撕掉！', 0); return; }
+    p.tagCd = this.time + 2.5; p.tags = (p.tags | 0) | (1 << i);
+    (p.tagExp || (p.tagExp = [0, 0, 0]))[i] = this.time + 9;      // 沒人撕的話 9 秒後自己掉下來
+    if (i === 0) p.buffs.t10s = { t: 1e9, speed: -0.25 }; else if (i === 1) p.buffs.t10f = { t: 1e9, vuln: 0.25 }; else p.buffs.t10m = { t: 1e9 };
+    this.emit('t', p.x | 0, (p.y - 64) | 0, `被貼上「${TAG_NAMES[i]}」！`, 3);
+  }
+  tearTags(p, n, by) {
+    let k = 0;
+    for (const i of [2, 1, 0]) { if (k >= n || !(p.tags & (1 << i))) continue; p.tags &= ~(1 << i); delete p.buffs[['t10s', 't10f', 't10m'][i]]; k++; this.emit('t', p.x | 0, (p.y - 64 - k * 16) | 0, by ? `${by} 撕掉了「${TAG_NAMES[i]}」` : `撕掉了「${TAG_NAMES[i]}」`, 3); }
+    if (k) { p.tagImm = this.time + 2; this.emit('a', 'pick'); this.addZone({ kind: 'bx10_rip', team: 0, x: p.x, y: p.y - 20, r: 50, dur: 0.6, upd() {} }); }
+  }
+  // 每幀：隊友待在身邊就幫忙撕
+  tagTick(dt) {
+    for (const p of this.players) {
+      if (!p.tags || p.down || p.gone) { p.tearP = 0; continue; }
+      for (let i = 0; i < 3; i++) if ((p.tags & (1 << i)) && p.tagExp && p.tagExp[i] < this.time) { p.tags &= ~(1 << i); delete p.buffs[['t10s', 't10f', 't10m'][i]]; this.emit('t', p.x | 0, (p.y - 64) | 0, `「${TAG_NAMES[i]}」掉下來了`, 0); }
+      if (!p.tags) { p.tearP = 0; continue; }
+      let by = null;
+      for (const q of this.players) if (q !== p && !q.down && !q.gone && dist2(p.x, p.y, q.x, q.y) < 85 * 85) { by = q; break; }
+      if (!by) { p.tearP = 0; continue; }
+      p.tearP = (p.tearP || 0) + dt;
+      if (p.tearP >= 1) { p.tearP = 0; this.tearTags(p, 1, by.name); }
+    }
+  }
   playerDebuff(p, kind, a, b) {
     if (p.down || p.gone) return;
+    if (kind.startsWith('tag')) return this.tagPlayer(p, kind.length > 3 ? +kind[3] : -1);      // 區域十：被貼標籤
+    if (kind === 'format') {                         // 區域十：格式化，清掉身上的增益與護盾
+      let n = p.shield > 0 ? 1 : 0; p.shield = 0;
+      for (const k in p.buffs) { const v = p.buffs[k]; if (!k.startsWith('t10') && ((v.dmg || 0) > 0 || (v.speed || 0) > 0 || (v.regen || 0) > 0 || (v.red || 0) > 0)) { delete p.buffs[k]; n++; } }
+      if (n) this.emit('t', p.x | 0, (p.y - 60) | 0, '增益被格式化了！', 3);
+      return;
+    }
+    if (kind === 'blank') { if (!(p.cdFz > 0)) this.emit('t', p.x | 0, (p.y - 60) | 0, '被抓住了！技能冷卻暫停', 3); p.cdFz = Math.max(p.cdFz || 0, 1.6); addBuff(p, 'r10grab', { t: 1.2, speed: -0.35 }); return; }
     if (kind === 'mark') { if (!p.buffs.r1mark) this.emit('t', p.x | 0, (p.y - 60) | 0, '被標記！', 3); addBuff(p, 'r1mark', { t: 3, vuln: 0.2 }); }
     else if (kind === 'slow') addBuff(p, 'r1slow', { t: 1.6, speed: -0.3 });
     else if (kind === 'ice') { if (!p.buffs.r2ice) { const l = Math.max(1, Math.hypot(p.in.mx, p.in.my)), sp = p.moving ? p.st.speed : 0; p.svx = p.in.mx / l * sp; p.svy = p.in.my / l * sp; } addBuff(p, 'r2ice', { t: 0.25 }); }      // 冰面：打滑（player.js 的移動改成有慣性）

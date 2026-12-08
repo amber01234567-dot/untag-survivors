@@ -1,6 +1,6 @@
 // 敵人生成與 AI。AI[def.ai] = (W, e, dt, speed) => void
 import { ENEMIES } from '../data/enemies.js';
-import { TAU, dist2, angDiff } from '../core/util.js';
+import { TAU, dist2, angDiff, RNG } from '../core/util.js';
 import { moveBody, solidAt } from './levelgen.js';
 import { EL, EL_IDS, FOE } from '../data/gear.js';
 
@@ -3012,6 +3012,362 @@ const AI = {
     if (ph >= 2) ai.q.push({ t: 1.2, fn: () => { if (!e.dead) srcFrag(W, e, (ai.n + 3) % 9, ph, true); } });
     if (ai.n % 6 === 0) { for (let i = 0; i < 3; i++) summon(W, e, 'r9ghost', i * TAU / 3 + ai.n, 200); summon(W, e, ph >= 2 ? 'r9backup' : 'r9cursor', ai.n, 260); }
   },
+  // ── 區域十：系統核心 ──
+  // 標籤無人機：保持距離，射出標籤（打中會被貼上一種標籤）
+  r10drone(W, e, dt, sp) {
+    if (!e.tgt) return wander(W, e, dt, sp);
+    const ai = e.ai, p = e.tgt;
+    strafe(W, e, dt, sp, p, 220, 330);
+    ai.cd = (ai.cd === undefined ? W.rng.range(1.5, 3) : ai.cd) - dt;
+    if (ai.cd > 0) return;
+    ai.cd = W.rng.range(3.4, 4.4);
+    shootAt(W, e, 'b10_tag', Math.atan2(p.y - e.y, p.x - e.x), 250, e.dmg * 0.8, { r: 12, pHit: W.rng.next() < 0.25 ? 'tag' : undefined });      // 四發裡大約一發會貼標籤
+  },
+  // 分類手臂：慢慢靠近，到身邊時預警一下，往旁邊一掃把人推開
+  r10arm(W, e, dt, sp) {
+    if (!e.tgt) return wander(W, e, dt, sp);
+    const ai = e.ai, p = e.tgt, d = Math.hypot(p.x - e.x, p.y - e.y) || 1;
+    if (e.st === 1) {
+      ai.w -= dt; if (ai.w > 0) return;
+      e.st = 0; ai.cd = 2.6;
+      const a = ai.sa;
+      W.playersIn(e.x + Math.cos(a) * 50, e.y + Math.sin(a) * 50, 105, (q) => { W.damagePlayer(q, e.dmg); W.playerDebuff(q, 'shove', Math.cos(a + Math.PI / 2 * ai.sd) * 520, Math.sin(a + Math.PI / 2 * ai.sd) * 520); });
+      fxZone(W, 'bx10_sweep', e.x, e.y, 120, 0.4, { a, aux: ai.sd > 0 ? 1 : 2 });
+      return;
+    }
+    seek(W, e, dt, sp, p.x, p.y);
+    ai.cd = (ai.cd || 0) - dt;
+    if (ai.cd > 0 || d > 120) return;
+    e.st = 1; ai.w = 0.6; ai.sa = Math.atan2(p.y - e.y, p.x - e.x); ai.sd = W.rng.next() < 0.5 ? 1 : -1;
+    W.addZone({ kind: 'bx10_sweep', team: 0, x: e.x, y: e.y, r: 120, dur: 0.6, a: ai.sa, aux: 3, upd() {} });
+  },
+  // 格式化光球：慢慢飄過來，靠近後開始倒數，爆開時清掉範圍內玩家的增益與護盾
+  r10orb(W, e, dt, sp) {
+    if (!e.tgt) return wander(W, e, dt, sp);
+    const ai = e.ai, p = e.tgt, d = Math.hypot(p.x - e.x, p.y - e.y);
+    if (e.st === 1) {
+      ai.w -= dt; if (ai.w > 0) return;
+      W.playersIn(e.x, e.y, 115, (q) => { W.damagePlayer(q, e.dmg * 1.3); W.playerDebuff(q, 'format'); });
+      fxZone(W, 'bx10_format', e.x, e.y, 115, 0.5, {});
+      W.killEnemy(e, null, true); return;
+    }
+    seek(W, e, dt, sp, p.x, p.y);
+    if (d < 80) { e.st = 1; ai.w = 0.9; W.addZone({ kind: 'bx10_format', team: 0, x: e.x, y: e.y, r: 115, dur: 0.9, aux: 1, follow: e, upd() {} }); }
+  },
+  // 白色執行者：成群出現，排成方陣一起推進；隊長倒了才各自行動
+  r10exec(W, e, dt, sp) {
+    const ai = e.ai;
+    if (!ai.init) {
+      ai.init = 1;
+      if (!ai.lead && W.enemies.length < 220) for (const [ox, oy] of [[0, -46], [0, 46], [-46, 0]]) {      // 四個一組
+        const x = e.x + ox, y = e.y + oy;
+        if (solidAt(W.L, x, y)) continue;
+        const o = spawnEnemy(W, 'r10exec', x, y, { zone: e.zone, noDrop: e.noDrop }); o.ai.init = 1; o.ai.lead = e; o.ai.ox = ox; o.ai.oy = oy; o.horde = e.horde;
+      }
+    }
+    if (!e.tgt) return wander(W, e, dt, sp);
+    const p = e.tgt, L = ai.lead;
+    if (L && !L.dead) {                                   // 跟著隊長，保持方陣的相對位置（隊形跟著隊長面向轉）
+      const a = Math.atan2(p.y - L.y, p.x - L.x), ca = Math.cos(a), sa = Math.sin(a);
+      const tx = L.x + ai.ox * ca - ai.oy * sa, ty = L.y + ai.ox * sa + ai.oy * ca;
+      if (Math.hypot(tx - e.x, ty - e.y) > 8) seek(W, e, dt, sp * 1.25, tx, ty);
+      e.face = p.x > e.x ? 1 : -1; return;
+    }
+    seek(W, e, dt, sp, p.x, p.y);
+    ai.cd = (ai.cd === undefined ? W.rng.range(2, 4) : ai.cd) - dt;
+    if (ai.cd <= 0 && Math.hypot(p.x - e.x, p.y - e.y) < 160) { ai.cd = 4.5; startDash(W, e, 0.45, 220); }
+    if (dashStep(W, e, dt, 520)) return;
+  },
+  // 條碼牆：一整排條碼柱從畫面一端推到另一端（第一根是隊長，生出其他柱子；碰到會被推著走）
+  r10bar(W, e, dt, sp) {
+    const ai = e.ai;
+    if (!ai.init) {
+      ai.init = 1; ai.life = 9;
+      const p = e.tgt || W.alive()[0];
+      if (!ai.lead && p) {
+        const a = Math.atan2(p.y - e.y, p.x - e.x); ai.dir = a;
+        for (let i = -4; i <= 4; i++) {
+          if (!i) continue;
+          const x = e.x - Math.sin(a) * i * 54, y = e.y + Math.cos(a) * i * 54;
+          if (solidAt(W.L, x, y) || W.enemies.length > 260) continue;
+          const o = spawnEnemy(W, 'r10bar', x, y, { zone: e.zone, noDrop: true }); o.ai.init = 1; o.ai.life = 9; o.ai.dir = a; o.ai.lead = e; o.spawnT = 0.6;
+        }
+        W.addZone({ kind: 'bx10_barwarn', team: 0, x: e.x, y: e.y, a, len: 700, w: 9 * 54, r: 700, dur: 1.2, upd() {} });
+        e.spawnT = 1.0;
+      }
+    }
+    ai.life -= dt;
+    if (ai.life <= 0) { W.killEnemy(e, null, true); return; }
+    if (e.spawnT > 0) return;
+    const ca = Math.cos(ai.dir || 0), sa = Math.sin(ai.dir || 0);
+    moveBody(W.L, e, ca * sp * dt, sa * sp * dt, e.r * 0.5);
+    e.face = ca >= 0 ? 1 : -1;
+    W.playersIn(e.x, e.y, e.r + 16, (q) => W.playerDebuff(q, 'shove', ca * 300, sa * 300));
+  },
+  // 錯誤碼：小而多，閃爍亂竄（之字形衝刺，偶爾瞬移一小段）
+  r10err(W, e, dt, sp) {
+    if (!e.tgt) return wander(W, e, dt, sp);
+    const ai = e.ai, p = e.tgt;
+    ai.z = (ai.z === undefined ? W.rng.range(0, 6) : ai.z) + dt * 7;
+    const a = Math.atan2(p.y - e.y, p.x - e.x) + Math.sin(ai.z) * 0.9;
+    moveBody(W.L, e, Math.cos(a) * sp * dt, Math.sin(a) * sp * dt, e.r * 0.6); e.face = Math.cos(a) >= 0 ? 1 : -1;
+    ai.b = (ai.b === undefined ? W.rng.range(1, 3) : ai.b) - dt;
+    if (ai.b <= 0) {
+      ai.b = W.rng.range(2, 3.5);
+      const x = e.x + W.rng.range(-70, 70), y = e.y + W.rng.range(-70, 70);
+      if (!solidAt(W.L, x, y)) { fxZone(W, 'bx10_glitch', e.x, e.y, 24, 0.3, {}); e.x = x; e.y = y; }
+    }
+  },
+  // 空白人：被格式化的人，追上來抓住你（技能冷卻暫停、變慢）
+  r10blank(W, e, dt, sp) {
+    if (!e.tgt) return wander(W, e, dt, sp);
+    const ai = e.ai, p = e.tgt;
+    if (e.st === 1) { ai.w -= dt; if (ai.w <= 0) e.st = 0; return; }
+    seek(W, e, dt, sp, p.x, p.y);
+    ai.cd = (ai.cd || 0) - dt;
+    if (ai.cd > 0 || Math.hypot(p.x - e.x, p.y - e.y) > e.r + 30) return;
+    ai.cd = 3; e.st = 1; ai.w = 0.8;
+    if (!p.bonus) return;      // 追到的是誘餌（不是玩家）
+    W.damagePlayer(p, e.dmg); W.playerDebuff(p, 'blank');
+    fxZone(W, 'bx10_grab', p.x, p.y, 40, 1.2, { follow: p });
+  },
+  // 印章蟲：跳起來蓋章，落點有預警
+  r10stamp(W, e, dt, sp) {
+    if (!e.tgt) return wander(W, e, dt, sp);
+    const ai = e.ai, p = e.tgt;
+    if (e.st === 1) {
+      ai.w -= dt; const k = 1 - Math.max(0, ai.w) / ai.w0;
+      e.x = ai.x0 + (ai.x1 - ai.x0) * k; e.y = ai.y0 + (ai.y1 - ai.y0) * k;
+      if (ai.w <= 0) e.st = 0;
+      return;
+    }
+    seek(W, e, dt, sp, p.x, p.y);
+    ai.cd = (ai.cd === undefined ? W.rng.range(1, 3) : ai.cd) - dt;
+    if (ai.cd > 0 || Math.hypot(p.x - e.x, p.y - e.y) > 300) return;
+    const x = p.x + W.rng.range(-30, 30), y = p.y + W.rng.range(-30, 30);
+    if (solidAt(W.L, x, y)) return;
+    ai.cd = W.rng.range(3.2, 4.2); e.st = 1; ai.w = ai.w0 = 0.85; ai.x0 = e.x; ai.y0 = e.y; ai.x1 = x; ai.y1 = y; e.face = x > e.x ? 1 : -1;
+    W.addZone({ kind: 'bx10_stamp', team: 1, x, y, r: 66, delay: 0.85, dur: 1.15, tick: 9, dmg: e.dmg * 1.3, once: true });
+  },
+  // 標籤蛇：一長串標籤（e.st = 節數），蛇行前進；打斷（擊殺）時 4 節以上會變兩條（world.killEnemy）
+  r10snake(W, e, dt, sp) {
+    const ai = e.ai;
+    if (!ai.init) { ai.init = 1; if (!e.st) e.st = 6; }
+    if (!e.tgt) return wander(W, e, dt, sp);
+    const p = e.tgt;
+    ai.t = (ai.t || 0) + dt;
+    const want = Math.atan2(p.y - e.y, p.x - e.x), w = Math.sin(ai.t * 4) * 70;      // 走尋路，再加上左右扭動
+    ai.a = want;
+    seek(W, e, dt, sp, p.x - Math.sin(want) * w, p.y + Math.cos(want) * w);
+  },
+  // 撕碎的標籤：一群碎紙片，在你附近飄，不太會攻擊，打掉會掉回血球（world.killEnemy）
+  r10shred(W, e, dt, sp) {
+    if (!e.tgt) return wander(W, e, dt, sp);
+    const ai = e.ai, p = e.tgt;
+    ai.t = (ai.t === undefined ? W.rng.range(0, 6) : ai.t) + dt * 0.8;
+    const r = 140 + Math.sin(ai.t * 1.7) * 40, x = p.x + Math.cos(ai.t) * r, y = p.y + Math.sin(ai.t) * r;
+    seek(W, e, dt, sp, x, y);
+  },
+  // ── 精英 ──
+  // 審判官（祭司）：替周圍的怪蓋上「無敵」印章 3 秒；另一招在你腳下大力蓋章（打中貼標籤）
+  r10judge(W, e, dt, sp) {
+    if (!e.tgt) return wander(W, e, dt, sp);
+    const ai = e.ai, p = e.tgt;
+    runQ(ai, dt);
+    if (e.st === 1) { ai.w -= dt; if (ai.w <= 0) e.st = 0; return; }
+    strafe(W, e, dt, sp, p, 200, 300);
+    ai.cd = (ai.cd === undefined ? 2.4 : ai.cd) - dt;
+    if (ai.cd > 0) return;
+    ai.cd = 4.2; ai.n = (ai.n || 0) + 1; e.st = 1; ai.w = 0.9;
+    if (ai.n % 2) {
+      W.emit('t', e.x | 0, (e.y - e.r * 3) | 0, '判決：無敵。', 1);
+      fxZone(W, 'bx10_seal', e.x, e.y, 260, 0.7, {});
+      let n = 0;
+      W.hash.query(e.x, e.y, 260, (o) => { if (o === e || o.dead || o.def.boss || o.def.structure || o.def.id === 'r10judge' || o.hunt || n >= 6) return; n++; o.inv10 = W.time + (o.def.xp >= 20 ? 1.5 : 3); /* 精英只無敵 1.5 秒；審判官之間、討伐目標都不會被蓋 */ if (W.zones.length < 270) W.addZone({ kind: 'bx10_inv', team: 0, x: o.x, y: o.y, r: o.r * 1.6, dur: 3, follow: o, upd() {} }); });
+    } else {
+      W.emit('t', e.x | 0, (e.y - e.r * 3) | 0, '蓋章。', 1);
+      W.addZone({ kind: 'bx10_stamp', team: 1, x: p.x, y: p.y, r: 130, delay: 1.1, dur: 1.4, tick: 9, dmg: e.dmg * 1.4, once: true, pHit: 'tag', aux: 1, onStart: (W2) => W2.emit('sh', 6) });
+    }
+  },
+  // 分類者（召喚）：把小怪分成三群，從三個方向包圍你；另一招用分類手臂橫掃
+  r10sorter(W, e, dt, sp) {
+    if (!e.tgt) return wander(W, e, dt, sp);
+    const ai = e.ai, p = e.tgt;
+    runQ(ai, dt);
+    if (e.st === 1) { ai.w -= dt; if (ai.w <= 0) e.st = 0; return; }
+    strafe(W, e, dt, sp, p, 220, 340);
+    ai.cd = (ai.cd === undefined ? 2.6 : ai.cd) - dt;
+    if (ai.cd > 0) return;
+    ai.cd = 5; ai.n = (ai.n || 0) + 1; e.st = 1; ai.w = 1;
+    if (ai.n % 2 && W.enemies.length < 240) {
+      W.emit('t', e.x | 0, (e.y - e.r * 3) | 0, '分類：A、B、C。', 1);
+      const a0 = W.rng.range(0, TAU), ids = ['r10err', 'r10exec', 'r10stamp'];
+      for (let g = 0; g < 3; g++) {
+        const a = a0 + g * TAU / 3, cx = p.x + Math.cos(a) * 300, cy = p.y + Math.sin(a) * 300;
+        fxZone(W, 'bx10_bin', cx, cy, 70, 1.0, { aux: g + 1 });
+        for (let i = 0; i < (g === 1 ? 1 : 4); i++) { const x = cx + W.rng.range(-40, 40), y = cy + W.rng.range(-40, 40); if (!solidAt(W.L, x, y)) { const o = spawnEnemy(W, ids[g], x, y, { zone: e.zone, noDrop: true }); o.spawnT = 0.8; o.horde = 1; } }
+      }
+    } else {
+      W.emit('t', e.x | 0, (e.y - e.r * 3) | 0, '歸類。', 1);
+      const a = Math.atan2(p.y - e.y, p.x - e.x);
+      zline(W, 'bx10_armline', e.x, e.y, a, 420, 70, 0.9, 0.35, e.dmg * 1.2, 9);
+      const x0 = e.x, y0 = e.y;
+      ai.q.push({ t: 0.9, fn: () => { const ca = Math.cos(a), sa = Math.sin(a); for (const q of W.players) { const dx = q.x - x0, dy = q.y - y0, t = dx * ca + dy * sa; if (t > 0 && t < 420 && Math.abs(-dx * sa + dy * ca) < 40) W.playerDebuff(q, 'shove', -sa * 480, ca * 480); } } });
+    }
+  },
+  // 格式化者（射手）：保持距離，蓄力後射出一道清除光束（打中會清掉增益與護盾）
+  r10format(W, e, dt, sp) {
+    if (!e.tgt) return wander(W, e, dt, sp);
+    const ai = e.ai, p = e.tgt;
+    if (e.st === 1) { ai.w -= dt; if (ai.w <= 0) e.st = 0; return; }
+    strafe(W, e, dt, sp, p, 200, 300);
+    ai.cd = (ai.cd === undefined ? 2.2 : ai.cd) - dt;
+    if (ai.cd > 0) return;
+    ai.cd = 4; ai.n = (ai.n || 0) + 1; e.st = 1; ai.w = 1.4;
+    const a = Math.atan2(p.y - e.y, p.x - e.x);
+    W.emit('t', e.x | 0, (e.y - e.r * 3) | 0, ai.n % 3 ? '清除。' : '全部清除。', 1);
+    if (ai.n % 3) zline(W, 'bx10_beam', e.x, e.y, a, 760, 44, 1.1, 0.4, e.dmg * 1.5, 9, 'format');
+    else for (const k of [-0.35, 0, 0.35]) zline(W, 'bx10_beam', e.x, e.y, a + k, 700, 38, 1.2, 0.4, e.dmg * 1.2, 9, 'format');
+  },
+  // ── 首領：守門者（白色走廊）──
+  //   用前九區首領撕下的標籤拼成的騎士。每掉 10% 血就換成某一位首領的樣子（renderer 依 e.st 畫），並改用那位首領的一招（srcFrag）
+  //   平常：長劍橫掃、舉盾衝撞；換裝那一刻全場一圈標籤爆開
+  boss_r10gate(W, e, dt, sp) {
+    const ai = e.ai, hpP = e.hp / e.maxHp;
+    if (!e.tgt) return;
+    const p = e.tgt, d = Math.hypot(p.x - e.x, p.y - e.y) || 1;
+    runQ(ai, dt);
+    const form = Math.min(9, Math.floor((1 - hpP) * 10));      // 0 = 本來的樣子；1～9 = 第幾位首領
+    if (form !== (ai.form || 0)) {
+      ai.form = form; e.st = form; ai.cd = 1.4; ai.hold = 1.0; W.emit('sh', 10);
+      W.emit('bn', `換裝：${SRC_NAMES[form - 1]}`, 'RE-LABEL', 3);
+      W.emit('t', e.x | 0, (e.y - e.r * 3) | 0, `……這張標籤，是${SRC_NAMES[form - 1]}的。`, 3);
+      fxZone(W, 'bx10_relabel', e.x, e.y, 260, 1.0, { aux: form });
+      wRing(W, e.x, e.y, 640, 280, e.dmg * 0.7, W.rng.range(0, TAU));
+    }
+    if (dashStep(W, e, dt, 760, () => { W.emit('sh', 7); bwarn(W, e.x, e.y, 150, 0.01, e.dmg * 1.0, 4, 6); })) return;
+    if (ai.hold > 0) { ai.hold -= dt; return; }
+    if (d > 260) seek(W, e, dt, sp, p.x, p.y); else if (d < 150) moveBody(W.L, e, (e.x - p.x) / d * sp * 0.5 * dt, (e.y - p.y) / d * sp * 0.5 * dt, e.r * 0.6);
+    e.face = p.x > e.x ? 1 : -1;
+    ai.cd = (ai.cd === undefined ? 2.4 : ai.cd) - dt;
+    if (ai.cd > 0) return;
+    ai.cd = form >= 5 ? 2.7 : 3.1; ai.n = (ai.n || 0) + 1;
+    const a = Math.atan2(p.y - e.y, p.x - e.x);
+    if (form && ai.n % 2) { srcFrag(W, e, form - 1, form >= 6 ? 2 : 1); return; }
+    if (ai.n % 4 === 0) { W.emit('t', e.x | 0, (e.y - e.r * 3) | 0, '不准通過。', 3); ai.hold = 0.5; startDash(W, e, 0.75, 520); return; }
+    W.emit('t', e.x | 0, (e.y - e.r * 3) | 0, '分類。', 3); ai.hold = 0.8;
+    W.addZone({ kind: 'bx10_slashw', team: 0, x: e.x, y: e.y, r: 210, dur: 0.7, a, upd() {} });
+    ai.q.push({ t: 0.7, fn: () => { if (e.dead) return; slashArc(W, e, a, 220, e.dmg * 1.3); if (form >= 3) ai.q.push({ t: 0.35, fn: () => { if (!e.dead) slashArc(W, e, a + Math.PI, 220, e.dmg * 1.1); } }); } });
+  },
+  // ── 首領：印製機（標籤工廠）──
+  //   印出一排排標籤牆（有缺口的長條，碰到會被貼標籤）、對全場噴標籤、兩隻印章手大力蓋下、印出新的無人機
+  //   半血後「量產模式」：標籤牆多一排、印章一次蓋四個
+  boss_r10printer(W, e, dt, sp) {
+    const ai = e.ai, p2 = e.hp < e.maxHp * 0.5;
+    if (!e.tgt) return;
+    const p = e.tgt, d = Math.hypot(p.x - e.x, p.y - e.y) || 1;
+    runQ(ai, dt);
+    if (p2 && !ai.p2) { ai.p2 = 1; ai.cd = 1.6; W.emit('bn', '量產模式', 'MASS PRODUCTION', 3); W.emit('sh', 10); W.emit('t', e.x | 0, (e.y - e.r * 3) | 0, '加印。加印。加印。', 3); }
+    if (ai.hold > 0) { ai.hold -= dt; return; }
+    if (d > 220) seek(W, e, dt, sp, p.x, p.y);      // 大機器：慢慢逼近，不會後退
+    e.face = p.x > e.x ? 1 : -1;
+    ai.cd = (ai.cd === undefined ? 2.4 : ai.cd) - dt;
+    if (ai.cd > 0) return;
+    ai.cd = p2 ? 2.8 : 3.3; ai.n = (ai.n || 0) + 1;
+    const m = ai.n % 4, a = Math.atan2(p.y - e.y, p.x - e.x);
+    if (m === 1) {                                        // 標籤牆：垂直於你的方向印出幾排，每排留一個缺口
+      W.emit('t', e.x | 0, (e.y - e.r * 3) | 0, '列印：標籤牆。', 3); ai.hold = 0.8;
+      const rows = p2 ? 3 : 2;
+      for (let r = 0; r < rows; r++) {
+        const dd = -80 + r * 150, cx = p.x + Math.cos(a) * dd, cy = p.y + Math.sin(a) * dd, wa = a + Math.PI / 2, gap = W.rng.range(-200, 200);
+        for (const [s0, s1] of [[-420, gap - 70], [gap + 70, 420]]) {
+          if (s1 - s0 < 40) continue;
+          zline(W, 'bx10_lwall', cx + Math.cos(wa) * s0, cy + Math.sin(wa) * s0, wa, s1 - s0, 40, 1.0 + r * 0.35, 2.2, e.dmg * 0.9, 0.6, 'tag');
+        }
+      }
+    } else if (m === 2) {                                 // 噴標籤：一大把扇形的標籤彈
+      W.emit('t', e.x | 0, (e.y - e.r * 3) | 0, '發放標籤。', 3); ai.hold = 0.6;
+      const n = p2 ? 11 : 8;
+      for (let i = 0; i < n; i++) ai.q.push({ t: 0.07, fn: () => { if (!e.dead) shootAt(W, e, 'b10_tag', a + (i - (n - 1) / 2) * 0.13 + W.rng.range(-0.05, 0.05), 260, e.dmg * 0.6, { r: 12, pHit: 'tag' }); } });
+    } else if (m === 3) {                                 // 印章手：兩隻（量產模式四隻）巨大印章蓋下
+      W.emit('t', e.x | 0, (e.y - e.r * 3) | 0, '核准。', 3); ai.hold = 1.0;
+      const ps = W.alive(), k = p2 ? 4 : 2;
+      for (let i = 0; i < k; i++) {
+        const q = ps[i % ps.length], x = i === 0 ? q.x : q.x + W.rng.range(-260, 260), y = i === 0 ? q.y : q.y + W.rng.range(-200, 200);
+        if (solidAt(W.L, x, y)) continue;
+        W.addZone({ kind: 'bx10_stamp', team: 1, x, y, r: 175, delay: 1.2 + i * 0.25, dur: 1.6 + i * 0.25, tick: 9, dmg: e.dmg * 1.5, once: true, pHit: 'tag', aux: 2, onStart: (W2) => { W2.emit('sh', 11); wRing(W2, x, y, 420, 260, e.dmg * 0.6, W2.rng.range(0, TAU)); } });
+      }
+    } else {                                              // 印出新的無人機與碎紙
+      W.emit('t', e.x | 0, (e.y - e.r * 3) | 0, '補貨中。', 3);
+      const nd = W.enemies.filter((o) => !o.dead && o.def.id === 'r10drone').length;      // 場上無人機太多就少印一點
+      for (let i = 0; i < (nd > 14 ? 0 : p2 ? 3 : 2); i++) summon(W, e, 'r10drone', i * TAU / 4 + ai.n, 140);
+      summon(W, e, 'r10shred', ai.n, 180);
+    }
+  },
+  // ── 首領：TAG（核心，最終首領）──
+  //   三階段：「眼」全場掃描（被光照到太久會被貼標籤）→「手」無數分類手臂從四面八方伸出 →「本體」一張寫著「有用」的巨大標籤，用前面所有區域的屬性輪流攻擊（場上屬性跟著換）
+  //   e.st：0 眼、1 手、2 本體（renderer 依此畫）
+  boss_r10tag(W, e, dt, sp) {
+    const ai = e.ai, hpP = e.hp / e.maxHp, ph = hpP < 0.33 ? 2 : hpP < 0.66 ? 1 : 0;
+    if (!e.tgt) return;
+    const p = e.tgt, d = Math.hypot(p.x - e.x, p.y - e.y) || 1;
+    runQ(ai, dt);
+    if (ph !== (ai.ph || 0)) {
+      ai.ph = ph; e.st = ph; ai.cd = 2.2; ai.hold = 1.6; W.emit('sh', 14);
+      if (ph === 1) { W.emit('bn', '手', 'THE HANDS', 3); W.emit('t', e.x | 0, (e.y - e.r * 3) | 0, '全部……歸位。', 3); }
+      else { W.emit('bn', '本體', 'THE LABEL', 3); W.emit('t', e.x | 0, (e.y - e.r * 3) | 0, '我是「有用」的。……我必須是。', 3); ai.et = 0.1; }
+      fxZone(W, 'bx10_relabel', e.x, e.y, 320, 1.2, { aux: 10 });
+    }
+    if (ph === 2 && W.ctl.setEl) {                        // 本體：每 11 秒換一種屬性（場上的屬性效果也跟著換）
+      ai.et -= dt;
+      if (ai.et <= 0) { ai.et = 11; if (W.ctl.erI === undefined) W.ctl.erI = W.rng.int(0, 6); W.ctl.setEl(true); }
+    }
+    if (ai.hold > 0) { ai.hold -= dt; return; }
+    if (d > 260) seek(W, e, dt, sp, p.x, p.y);      // 不後退：TAG 一直慢慢靠過來
+    e.face = p.x > e.x ? 1 : -1;
+    ai.cd = (ai.cd === undefined ? 2.4 : ai.cd) - dt;
+    if (ai.cd > 0) return;
+    ai.cd = ph === 2 ? 2.9 : 3.3; ai.n = (ai.n || 0) + 1;
+    if (ph === 0) {
+      const m = ai.n % 3;
+      if (m === 1) {                                      // 掃描：一道慢慢轉動的光（待在光裡會被貼標籤）
+        W.emit('t', e.x | 0, (e.y - e.r * 3) | 0, '掃描中。', 3); ai.hold = 1.0; ai.cd += 1.5;
+        eyeScan(W, e, Math.atan2(p.y - e.y, p.x - e.x) - 0.9, W.rng.next() < 0.5 ? 0.45 : -0.45, 4.2);
+      } else if (m === 2) {                               // 凝視：朝每位玩家一道細光束
+        W.emit('t', e.x | 0, (e.y - e.r * 3) | 0, '看見了。', 3); ai.hold = 0.8;
+        for (const q of W.alive()) zline(W, 'bx10_beam', e.x, e.y, Math.atan2(q.y - e.y, q.x - e.x), 900, 34, 1.0, 0.35, e.dmg * 1.3, 9, 'tag');
+      } else {                                            // 標籤雨＋無人機
+        W.emit('t', e.x | 0, (e.y - e.r * 3) | 0, '全員，貼標。', 3);
+        tagRainAt(W, 8, e.dmg * 0.9);
+        for (let i = 0; i < 2; i++) summon(W, e, 'r10drone', i * Math.PI + ai.n, 160);
+      }
+    } else if (ph === 1) {
+      const m = ai.n % 3;
+      if (m === 1 || m === 2) {                           // 分類手臂：從四面八方伸向你（預警長條，伸出時把人推開）
+        W.emit('t', e.x | 0, (e.y - e.r * 3) | 0, m === 1 ? '分類。' : '歸位。', 3); ai.hold = 0.6;
+        for (const q of W.alive()) {
+          const k = m === 1 ? 6 : 8, a0 = W.rng.range(0, TAU);
+          for (let i = 0; i < k; i++) {
+            const a = a0 + i * TAU / k, sx = q.x + Math.cos(a) * 520, sy = q.y + Math.sin(a) * 520;
+            armReach(W, sx, sy, a + Math.PI, 560 + (i % 2) * 40, 1.0 + (i % 2) * 0.3, e.dmg * 1.0);
+          }
+        }
+      } else {
+        W.emit('t', e.x | 0, (e.y - e.r * 3) | 0, '回收。', 3);
+        const na = W.enemies.filter((o) => !o.dead && o.def.id === 'r10arm').length;
+        for (let i = 0; i < (na > 10 ? 0 : 3); i++) summon(W, e, 'r10arm', i * TAU / 3 + ai.n, 200);
+        summon(W, e, 'r10blank', ai.n, 240);
+      }
+    } else {                                              // 本體：用目前屬性那一區首領的招式；另一招是巨大標籤拍下
+      const el = W.el, i = { ice: 1, fire: 2, poison: 3, gold: 4, wind: 5, earth: 6, thunder: 7 }[el];
+      if (ai.n % 3 && i !== undefined) srcFrag(W, e, i, 2);
+      else {
+        W.emit('t', e.x | 0, (e.y - e.r * 3) | 0, '你……沒有用。', 3); ai.hold = 1.0;
+        for (const q of W.alive()) W.addZone({ kind: 'bx10_stamp', team: 1, x: q.x, y: q.y, r: 190, delay: 1.3, dur: 1.7, tick: 9, dmg: e.dmg * 1.6, once: true, pHit: 'tag', aux: 3, onStart: (W2) => { W2.emit('sh', 14); wRing(W2, q.x, q.y, 520, 300, e.dmg * 0.6, W2.rng.range(0, TAU)); } });
+      }
+      if (ai.n % 5 === 0) { summon(W, e, 'r10judge', ai.n, 260); }
+    }
+  },
 };
 
 // 沙蟲女王：潛入沙中，在某位玩家腳下預警後破土
@@ -3054,10 +3410,10 @@ export function burnFloor(W, x, y, r, dur, dmg) {
 // 熔岩溝：一直存在的熔岩池（地圖機關）
 export function lavaPool(W, x, y, r, dmg) { return W.addZone({ kind: 'bx_lava', team: 1, x, y, r, delay: 0, dur: 1e6, tick: 0.5, dmg, pHit: 'burn' }); }
 // 輸送帶：從 (x, y) 往 a 方向（只用上下左右）延伸 len，站在上面的玩家與地面的怪會被往前送
-export function belt(W, x, y, a, len, dur, spd) {
+export function belt(W, x, y, a, len, dur, spd, kind) {
   const d = ((Math.round(a / (Math.PI / 2)) % 4) + 4) % 4; a = d * Math.PI / 2;
   const ca = Math.round(Math.cos(a)), sa = Math.round(Math.sin(a)), w = 78;
-  return W.addZone({ kind: 'bx_belt', team: 0, x, y, a, len, w, r: len, dur, spd: spd || 130, upd(W2, z, dt) {
+  return W.addZone({ kind: kind || 'bx_belt', team: 0, x, y, a, len, w, r: len, dur, spd: spd || 130, upd(W2, z, dt) {
     for (const p of W2.players) { if (p.down || p.gone) continue; const dx = p.x - z.x, dy = p.y - z.y, t = dx * ca + dy * sa; if (t >= -8 && t <= z.len && Math.abs(-dx * sa + dy * ca) <= w / 2) W2.playerDebuff(p, 'belt', d, z.spd); }
     W2.hash.query(z.x + ca * z.len / 2, z.y + sa * z.len / 2, z.len / 2 + w, (e) => { if (e.dead || e.def.boss || e.def.fly || e.def.structure || e.spawnT > 0) return; const dx = e.x - z.x, dy = e.y - z.y, t = dx * ca + dy * sa; if (t >= 0 && t <= z.len && Math.abs(-dx * sa + dy * ca) <= w / 2) moveBody(W2.L, e, ca * z.spd * 0.8 * dt, sa * z.spd * 0.8 * dt, e.r * 0.6); });
   } });
@@ -3568,9 +3924,9 @@ export function tileGrid(W, every, dmg) {
 }
 // ── 區域八的共用招式（雷屬性：damagePlayer 會自動疊感電）──
 // 帶電直線：從 (x, y) 沿 a 一條長 len、寬 w 的線；預警 delay 秒後通電 on 秒，通電期間每 tick 秒電一次（kind 決定樣子：電弧／電線／雷射格線）
-function zline(W, kind, x, y, a, len, w, delay, on, dmg, tick) {
+function zline(W, kind, x, y, a, len, w, delay, on, dmg, tick, pHit) {
   if (W.zones.length > 270) return null;
-  return W.addZone({ kind, team: 1, x, y, a, len, w, delay, dur: delay + on, tick: tick || 0.4, dmg, aux: 2 });
+  return W.addZone({ kind, team: 1, x, y, a, len, w, delay, dur: delay + on, tick: tick || 0.4, dmg, aux: 2, pHit });
 }
 // 兩點之間的電弧
 function arcLine(W, x1, y1, x2, y2, delay, on, dmg, w) {
@@ -3829,6 +4185,79 @@ function delZone(W, x, y, h, delay, on, dmg) {
       }
       if (z.tk <= 0) z.tk = z.tick;
     } });
+}
+// ── 區域十的共用招式 ──
+// TAG 的眼睛掃描：一道從首領身上射出、慢慢轉動的光（a0 起始角、spin 每秒轉幾弧度、dur 秒）。待在光裡累積 0.5 秒會被貼一張標籤，並受一點傷害
+function eyeScan(W, e, a0, spin, dur) {
+  if (W.zones.length > 265) return null;
+  return W.addZone({ kind: 'bx10_scan', team: 0, x: e.x, y: e.y, a: a0, len: 900, w: 150, r: 900, delay: 0.8, dur: dur + 0.8, follow: e,
+    upd(W2, z, dt) {
+      if (z.t < z.delay) return;
+      z.a += spin * dt;
+      const ca = Math.cos(z.a), sa = Math.sin(z.a);
+      for (const p of W2.players) {
+        if (p.down || p.gone) continue;
+        const dx = p.x - z.x, dy = p.y - z.y, t = dx * ca + dy * sa, half = 30 + t * 0.09;
+        if (t > 0 && t < z.len && Math.abs(-dx * sa + dy * ca) < half) {
+          p.scanT = (p.scanT || 0) + dt;
+          if (p.scanT >= 0.5) { p.scanT = 0; W2.damagePlayer(p, e.dmg * 0.6); W2.tagPlayer(p, -1); }
+        } else p.scanT = Math.max(0, (p.scanT || 0) - dt);
+      }
+    } });
+}
+// 標籤雨：每位玩家附近落下 n 張巨大標籤（落點有預警），打中會被貼標籤
+function tagRainAt(W, n, dmg) {
+  for (const p of W.alive()) for (let i = 0; i < n; i++) {
+    if (W.zones.length > 262) return;
+    const a = W.rng.range(0, TAU), r = i ? W.rng.range(70, 380) : W.rng.range(0, 40), x = p.x + Math.cos(a) * r, y = p.y + Math.sin(a) * r;
+    if (solidAt(W.L, x, y)) continue;
+    W.addZone({ kind: 'bx10_rain', team: 1, x, y, r: 58, delay: 1.1 + i * 0.12, dur: 1.5 + i * 0.12, tick: 9, dmg, once: true, pHit: 'tag', aux: W.rng.int(0, 2) });
+  }
+}
+// 分類手臂：從 (x, y) 朝 a 方向伸出一條長手臂（預警長條），伸出時打中並把人往旁邊推開
+function armReach(W, x, y, a, len, delay, dmg) {
+  if (W.zones.length > 262) return null;
+  return W.addZone({ kind: 'bx10_reach', team: 1, x, y, a, len, w: 56, r: len, delay, dur: delay + 0.55, tick: 9, dmg, once: true,
+    onStart: (W2) => {
+      const ca = Math.cos(a), sa = Math.sin(a);
+      for (const p of W2.players) { const dx = p.x - x, dy = p.y - y, t = dx * ca + dy * sa, s = -dx * sa + dy * ca; if (t >= 0 && t <= len && Math.abs(s) <= 38) W2.playerDebuff(p, 'shove', -sa * Math.sign(s || 1) * 460, ca * Math.sign(s || 1) * 460); }
+    } });
+}
+// 地圖機關（區域十）：撕標籤點。站上去一下就能撕掉身上所有標籤
+export function tearPoints(W, n) {
+  const L = W.L, sp = L.spawn, R = new RNG((L.seed || 1) * 11 + 5), pts = [];
+  const open = (x, y) => x > 100 && y > 100 && x < L.pxW - 100 && y < L.pxH - 100 && !solidAt(L, x, y) && !solidAt(L, x + 50, y) && !solidAt(L, x - 50, y) && !solidAt(L, x, y + 50) && !solidAt(L, x, y - 50);
+  if (open(sp.x + 150, sp.y)) pts.push([sp.x + 150, sp.y]);
+  for (let tries = 0; pts.length < n && tries < 600; tries++) {
+    const x = R.range(120, L.pxW - 120), y = R.range(120, L.pxH - 120);
+    if (!open(x, y) || pts.some(([a, b]) => Math.hypot(a - x, b - y) < 520)) continue;
+    pts.push([x, y]);
+  }
+  for (const [x, y] of pts) W.addZone({ kind: 'bx10_tear', team: 0, x, y, r: 62, dur: 1e6, upd(W2, z, dt) {
+    W2.playersIn(z.x, z.y, z.r, (p) => { if (!p.tags) return; p.tearPt = (p.tearPt || 0) + dt * 4; if (p.tearPt >= 1) { p.tearPt = 0; W2.tearTags(p, 3); } });
+  } });
+}
+// 地圖機關（區域十）：定時的標籤雨（首領戰時不下）
+export function tagRain(W, every, n, dmg) {
+  return W.addZone({ kind: 'bx7_ctl', team: 0, x: 0, y: 0, r: 1, dur: 1e6, upd(W2, z, dt) {
+    z.cd = (z.cd === undefined ? every * 0.6 : z.cd) - dt;
+    if (z.cd > 0 || W2.ctl.bossE) return;
+    z.cd = every * W2.rng.range(0.9, 1.1);
+    W2.emit('bn', '標籤雨', 'LABEL RAIN', 0);
+    tagRainAt(W2, n, dmg);
+  } });
+}
+// 地圖機關（區域十）：分類輸送帶（白色），把玩家往不同方向送
+export function sortBelts(W, n) {
+  const L = W.L, sp = L.spawn, R = new RNG((L.seed || 1) * 13 + 7);
+  const open = (x, y) => x > 80 && y > 80 && x < L.pxW - 80 && y < L.pxH - 80 && !solidAt(L, x, y);
+  for (let i = 0, tries = 0; i < n && tries < 500; tries++) {
+    const a = R.int(0, 3) * Math.PI / 2, len = R.range(300, 480), x = R.range(100, L.pxW - 100), y = R.range(100, L.pxH - 100);
+    let ok = Math.hypot(x - sp.x, y - sp.y) > 260;
+    for (let k = 0; ok && k <= 8; k++) { const t = len * k / 8; if (!open(x + Math.cos(a) * t, y + Math.sin(a) * t)) ok = false; }
+    if (!ok || W.zones.some((z) => z.kind === 'bx10_belt' && Math.hypot(z.x - x, z.y - y) < 300)) continue;
+    belt(W, x, y, a, len, 1e6, 170, 'bx10_belt'); i++;
+  }
 }
 export function warn(W, x, y, r, delay, dmg) { return W.addZone({ kind: 'e_warn', team: 1, x, y, r, delay, dur: delay + 0.2, tick: 9, dmg, once: true }); }
 function summon(W, e, id, a, d) { const x = e.x + Math.cos(a) * d, y = e.y + Math.sin(a) * d; if (!solidAt(W.L, x, y) && W.enemies.length < 260) spawnEnemy(W, id, x, y, { zone: e.zone, noDrop: false }); }
