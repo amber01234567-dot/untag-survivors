@@ -63,15 +63,15 @@ export class Plaza {
     if (!this.on) return;
     if (!SERVER || !cloud.token) { this.setStat('尚未連上伺服器'); this.rt = setTimeout(() => this.connect(), 2000); return; }
     this.setStat('連線中…');
-    const ws = new WebSocket(SERVER.replace(/^http/, 'ws') + `/lobby?room=main&t=${cloud.token}&look=${encodeURIComponent(this.look)}`);
+    const ws = new WebSocket(SERVER.replace(/^http/, 'ws') + `/lobby?ch=${this.app.plazaCh | 0}&t=${cloud.token}&look=${encodeURIComponent(this.look)}`);      // 第 15 項：想去的頻道（0＝自動分配：先找好友、公會成員，再找人多的）
     this.ws = ws;
     ws.onopen = () => { this.retry = 0; clearInterval(this.hb); this.hb = setInterval(() => { if (ws.readyState === 1) ws.send('ping'); }, 30000); };      // 心跳由平台直接回覆，不計入伺服器運算
     ws.onmessage = (e) => { if (e.data === 'pong') return; let m; try { m = JSON.parse(e.data); } catch (err) { return; } this.onMsg(m); };
-    ws.onclose = (e) => { clearInterval(this.hb); if (!this.on) return; if (e.code === 4001) { this.setStat('這個帳號在別的分頁或裝置進了大廳'); return; } this.peers.clear(); this.setStat('連線中斷，重新連線中…'); this.rt = setTimeout(() => this.connect(), Math.min(15000, 1500 * ++this.retry)); };
+    ws.onclose = (e) => { clearInterval(this.hb); if (!this.on) return; if (e.code === 4001) { this.setStat('這個帳號在別的分頁或裝置進了大廳'); return; } if (e.code === 4002) { this.app.toast(`頻道 ${this.app.plazaCh} 已經滿了，改為自動分配`); this.app.plazaCh = 0; this.peers.clear(); this.connect(); return; } this.peers.clear(); this.setStat('連線中斷，重新連線中…'); this.rt = setTimeout(() => this.connect(), Math.min(15000, 1500 * ++this.retry)); };
   }
   onMsg(m) {
     const now = performance.now();
-    if (m.t === 'hello') { this.peers.clear(); for (const p of m.peers) this.addPeer(p, now); this.sendMove(true); this.count(); this.pt.onHello(m.recs); }
+    if (m.t === 'hello') { this.onCh(m); this.peers.clear(); for (const p of m.peers) this.addPeer(p, now); this.sendMove(true); this.count(); this.pt.onHello(m.recs); }
     else if (m.t === 'pinv') this.pt.onInvite(m);
     else if (m.t === 'prec') this.pt.onRec(m);
     else if (m.t === 'join') { this.addPeer(m.p, now); this.sys(`${m.p.name || '玩家'} 進入大廳`); this.count(); }
@@ -83,7 +83,36 @@ export class Plaza {
   }
   loadLook(look) { const [c, set] = String(look || '').split('|'); if (set && CHARS[c]) loadSet(c, set); }
   addPeer(p, now) { if (p.id === this.me.id) return; this.loadLook(p.look); this.peers.set(p.id, { id: p.id, name: p.name, g: p.g || '', x: p.x, y: p.y, sx: p.x, sy: p.y, dx: p.dx || 0, dy: p.dy || 0, at: now, face: 1, t: Math.random() * 9, look: p.look || '', say: '', sayT: 0 }); }
-  count() { this.setStat(`大廳：${this.peers.size + 1} 人`); }
+  count() { this.setStat(`${this.ch ? '' : '大廳：'}${this.peers.size + 1} 人`); }
+  // ── 第 15 項：頻道 ──
+  onCh(m) {
+    const was = this.ch; this.ch = m.ch | 0;
+    if (this.ch) { const want = this.app.plazaCh | 0; this.app.plazaCh = this.ch; if (m.moved && want && want !== this.ch) this.app.toast(`頻道 ${want} 已滿，幫你分到頻道 ${this.ch}`); else if (was && was !== this.ch) this.sys(`已切換到頻道 ${this.ch}`); }
+    const b = this.root.querySelector('#plazach'); if (b) { b.hidden = !this.ch; b.textContent = `頻道 ${this.ch} ▾`; if (!b.onclick) b.onclick = () => this.openCh(); }
+    const s = this.app.session; if (s.party && s.isHost() && this.ch && s.lobby.ch !== this.ch) { s.lobby.ch = this.ch; s.syncLobby(); }      // 隊員會跟著隊長的頻道
+  }
+  switchCh(n, why) {
+    if (!n || n === this.ch) return;
+    this.app.plazaCh = n; if (why) this.app.toast(why);
+    if (this.ws) { this.ws.onclose = null; try { this.ws.close(); } catch (e) { /* 已關閉 */ } this.ws = null; }
+    clearTimeout(this.rt); clearInterval(this.hb); this.peers.clear(); this.closeCard(); this.connect();
+  }
+  async openCh() {
+    this.closeCard();
+    const w = this.cardEl = document.createElement('div'); w.className = 'pcardwrap'; w.innerHTML = '<div class="pcard chlist"><div class="dim">讀取頻道…</div></div>';
+    this.root.appendChild(w); w.addEventListener('pointerdown', (e) => e.stopPropagation());
+    w.addEventListener('click', (e) => { const b = e.target.closest('[data-ch]'); if (!b && e.target !== w) return; this.closeCard(); if (b && +b.dataset.ch) this.switchCh(+b.dataset.ch); });
+    const [r] = await Promise.all([cloud.api('/chan'), frInfo.load(true)]);
+    if (this.cardEl !== w) return;
+    if (r.s !== 200) { w.firstChild.innerHTML = '<div>讀不到頻道資料</div><button class="btn ghost" data-ch="0">關閉</button>'; return; }
+    const cap = r.j.cap || 30, fr = new Map(); for (const f of (frInfo.st && frInfo.st.friends) || []) if (f.lobby && f.ch) fr.set(f.ch, (fr.get(f.ch) || 0) + 1);
+    const list = r.j.list.slice(); if (!list.some((c) => c.ch === this.ch)) list.push({ ch: this.ch, n: this.peers.size + 1 });
+    const free = (() => { let c = 1; while (list.some((x) => x.ch === c)) c++; return c; })();
+    const rows = list.sort((a, b) => a.ch - b.ch).map((c) => { const me = c.ch === this.ch, n = me ? this.peers.size + 1 : c.n, full = n >= cap;
+      return `<div class="chrow${me ? ' me' : ''}"><b>頻道 ${c.ch}</b><span class="chbar"><i style="width:${Math.min(100, n / cap * 100)}%"></i></span><span>${n}/${cap}</span>${fr.get(c.ch) && !me ? `<em>好友 ${fr.get(c.ch)}</em>` : '<em></em>'}${me ? '<span class="dim">目前</span>' : full ? '<button class="btn small" disabled>已滿</button>' : `<button class="btn small" data-ch="${c.ch}">切換</button>`}</div>`; }).join('');
+    w.firstChild.innerHTML = `<div class="pthead"><b>☰ 大廳頻道</b><span class="dim">每個頻道最多 ${cap} 人。聊天只有同頻道看得到，全服消息每個頻道都會收到</span><button class="btn small ghost" data-ch="0">✕</button></div>
+      <div class="chrows">${rows}</div><div class="ptbtns" style="margin-top:8px"><button class="btn small ghost" data-ch="${free}">開一個人少的頻道（頻道 ${free}）</button></div>`;
+  }
   line(name, text, mine) { const d = document.createElement('div'); d.innerHTML = `<b${mine ? ' class="me"' : ''}>${esc(name)}</b> ${esc(text)}`; this.log.appendChild(d); while (this.log.children.length > 40) this.log.firstChild.remove(); this.log.scrollTop = 1e6; }
   sys(text) { const d = document.createElement('div'); d.className = 'sys'; d.textContent = text; this.log.appendChild(d); while (this.log.children.length > 40) this.log.firstChild.remove(); this.log.scrollTop = 1e6; }
   say(text) { text = String(text || '').trim().slice(0, 60); if (text && this.ws && this.ws.readyState === 1) { this.ws.send(JSON.stringify({ t: 'say', text })); this.sent++; } this.inp.blur(); }

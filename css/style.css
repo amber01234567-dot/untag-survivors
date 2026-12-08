@@ -1152,3 +1152,14 @@ body.touch #chat .cbtn span { display: none; }
 .ptrec > div { flex: 1; display: flex; flex-direction: column; gap: 2px; }
 .ptrec b { color: #2de2e6; font-size: 13px; } .ptrec small { color: #8a94a6; font-size: 11px; }
 @media (max-width: 700px) { .ptpanel { top: 44px; width: min(250px, 58vw); } .ptinv { top: 130px; } }
+/* 第 15 項：大廳頻道 */
+.plazach { background: rgba(10,14,22,.82) !important; border-color: rgba(45,226,230,.6) !important; color: #2de2e6 !important; }
+.chlist { width: min(460px, calc(100% - 32px)) !important; padding: 12px !important; }
+.chlist .pthead { margin-bottom: 8px; }
+.chrows { display: flex; flex-direction: column; gap: 5px; max-height: min(50vh, 360px); overflow: auto; }
+.chrow { display: grid; grid-template-columns: 64px 1fr 52px 52px 60px; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 9px; background: rgba(255,255,255,.04); font-size: 13px; }
+.chrow.me { border: 1px solid rgba(45,226,230,.55); }
+.chrow b { color: #e9eef5; } .chrow em { font-style: normal; color: #ffd23c; font-size: 11px; }
+.chbar { height: 6px; border-radius: 3px; background: rgba(255,255,255,.08); overflow: hidden; } .chbar i { display: block; height: 100%; background: #2de2e6; }
+.chrow .btn.small { padding: 3px 8px; font-size: 12px; min-width: 0; }
+.ptfr em.dim { font-style: normal; font-size: 11px; }

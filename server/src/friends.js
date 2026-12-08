@@ -64,10 +64,8 @@ export class Friends {
     return out;
   }
   // 哪些好友正在大廳（問大廳房間一次；連不上就當作都不在）
-  async inLobby(ids) {
-    if (!ids.length || !this.env || !this.env.LOBBY) return new Set();
-    try { const r = await this.env.LOBBY.get(this.env.LOBBY.idFromName('main')).fetch(new Request('https://lobby/who', { method: 'POST', body: JSON.stringify({ ids }) })); return new Set(r.ok ? (await r.json()).ids : []); } catch (e) { return new Set(); }
-  }
+  // 好友在哪個大廳頻道（第 15 項：查 Hub 的頻道目錄，不用問每個頻道）
+  async inLobby(ids) { return this.chan ? this.chan.where(ids, Date.now()) : new Map(); }
   async titles(now) { try { return (await this.rank.get(now)).titles || {}; } catch (e) { return {}; } }
 
   // 好友頁：好友、收到的邀請、送出的邀請、今天的禮物狀態、信箱未讀數
@@ -82,7 +80,7 @@ export class Friends {
     const recv = this.one('SELECT day, n FROM fr_recv WHERE id = ?', me.id), got = recv && recv.day === d ? recv.n : 0;
     const unread = this.one('SELECT COUNT(*) AS n FROM fr_mail WHERE dst = ? AND rd = 0', me.id).n;
     const lobby = await this.inLobby(links.map((l) => l.b));
-    const friends = links.map((l) => Object.assign({}, cards[l.b] || { id: l.b, name: '玩家', look: '', prog: '', lv: 1, online: false, seen: 0, title: [] }, { since: l.since, gave: gave.has(l.b), gift: pend[l.b] || 0, lobby: lobby.has(l.b) }))
+    const friends = links.map((l) => Object.assign({}, cards[l.b] || { id: l.b, name: '玩家', look: '', prog: '', lv: 1, online: false, seen: 0, title: [] }, { since: l.since, gave: gave.has(l.b), gift: pend[l.b] || 0, lobby: lobby.has(l.b), ch: lobby.get(l.b) || 0 }))
       .map((f) => { if (f.lobby) f.online = true; return f; })
       .sort((a, b) => (b.lobby - a.lobby) || (b.online - a.online) || (b.seen - a.seen));
     const pick = (rows) => rows.map((r) => Object.assign({}, cards[r.id] || { id: r.id, name: '玩家' }, { at: r.at }));

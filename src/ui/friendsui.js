@@ -13,7 +13,7 @@ const CN = '一二三四五六七八九十';
 const fmtDate = (t) => { const d = new Date(t); return `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
 const ago = (t) => { const m = Math.floor((Date.now() - t) / 60e3); return m < 60 ? `${Math.max(1, m)} 分鐘前` : m < 1440 ? `${Math.floor(m / 60)} 小時前` : `${Math.floor(m / 1440)} 天前`; };
 export const progTxt = (v) => { const m = /^R(\d+)-(\d+)/.exec(v || ''); return m ? `區域${CN[+m[1] - 1]}・第 ${m[2]} 關` : '剛開始冒險'; };
-export const statusTxt = (f) => f.lobby ? '<b class="fon">● 在大廳</b>' : f.online ? '<b class="fon">● 在線</b>' : f.seen ? `<span class="foff">○ ${ago(f.seen)}</span>` : '<span class="foff">○ 離線</span>';
+export const statusTxt = (f) => f.lobby ? `<b class="fon">● 在大廳${f.ch ? '・頻道 ' + f.ch : ''}</b>` : f.online ? '<b class="fon">● 在線</b>' : f.seen ? `<span class="foff">○ ${ago(f.seen)}</span>` : '<span class="foff">○ 離線</span>';
 const face = (look, s = 40) => { const [c, set] = String(look || '').split('|'); return CHARS[c] ? `<i data-p="${c}" data-s="${s}" data-set="${esc(set || '')}"></i>` : `<span class="rface" style="width:${s}px;height:${s}px">?</span>`; };
 const titles = (f) => (f.title || []).map((t) => `<span class="rttl">♛ ${esc(t)}</span>`).join('');
 const fmtCode = (c) => c ? c.slice(0, 4) + '-' + c.slice(4) : '';
@@ -51,7 +51,7 @@ export function postScreen(scr) {
     mid = S.friends.length ? S.friends.map((f) => {
       const [ch] = String(f.look || '').split('|'), to = scr.frTo === f.id, del = scr.frDel === f.id;
       return `<div class="frow${f.online ? ' on' : ''}">${face(f.look)}<div class="fri"><b>${esc(f.name)}</b>${titles(f)}<div>${statusTxt(f)}<span class="dim">　${CHARS[ch] ? esc(CHARS[ch].name) + '・' : ''}Lv ${f.lv}・${progTxt(f.prog)}</span></div></div>
-        <div class="frb">${f.gift ? '<span class="fgift" title="這位好友送你的禮物還沒收">🎁</span>' : ''}<button class="btn small ${f.gave ? 'ghost' : 'primary'}" data-a="frgift" data-v="${f.id}" ${f.gave ? 'disabled' : ''}>${f.gave ? '今天送過了' : '💝 送禮'}</button>
+        <div class="frb">${f.lobby && f.ch ? `<button class="btn small" data-a="frgo" data-v="${f.ch}" title="到這位好友所在的大廳頻道">➜ 過去找對方</button>` : ''}${f.gift ? '<span class="fgift" title="這位好友送你的禮物還沒收">🎁</span>' : ''}<button class="btn small ${f.gave ? 'ghost' : 'primary'}" data-a="frgift" data-v="${f.id}" ${f.gave ? 'disabled' : ''}>${f.gave ? '今天送過了' : '💝 送禮'}</button>
           <button class="btn small ghost" data-a="frto" data-v="${f.id}">✉ 寫信</button><button class="btn small ghost" data-a="frdel" data-v="${f.id}" title="刪除好友">✕</button></div>
         ${to ? `<div class="fwrite"><input class="field" id="frmsg" maxlength="40" placeholder="寫給 ${esc(f.name)}（40 字內）"><button class="btn primary small" data-a="frsend" data-v="${f.id}">寄出</button></div>` : ''}
         ${del ? `<div class="fwrite"><span>確定要刪除 ${esc(f.name)} 嗎？對方的好友名單也會一起移除。</span><button class="btn small" data-a="frdelok" data-v="${f.id}">刪除</button><button class="btn small ghost" data-a="frdel" data-v="">取消</button></div>` : ''}</div>`;

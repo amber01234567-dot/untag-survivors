@@ -37,6 +37,9 @@ export class PartyUI {
     if (s.party) s.lobby.players.forEach((p, i) => { if (p.uid) this.marks.set(p.uid, SLOT_COLORS[i]); });
     this.syncRec();
     if (this.board) this.drawBoard();
+    // 第 15 項：隊員自動換到隊長的頻道（每個目標頻道只試一次，滿了就不一直重試）
+    if (s.party && !s.isHost() && s.lobby.ch && this.pz.ch && s.lobby.ch !== this.pz.ch && this.follow !== s.lobby.ch) { this.follow = s.lobby.ch; this.pz.switchCh(s.lobby.ch, `換到隊長所在的頻道 ${s.lobby.ch}`); }
+    if (!s.party) this.follow = 0;
     if (!el) return;
     if (!s.party) {
       el.className = 'ptpanel';
@@ -50,8 +53,8 @@ export class PartyUI {
     const tip = host ? (s.canLaunch() ? '走到「出擊傳送門」選關，全隊一起出發' : '等隊員按「準備」，再到「出擊傳送門」選關') : s.lobby.st ? `隊長${s.lobby.st}…` : '隊長走到「出擊傳送門」選關後就會一起出發';
     let frs = '';
     if (this.fr) {
-      const F = ((frInfo.st && frInfo.st.friends) || []).filter((f) => this.pz.peers.has(f.id));
-      frs = `<div class="ptfr">${F.length ? F.map((f) => `<div><span>${esc(f.name)}</span>${this.marks.has(f.id) ? '<em class="dim">同隊</em>' : `<button class="btn small" data-pt="inv" data-v="${esc(f.id)}">邀請</button>`}</div>`).join('') : '<div class="dim">目前沒有好友在大廳。也可以點大廳裡的玩家，從名片邀請。</div>'}</div>`;
+      const F = ((frInfo.st && frInfo.st.friends) || []).filter((f) => this.pz.peers.has(f.id) || (f.lobby && f.ch)).sort((a, b) => this.pz.peers.has(b.id) - this.pz.peers.has(a.id));
+      frs = `<div class="ptfr">${F.length ? F.map((f) => `<div><span>${esc(f.name)}${this.pz.peers.has(f.id) ? '' : `<em class="dim">・頻道 ${f.ch}</em>`}</span>${this.marks.has(f.id) ? '<em class="dim">同隊</em>' : `<button class="btn small" data-pt="inv" data-v="${esc(f.id)}">邀請</button>`}</div>`).join('') : '<div class="dim">目前沒有好友在大廳。也可以點大廳裡的玩家，從名片邀請。</div>'}</div>`;
     }
     el.className = 'ptpanel on' + (flash ? ' flash' : '');
     el.innerHTML = `<div class="pthead"><b>☰ 隊伍 ${P.length}/${MAX_PLAYERS}</b><span class="ptcode" title="房號：隊伍外的朋友在首頁輸入房號，或打開邀請連結就能加入">房號 <b>${esc(s.code || '')}</b></span><button class="btn small ghost" data-pt="copy">複製連結</button></div>
@@ -67,7 +70,7 @@ export class PartyUI {
     if (a === 'make') { await this.ensure(); return; }
     if (a === 'board') { this.openBoard(); return; }
     if (a === 'fr') { this.fr = !this.fr; if (this.fr) frInfo.load().then(() => this.render()); this.render(); return; }
-    if (a === 'inv') { this.invite(v, (b.previousElementSibling || {}).textContent); return; }
+    if (a === 'inv') { const f = ((frInfo.st && frInfo.st.friends) || []).find((x) => x.id === v); this.invite(v, f ? f.name : '', f && f.ch); return; }
     if (a === 'ready') { const me = s.me(); if (me) s.updateMe(!me.ready); this.render(); return; }
     if (a === 'kick') { const p = s.lobby.players.find((q) => q.id === +v); if (p && confirm(`把 ${p.name} 移出隊伍？`)) s.kick(+v); return; }
     if (a === 'copy') {
@@ -88,21 +91,23 @@ export class PartyUI {
     this.toast('建立隊伍中…');
     try { await s.startHost(true); } catch (err) { this.toast('建立隊伍失敗：' + (err.message || err)); s.leave(); this.render(); return false; }
     if (!this.pz.on) return true;
+    if (this.pz.ch) { s.lobby.ch = this.pz.ch; s.syncLobby(); }      // 第 15 項：記下隊長的頻道
     this.render(true); this.pz.sys('☰ 建立了隊伍，可以邀請大廳裡的玩家或到告示板招募');
     return true;
   }
 
   // ── 邀請（名片、好友名單） ──
-  async invite(id, name) {
+  async invite(id, name, ch) {
     if (!id) return;
     const t = Date.now(); if (t - (this.invAt.get(id) || 0) < INV_GAP) { this.toast('剛邀請過了，等一下再試'); return; }
-    if (!this.pz.peers.has(id)) { this.toast('對方不在大廳'); return; }
+    const here = this.pz.peers.has(id);
+    if (!here && !ch) { this.toast('對方不在大廳'); return; }
     if (!(await this.ensure())) return;
     if (this.full()) { this.toast('隊伍已滿 4 人'); return; }
     if (this.marks.has(id)) { this.toast('已經在同一隊了'); return; }
-    if (!this.send({ t: 'pinv', to: id, code: this.ses.code, n: this.ses.lobby.players.length })) { this.toast('大廳連線中斷，稍後再試'); return; }
+    if (!this.send({ t: 'pinv', to: id, code: this.ses.code, n: this.ses.lobby.players.length, ch: here ? 0 : ch | 0 })) { this.toast('大廳連線中斷，稍後再試'); return; }
     this.invAt.set(id, t);
-    this.toast(`已邀請 ${name || (this.pz.peers.get(id) || {}).name || '玩家'} 組隊`);
+    this.toast(`已邀請 ${name || (this.pz.peers.get(id) || {}).name || '玩家'} 組隊${here ? '' : `（對方在頻道 ${ch}，加入後會換到你的頻道）`}`);
   }
   onInvite(m) {
     const s = this.ses;
@@ -110,7 +115,8 @@ export class PartyUI {
     this.closeInv();
     const w = this.invEl = document.createElement('div'); w.className = 'ptinv';
     const busy = s.party && s.lobby.players.length > 1;
-    w.innerHTML = `<div><b>${esc(m.name || '玩家')}</b> 邀請你組隊<span class="dim">（目前 ${m.n | 0}/${MAX_PLAYERS} 人）</span></div>${busy ? '<div class="dim">加入會離開你現在的隊伍</div>' : ''}
+    const far = m.ch && m.ch !== this.pz.ch;
+    w.innerHTML = `<div><b>${esc(m.name || '玩家')}</b> 邀請你組隊<span class="dim">（目前 ${m.n | 0}/${MAX_PLAYERS} 人${far ? `・在頻道 ${m.ch}` : ''}）</span></div>${far ? `<div class="dim">加入後會換到頻道 ${m.ch}</div>` : ''}${busy ? '<div class="dim">加入會離開你現在的隊伍</div>' : ''}
       <div class="ptbtns"><button class="btn small primary" data-pi="yes">加入</button><button class="btn small ghost" data-pi="no">不了</button></div>`;
     w.addEventListener('pointerdown', (e) => e.stopPropagation());
     w.addEventListener('click', (e) => { const b = e.target.closest('[data-pi]'); if (!b) return; this.closeInv(); if (b.dataset.pi === 'yes') this.join(m.code); });

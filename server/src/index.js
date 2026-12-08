@@ -6,7 +6,8 @@
 //   /me                （需登入）帳號資料
 //   /me/name           （需登入）改名
 //   /save GET / PUT    （需登入）雲端存檔；PUT 帶 rev，版本不符回 409
-//   /lobby?room=..     大廳 WebSocket
+//   /lobby?ch=..       大廳 WebSocket（第 15 項分流：每頻道 30 人，ch＝想去的頻道，0＝自動分配）；?room= 只給測試腳本用
+//   /chan GET          （需登入）各頻道人數
 //   /world GET         （需登入）全服進度：前線、各區進度條、攻克紀錄、貢獻排行
 //   /world/clear POST  （需登入）通關一關，替該區加全服進度 { region, goal, diff }
 //   /world/donate POST （需登入）捐一個補給給前線：加進度、削弱區域首領 { region, sup }（每人每天 5 個）
@@ -35,6 +36,7 @@ import { Rank } from './rank.js';
 import { Memorial } from './memorial.js';
 import { Friends } from './friends.js';
 import { Guild, G } from './guild.js';
+import { Chan, CH, chName } from './chan.js';
 export { Lobby } from './lobby.js';
 export { WBoss } from './wboss.js';
 
@@ -64,6 +66,12 @@ export class Hub extends DurableObject {
     this.memorial = new Memorial(ctx, env);
     this.friends = new Friends(ctx, env, this.rank);
     this.guild = new Guild(ctx, env, this.rank); this.rank.guild = this.guild;
+    this.chan = new Chan(ctx); this.friends.chan = this.chan; this.world.onNews = (t, k) => this.castNews(t, k);
+  }
+  // 全服消息：送給每個有人的頻道
+  castNews(text, kind) {
+    const live = this.chan.list(Date.now()).filter((c) => c.n > 0);
+    for (const c of live) { try { this.ctx.waitUntil(this.env.LOBBY.get(this.env.LOBBY.idFromName(chName(c.ch))).fetch('https://lobby/news', { method: 'POST', body: JSON.stringify({ text, kind }) }).catch(() => {})); } catch (e) { /* 頻道沒開也沒關係 */ } }
   }
   one(q, ...a) { const r = this.ctx.storage.sql.exec(q, ...a).toArray(); return r[0] || null; }
   // 簡易頻率限制：同一個 key 在 windowSec 內最多 max 次
@@ -113,6 +121,8 @@ export class Hub extends DurableObject {
       const who = await this.auth(req);
       return json(Object.assign({}, this.memorial.get(now), { offered: who ? this.memorial.mine(who.id, now) : false }));
     }
+    if (p === '/_int/chrep' && req.method === 'POST') { this.chan.report(body.ch | 0, body.ids, now, +body.at || 0); return json({ ok: true }); }      // 頻道回報目前在裡面的人（只有大廳物件會呼叫）
+    if (p === '/_int/news' && req.method === 'POST') { this.castNews(String(body.text || '').slice(0, 120), String(body.kind || '')); return json({ ok: true }); }      // 世界王物件要發全服消息
     if (p === '/_int/gwb' && req.method === 'POST') { this.guild.add(String(body.id || ''), G.pts.wb * Math.min(5, body.n | 0), now); return json({ ok: true }); }      // 世界王領獎 → 公會點數（只有伺服器內部會呼叫）
     const me = await this.auth(req);
     if (!me) return json({ error: 'unauthorized' }, 401);
@@ -206,13 +216,14 @@ export class Hub extends DurableObject {
       }
       return json({ error: 'not_found' }, 404);
     }
-    if (p === '/whoami') return json({ id: me.id, name: me.name, g: this.guild.tagOf(me.id) });
+    if (p === '/whoami') return json(Object.assign({ id: me.id, name: me.name, g: this.guild.tagOf(me.id) }, url.searchParams.get('pick') ? this.chan.pick(me.id, +url.searchParams.get('want') || 0, now) : {}));      // 進大廳時順便決定頻道
+    if (p === '/chan' && req.method === 'GET') { if (this.limited('ch:' + me.id, 120, 3600)) return json({ error: 'rate_limited' }, 429); return json({ ok: true, cap: CH.cap, list: this.chan.list(now) }); }
     return json({ error: 'not_found' }, 404);
   }
 }
 
 // 測試網頁：直接讀 GitHub 上 v3-dev 分支的檔案（公開的 repo）。只有測試環境這樣做；正式版的網頁放在 GitHub Pages。
-const API = /^\/(auth|me|save|whoami|world|rank|memorial|friends|guild)(\/|$)/;
+const API = /^\/(auth|me|save|whoami|world|rank|memorial|friends|guild|chan)(\/|$)/;
 const REPO = 'https://raw.githubusercontent.com/amber01234567-dot/untag-survivors/v3-dev';
 const TYPES = { html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8', mjs: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8', json: 'application/json; charset=utf-8', webp: 'image/webp', png: 'image/png', jpg: 'image/jpeg', svg: 'image/svg+xml', mp3: 'audio/mpeg', woff2: 'font/woff2', ico: 'image/x-icon' };
 async function site(req, url) {
@@ -236,10 +247,11 @@ export default {
       if (req.headers.get('upgrade') !== 'websocket') return json({ error: 'expected_websocket' }, 426);
       // 先向帳號服務確認身分，再把連線交給大廳房間
       const tk = url.searchParams.get('t') || '';
-      const who = await hub.fetch(new Request('https://hub/whoami', { headers: { authorization: 'Bearer ' + tk } }));
+      const test = url.searchParams.get('room');      // 測試腳本指定房間；一般玩家由 Hub 分配頻道
+      const who = await hub.fetch(new Request('https://hub/whoami' + (test ? '' : '?pick=1&want=' + ((+url.searchParams.get('ch') || 0) | 0)), { headers: { authorization: 'Bearer ' + tk } }));
       if (who.status !== 200) return json({ error: 'unauthorized' }, 401);
-      const me = await who.json(), room = (url.searchParams.get('room') || 'main').replace(/[^a-z0-9_-]/gi, '').slice(0, 24) || 'main';
-      const fwd = new Request(req.url, req); fwd.headers.set('x-player-id', me.id); fwd.headers.set('x-player-name', encodeURIComponent(me.name || '')); fwd.headers.set('x-player-guild', encodeURIComponent(me.g || ''));
+      const me = await who.json(), room = test ? test.replace(/[^a-z0-9_-]/gi, '').slice(0, 24) || 'main' : chName(me.ch || 1);
+      const fwd = new Request(req.url, req); fwd.headers.set('x-player-id', me.id); if (!test) { fwd.headers.set('x-lobby-ch', String(me.ch || 1)); if (me.full) fwd.headers.set('x-lobby-moved', '1'); } fwd.headers.set('x-player-name', encodeURIComponent(me.name || '')); fwd.headers.set('x-player-guild', encodeURIComponent(me.g || ''));
       return env.LOBBY.get(env.LOBBY.idFromName(room)).fetch(fwd);
     }
     if (url.pathname === '/wb' || url.pathname === '/wb/claim' || url.pathname === '/wbws') {      // 世界王：先確認身分，再交給世界王物件

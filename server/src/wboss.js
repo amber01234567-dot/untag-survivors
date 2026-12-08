@@ -158,7 +158,7 @@ export class WBoss extends DurableObject {
     for (const ws of this.ctx.getWebSockets()) { try { ws.send(s); } catch (e) { /* 已斷線 */ } }
     this.news(`世界王「${WB_NAME}」被打倒了！傷害第一：${top[0] ? top[0][0] : '—'}。有出手的人到戰場入口領獎`, 'wboss');
   }
-  async news(text, kind) { try { await this.env.LOBBY.get(this.env.LOBBY.idFromName('main')).fetch(new Request('https://lobby/news', { method: 'POST', body: JSON.stringify({ text, kind }) })); } catch (e) { /* 大廳沒開也沒關係 */ } }
+  async news(text, kind) { try { await this.env.HUB.get(this.env.HUB.idFromName('main')).fetch(new Request('https://hub/_int/news', { method: 'POST', body: JSON.stringify({ text, kind }) })); } catch (e) { /* 大廳沒開也沒關係 */ } }
   async webSocketClose(ws) { this.left(ws); }
   async webSocketError(ws) { this.left(ws); }
   left(ws) {

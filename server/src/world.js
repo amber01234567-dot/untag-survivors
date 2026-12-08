@@ -106,6 +106,7 @@ export class World {
   }
   // 通知大廳：交給大廳房間廣播（很少發生，用量可忽略）
   news(text, kind) {
+    if (this.onNews) { this.onNews(text, kind); return; }      // 第 15 項：送給所有頻道
     try { const lb = this.env.LOBBY.get(this.env.LOBBY.idFromName('main')); this.ctx.waitUntil(lb.fetch('https://lobby/news', { method: 'POST', body: JSON.stringify({ text, kind }) }).catch(() => {})); } catch (e) { /* 大廳沒開也沒關係 */ }
   }
 }

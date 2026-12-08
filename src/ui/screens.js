@@ -153,6 +153,7 @@ export class Screens {
         case 'rclear': this.rclear = !this.rclear; this.refresh(); break;
         case 'cmd': this.cmdBack = this.cur; this.show('command'); break;
         case 'suptab': case 'supcraft': case 'supcarry': case 'supcrate': case 'supdon': if (supplyAct(this, a, v, app)) { if (a === 'supcarry' && ses.lobby.players.length) ses.updateMe(); this.refresh(); } break;
+        case 'frgo': app.plazaCh = +v || 0; this.back = 'home'; this.show('plaza'); break;      // 第 15 項：到好友所在的頻道
         case 'frtab': case 'frcopy': case 'frclaim': case 'frgiftall': case 'frgift': case 'frto': case 'frsend': case 'frdel': case 'frdelok': case 'frfind': case 'fracc': case 'frdec': case 'frcan': case 'frmdel': case 'fcreq': case 'fcaccept':
           if (await postAct(this, a, v, app)) this.refresh(); break;
         case 'gtab': case 'gfemb': case 'gfcol': case 'gcreate': case 'gsearch': case 'gjoin': case 'gcancel': case 'gclaim': case 'gnedit': case 'gnotice': case 'gpost': case 'gpdel': case 'gsel': case 'gacc': case 'grej': case 'grole': case 'glead': case 'gkick': case 'gsemb': case 'gscol': case 'gsave': case 'gleave': case 'gleaveok':
@@ -870,7 +871,7 @@ export class Screens {
   plaza() {
     return `<div class="page plaza">
       <canvas id="plazacv"></canvas>
-      <div class="plazatop"><button class="btn small ghost" data-a="back">← 離開大廳</button><span id="plazastat" class="dim">連線中…</span><span class="dim plazahint">WASD／方向鍵或點地面移動・E 使用設施・1～6 表情・Enter 聊天</span></div>
+      <div class="plazatop"><button class="btn small ghost" data-a="back">← 離開大廳</button><button class="btn small plazach" id="plazach" hidden>頻道 –</button><span id="plazastat" class="dim">連線中…</span><span class="dim plazahint">WASD／方向鍵或點地面移動・E 使用設施・1～6 表情・Enter 聊天</span></div>
       <button class="btn plazause" id="plazause" hidden></button>
       <div class="plazaquick"><button class="btn small" data-a="pq" data-v="world">⚔ 出擊</button><button class="btn small" data-a="pq" data-v="loadout">⚒ 角色</button><button class="btn small" data-a="pq" data-v="gacha">◎ 轉蛋</button><button class="btn small" data-a="pq" data-v="shop">⚗ 商店</button><button class="btn small" data-a="pq" data-v="party">☰ 告示板</button><button class="btn small" data-a="pq" data-v="post">✉ 好友<em class="fbadge" id="frbadge" hidden></em></button></div>
       <div class="ptpanel" id="ptpanel"></div>
