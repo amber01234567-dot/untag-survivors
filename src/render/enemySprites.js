@@ -221,25 +221,41 @@ const VIS = { default: 2.7, bat: 2.4, roach: 2.2, bug: 2.6, cursor: 3, chip: 3, 
   r5drone: 2.7, r5butler: 2.9, r5card: 2.6, r5statue: 2.9, r5vip: 2.9, r5coin: 2.6, r5mimic: 2.8, r5crab: 2.8, r5chand: 2.8, r5tag: 2.6, r5guard: 3.1, r5gavel: 3.1, r5sniper: 3.0, r5angel: 3.6, r5auction: 3.5, r5chair: 3.6,
   r6horn: 2.8, r6drone: 2.7, r6ant: 3.0, r6balloon: 2.9, r6cable: 2.9, r6bird: 2.6, r6kite: 2.8, r6bat: 2.7, r6plane: 2.5, r6twist: 2.9, r6director: 3.1, r6cannon: 3.1, r6engine: 3.0, r6tv: 3.6, r6anchor: 3.6, r6weather: 3.7,
   r7drill: 2.8, r7spider: 2.6, r7cart: 3.0, r7dozer: 2.9, r7lamp: 2.6, r7root: 3.0, r7pebble: 2.7, r7pebble2: 2.7, r7fossil: 2.8, r7shroom: 3.0, r7mole: 2.6, r7priest: 3.1, r7thrower: 3.2, r7nest: 2.9, r7train: 2.6, r7car: 2.3, r7curator: 3.5, r7mother: 3.3, r7feed: 3.0,
-  r8snake: 2.4, r8tesla: 3.1, r8bot: 2.8, r8battery: 2.9, r8server: 2.9, r8fuzz: 2.6, r8short: 2.5, r8swarm: 2.7, r8bulb: 3.1, r8fuse: 2.3, r8trans: 3.1, r8laser: 3.1, r8charger: 3.2, r8pylon: 3.5, r8core: 3.3, r8clone: 3.3, r8hub: 3.2 };
+  r8snake: 2.4, r8tesla: 3.1, r8bot: 2.8, r8battery: 2.9, r8server: 2.9, r8fuzz: 2.6, r8short: 2.5, r8swarm: 2.7, r8bulb: 3.1, r8fuse: 2.3, r8trans: 3.1, r8laser: 3.1, r8charger: 3.2, r8pylon: 3.5, r8core: 3.3, r8clone: 3.3, r8hub: 3.2,
+  r9fish: 2.2, r9jelly: 3.0, r9popup: 2.6, r9cursor: 2.8, r9ghost: 2.7, r9wall: 3.1, r9gc: 3.0, r9backup: 3.2, r9whale: 3.0, r9echo: 3.2, r9echo2: 3.2, r9source: 3.2 };
 const NEST = { slums: 'nest1', arena: 'nest2', void: 'nest3', road: 'nest4', canyon: 'nest5', crater: 'nest6', harbor: 'nest7', icemine: 'nest8', icepalace: 'nest9', ashfoot: 'nest10', lavacave: 'nest11', firetemple: 'nest12', swamp: 'nest13', fungus: 'nest14', graveyard: 'nest15', goldroad: 'nest16', tomb: 'nest17', goldhall: 'nest18', skyisle: 'nest19', windmill: 'nest20', shrine: 'nest21', gorge: 'nest22', bamboo: 'nest23', undercastle: 'nest24', festival: 'nest25', spire: 'nest26', thunderhall: 'nest27' };
 const IMG = {};
 let theme = 'slums';
 const cache = new Map();
 export function setEnemyTheme(t) { if (t !== theme) { theme = t; cache.clear(); } }
 export function loadEnemySprites() {
-  const names = ENEMY_LIST.map((d) => d.id).filter((id) => id !== 'nest').concat(Object.values(NEST));
+  const names = ENEMY_LIST.filter((d) => !d.img).map((d) => d.id).filter((id) => id !== 'nest').concat(Object.values(NEST));
   return Promise.all(names.map((n) => new Promise((res) => {
     const im = new Image(); im.onload = () => { IMG[n] = im; res(); }; im.onerror = () => res();
     im.src = (typeof window !== 'undefined' && window.__EN && window.__EN[n]) || new URL(`../../assets/enemies/${n}.webp`, import.meta.url).href;      // 測試頁把怪物圖內嵌成一個檔
   }))).then(() => cache.clear());      // 圖載好之前畫過的（程式繪製的替代圖）要清掉重畫
 }
+// 資料殘影：把舊怪的圖縮小再放大成像素、染成青藍色，幾條橫向錯位的掃描線
+function glitchDraw(g, im, vw, vh, frame) {
+  const k = 0.16, pw = Math.max(4, Math.round(vw * k)), ph = Math.max(4, Math.round(vh * k));
+  const t = document.createElement('canvas'); t.width = pw; t.height = ph;
+  const tg = t.getContext('2d'); tg.drawImage(im, 0, 0, pw, ph);
+  tg.globalCompositeOperation = 'source-atop'; tg.fillStyle = 'rgba(40,220,230,.45)'; tg.fillRect(0, 0, pw, ph);
+  g.save(); g.imageSmoothingEnabled = false;
+  const n = 5;
+  for (let i = 0; i < n; i++) {
+    const sy = ph * i / n, sh = ph / n, off = ((i * 7 + frame * 3) % 5 - 2) * vw * 0.025;
+    g.drawImage(t, 0, sy, pw, sh, -vw / 2 + off, -vh + vh * i / n, vw, vh / n + 0.5);
+  }
+  g.globalAlpha = 0.55; g.globalCompositeOperation = 'lighter'; g.drawImage(t, -vw / 2 + vw * 0.03, -vh, vw, vh);
+  g.restore();
+}
 export function enemySprite(idx, frame, flash) {
   const key = idx * 16 + frame * 2 + (flash ? 1 : 0);
   let s = cache.get(key);
   if (s) return s;
-  const def = ENEMY_LIST[idx], r = def.r, im = IMG[def.id === 'nest' ? (NEST[theme] || 'nest1') : def.id];
-  const vh = r * (VIS[def.id] || VIS.default), vw = im ? vh * im.width / im.height : 0;
+  const def = ENEMY_LIST[idx], r = def.r, im = IMG[def.id === 'nest' ? (NEST[theme] || 'nest1') : def.img || def.id];      // def.img：沿用別隻怪的圖（區域九的資料殘影）
+  const vh = r * (VIS[def.id] || VIS[def.img] || VIS.default), vw = im ? vh * im.width / im.height : 0;
   const w = im ? Math.ceil(vw * 1.2 + 8) : Math.ceil(r * 5.2 + 20), h = im ? Math.ceil(vh * 1.14 + 10) : Math.ceil(r * 4.4 + 24);
   const c = document.createElement('canvas');
   c.width = w * SC; c.height = h * SC;
@@ -249,7 +265,8 @@ export function enemySprite(idx, frame, flash) {
     const ph = Math.sin(frame / 4 * TAU), still = def.structure;
     const sy = still ? 1 + ph * 0.02 : 1 + ph * 0.07, sx = still ? 1 : 1 - ph * 0.06;         // 走路時上下擠壓
     g.imageSmoothingQuality = 'high'; g.scale(sx, sy);
-    g.drawImage(im, -vw / 2, -vh, vw, vh);
+    if (def.glitch) glitchDraw(g, im, vw, vh, frame);
+    else g.drawImage(im, -vw / 2, -vh, vw, vh);
   } else (DRAW[def.id] || DRAW.slime)(g, r, frame / 4);
   if (flash) { g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-atop'; g.fillStyle = 'rgba(255,255,255,.78)'; g.fillRect(0, 0, c.width, c.height); }
   s = { c, w, h, ox: w / 2, oy: h - 8 };

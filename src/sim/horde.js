@@ -6,7 +6,8 @@
 //       右下角一棟大型室內建築（外牆有幾扇大門、裡面是房間與 7 格寬的走廊、一區柱子停車場）。
 import { TILE, T_WALL, T_FLOOR, T_OBST } from './const.js';
 import { RNG, TAU, dist2 } from '../core/util.js';
-import { spawnEnemy, belt, lavaPool, bogPool, smog, coinFountain, laserPost, windBand, speakerWall, tornado, rockfall, quicksand, quakeLines, teslaPair, tileGrid } from './enemy.js';
+import { spawnEnemy, belt, lavaPool, bogPool, smog, coinFountain, laserPost, windBand, speakerWall, tornado, rockfall, quicksand, quakeLines, teslaPair, tileGrid, dataTide, sceneFrags, deleteZones } from './enemy.js';
+import { EL, EL_IDS, FOE } from '../data/gear.js';
 import { solidAt } from './levelgen.js';
 import { ENEMIES } from '../data/enemies.js';
 
@@ -25,7 +26,7 @@ export function buildHorde(stage, seed) {
   // ── 室內建築（右下角）：先保留範圍，街區不蓋在這裡 ──
   // 地圖型態：alley 後巷（預設）／arena 格鬥城（室內建築大很多）／plaza 塔前廣場（中央大廣場，塔在上方）
   const mk = stage.mapKind || 'alley';
-  const lk = { cold: 'alley', vault: 'arena', core: 'plaza', belt: 'alley', forge: 'arena', furnace: 'plaza', ash: 'alley', swamp: 'arena', tower: 'plaza', blvd: 'alley', auction: 'arena', bank: 'plaza', antenna: 'alley', radio: 'arena', spire: 'plaza', subway: 'alley', ruins: 'arena', rootheart: 'plaza', substation: 'alley', serverfarm: 'arena', reactor: 'plaza' }[mk] || mk;      // 區域二～四的地圖沿用區域一的三種配置（貼圖另外換）
+  const lk = { cold: 'alley', vault: 'arena', core: 'plaza', belt: 'alley', forge: 'arena', furnace: 'plaza', ash: 'alley', swamp: 'arena', tower: 'plaza', blvd: 'alley', auction: 'arena', bank: 'plaza', antenna: 'alley', radio: 'arena', spire: 'plaza', subway: 'alley', ruins: 'arena', rootheart: 'plaza', substation: 'alley', serverfarm: 'arena', reactor: 'plaza', shallows: 'alley', echosea: 'arena', trench: 'plaza' }[mk] || mk;      // 區域二～四的地圖沿用區域一的三種配置（貼圖另外換）
   const B = lk === 'arena' ? { x0: Math.round(W * 0.42), y0: Math.round(H * 0.38), x1: W - 6, y1: H - 6 } : lk === 'plaza' ? { x0: Math.round(W * 0.3), y0: 6, x1: Math.round(W * 0.72), y1: Math.round(H * 0.36) } : { x0: Math.round(W * 0.6), y0: Math.round(H * 0.55), x1: W - 6, y1: H - 6 };
   const inBuilding = (x0, y0, x1, y1) => x1 > B.x0 - 6 && y1 > B.y0 - 6 && x0 < B.x1 + 6 && y0 < B.y1 + 6;
   // ── 中央廣場與出生點 ──
@@ -150,7 +151,17 @@ export class HordeCtl {
     // 目標：boss 首領（預設）／survive 生存／explore 找出口／hold 佔領三個據點／hunt 討伐精英
     this.goal = W.stage.goal || 'boss'; this.pi = 0; this.prog = 0; this.hunted = 0; this.huntN = W.stage.huntN || 8; this.nextHunt = 45;
     this.HOLD = W.stage.holdS || 30; this.EXIT = W.stage.exitS || 30;
+    if (W.rot) { this.erI = W.rng.int(0, 6); this.setEl(); }      // 區域九：屬性輪替，開場先給一種
   }
+  // 屬性輪替：換成下一種屬性（怪物攻擊帶上該屬性的負面效果；裝備克制也跟著換）
+  setEl(next) {
+    const W = this.W;
+    if (next) this.erI++;
+    const el = EL_IDS[this.erI % 7]; W.el = el; W.foe = FOE[el];
+    if (next) { W.emit('bn', `${EL[el].name}屬性浪潮`, 'ELEMENT SHIFT', 3); W.emit('a', 'gate'); }
+  }
+  // 區域九的怪物池：小怪有三成是那一波屬性的資料殘影
+  rpick(pool) { const W = this.W; return W.rot && W.rng.next() < 0.3 ? 'r9g_' + W.el : this.pick(pool); }
   target() {
     const W = this.W, k = Math.min(1, this.t / (this.dur * 0.85));
     return Math.min(W.stage.maxE || MAX, Math.round((22 + 278 * Math.pow(k, 1.2)) * (1 + 0.5 * (W.n - 1)) * (W.diff.rate || 1)));
@@ -169,6 +180,9 @@ export class HordeCtl {
     if (mk === 'rootheart') quakeLines(W, 10, 10 * W.dmgMul);
     const np = mk === 'substation' ? 8 : mk === 'reactor' ? 4 : 0;      // 區域八：特斯拉線圈柱（成對）；伺服器農場與反應爐的通電地磚是全圖的定時事件
     if (mk === 'serverfarm' || mk === 'reactor') tileGrid(W, mk === 'serverfarm' ? 8 : 11, 6 * W.dmgMul);
+    if (mk === 'shallows' || mk === 'trench') dataTide(W, mk === 'shallows' ? 20 : 34, 9 * W.dmgMul);      // 區域九：資料浪潮（定時一波推過全場）
+    if (mk === 'echosea' || mk === 'trench') sceneFrags(W, mk === 'echosea' ? 9 : 4, (L.seed || 1) * 5 + 1);      // 場景碎片：踩上去帶該區的地形效果
+    if (mk === 'trench') deleteZones(W, 9, 7 * W.dmgMul);      // 刪除區：地面像素慢慢消失
     if (!nb && !nl && !ns && !ng && !nf && !nz && !nw && !nk && !nt && !nq && !np) return;
     const R = new RNG((L.seed || 1) * 7 + 3), far = (x, y, d) => Math.hypot(x - sp.x, y - sp.y) > d;
     const open = (x, y) => x > 80 && y > 80 && x < L.pxW - 80 && y < L.pxH - 80 && !solidAt(L, x, y);
@@ -254,10 +268,11 @@ export class HordeCtl {
     const want = this.target(), gap = want - alive;
     if (gap > 0) {
       this.acc += dt * Math.min(this.rate() * (gap > 40 ? 1.6 : 1), 2 + gap * 0.5);
-      while (this.acc >= 1 && alive < want) { const n = Math.min(W.rng.int(3, 6), Math.ceil(this.acc)); this.acc -= n; alive += this.pack(W.rng.pick(ps), this.pick(this.pool), n); }
+      while (this.acc >= 1 && alive < want) { const n = Math.min(W.rng.int(3, 6), Math.ceil(this.acc)); this.acc -= n; alive += this.pack(W.rng.pick(ps), this.rpick(this.pool), n); }
     } else this.acc = Math.min(this.acc, 0);
     // 大怪潮
     if (this.t >= this.nextWave && !this.bossE) { this.nextWave += W.stage.waveEvery || 60; this.wave(ps); }
+    else if (W.rot && this.bossE && this.t >= this.nextWave) { this.nextWave += W.stage.waveEvery || 60; this.setEl(true); const p = W.rng.pick(ps); this.pack(p, 'r9g_' + W.el, 6 + 3 * W.n); }      // 首領戰中屬性照樣輪替
     // 精英 / 小頭目
     if (this.goalStep(dt, ps)) return;
     if (this.t >= this.nextElite && !this.bossE && this.goal !== 'hunt') {
@@ -322,8 +337,10 @@ export class HordeCtl {
   wave(ps) {
     const W = this.W, kind = this.waveN++ % 2;
     const n = Math.round((40 + 6 * this.waveN) * (1 + 0.5 * (W.n - 1)) * (W.diff.rate || 1));
-    const id = this.pick(this.swarm);
-    W.emit('bn', kind ? '獸潮來襲' : '大怪潮', kind ? 'STAMPEDE' : 'HORDE', 2); W.emit('a', 'gate'); W.emit('sh', 5);
+    if (W.rot) this.setEl(true);
+    const id = W.rot ? 'r9g_' + W.el : this.pick(this.swarm);
+    if (!W.rot) W.emit('bn', kind ? '獸潮來襲' : '大怪潮', kind ? 'STAMPEDE' : 'HORDE', 2);
+    W.emit('a', 'gate'); W.emit('sh', 5);
     for (const p of ps) {
       const per = Math.round(n / ps.length);
       if (kind === 0) {                                   // 四面包圍：一整圈
@@ -392,6 +409,7 @@ export class HordeCtl {
     }
     else if (g === 'hold') { const pt = L.points[Math.min(this.pi, L.points.length - 1)]; o = [[0, 'hold', this.pi, L.points.length], [0, 'holdp', Math.floor(this.prog), this.HOLD]]; tg = [pt.x | 0, pt.y | 0, 1, Math.round(this.prog / this.HOLD * 100)]; }
     else if (g === 'hunt') o = [[0, 'hunt', this.hunted, this.huntN]];
-    return { z: [2], g: [], o, b, tg };
+    const er = this.W.rot ? [EL_IDS.indexOf(this.W.el), (this.erI + 1) % 7, Math.max(0, Math.ceil(this.nextWave - this.t))] : 0;
+    return { z: [2], g: [], o, b, tg, er };
   }
 }

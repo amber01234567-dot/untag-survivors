@@ -45,14 +45,15 @@ class Hash {
 const SUPPLY_BASE = 12;
 export class World {
   constructor({ stage, diff = 0, seed, players, el }) {
-    this.el = el === 'none' ? null : el || CHAPTER_EL[stage.chapter] || null; this.foe = this.el ? FOE[this.el] : null;      // 章節屬性：這一關所有怪物的屬性
+    this.rot = el === 'mix';      // 區域九：混合屬性，每波大怪潮輪替（HordeCtl 會改 this.el / this.foe）
+    this.el = el === 'none' || this.rot ? null : el || CHAPTER_EL[stage.chapter] || null; this.foe = this.el ? FOE[this.el] : null;      // 章節屬性：這一關所有怪物的屬性
     this.stage = stage; this.diffIdx = diff; this.diff = DIFFS[diff]; this.seed = seed;
     this.L = buildLevel(stage, seed);
     this.rng = new RNG(seed * 7 + 13);
     this.time = 0; this.tickN = 0;
     this.players = []; this.enemies = []; this.projs = []; this.zones = []; this.summons = [];
     this.pickups = new Map();
-    this.decoys = []; this.walls = [];
+    this.decoys = []; this.walls = []; this.r9dead = []; this.r9rec = 0;
     this.ev = []; this._dmgEv = 0; this._shN = 0;
     this.eid = 0; this.prid = 0; this.zid = 0; this.gid = 0; this.sid = 0;
     this.n = players.length;
@@ -360,6 +361,8 @@ export class World {
     if (e.def.shell && p && Math.abs(p.x - e.x) > Math.abs(p.y - e.y)) { amount *= 1 - e.def.shell; if (!(o && o.quiet) && this.rng.next() < 0.12) this.emit('t', e.x | 0, (e.y - e.r * 2.6) | 0, '甲殼', 1); }      // 貨櫃殼：從左右打吃不痛，從上下（側面）打才痛
     if (e.iceSh > 0) amount *= 0.4;
     if (e.eshT > this.time) amount *= 0.5;      // 充電樁祭司的電盾
+    if (e.subm) amount *= 0.3;      // 記憶之鯨潛在資料海裡
+    if (e.fwEl) { const k = p && p.gs ? advMul(p.gs, e.fwEl) : 1; amount *= k > 1 ? 1.25 * k : 0.6; if (k <= 1 && !(o && o.quiet) && this.rng.next() < 0.05) this.emit('t', e.x | 0, (e.y - e.r * 2.6) | 0, '屬性盾', 1); }      // 防火牆衛士的屬性盾：只怕剋它的屬性
     if (e.stoneT > this.time) amount *= 0.5;      // 地脈祭司的石甲                // 凍結祭司的冰盾
     if (e.guardN) amount *= 1 - Math.min(0.6, e.guardN * 0.2);      // 封存者：冰像在場時受到的傷害降低
     if (e.def.front && p && (p.x - e.x) * e.face > 0) { amount *= 1 - e.def.front; if (!(o && o.quiet) && this.rng.next() < (e.elite || e.def.xp > 3 ? 0.15 : 0.04)) this.emit('t', e.x | 0, (e.y - e.r * 2.6) | 0, '格擋', 1); }      // 正面盾
@@ -418,6 +421,7 @@ export class World {
     if (def.deathTox && !silent) toxFloor(this, e.x, e.y, 54, 4, e.dmg * 0.25);
     if (def.deathSpore && !silent) sporeCloud(this, e.x, e.y, 80, 3.5, e.dmg * 0.2);      // 蘑菇孢子：死掉放出孢子雲
     if (def.deathBlast && !silent && this.zones.length < 240) this.addZone({ kind: 'bx8_slam', team: 1, x: e.x, y: e.y, r: 72, delay: 0.8, dur: 1.2, tick: 9, dmg: e.dmg * 1.2, once: true, aux: 2, onStart: (W2) => W2.emit('sh', 2) });      // 電池兵：死掉 0.8 秒後爆炸
+    if (this.r9rec > this.time && !silent && !def.boss && !def.structure && !e.elite && !e.hunt && !e.restored && def.xp > 0 && def.id !== 'r9popup') { const d = this.r9dead; d.push({ id: def.id, x: e.x, y: e.y, t: this.time }); if (d.length > 80) d.shift(); }      // 備份祭司在場：記下剛死掉的怪
     if (def.deathFuse && !silent) {                 // 保險絲蟲：燒斷時替附近的怪充電（加速 4 秒）
       if (this.zones.length < 240) this.addZone({ kind: 'bx8_cast', team: 0, x: e.x, y: e.y, r: 200, dur: 0.6, upd() {} });
       this.hash.query(e.x, e.y, 200, (o) => { if (!o.dead && !o.def.boss && !o.def.structure) o.hasteT = Math.max(o.hasteT || 0, 4); });

@@ -51,6 +51,7 @@ export class Renderer {
   }
 
   draw(f, dt) {
+    this.fz = f.zones;
     const g = this.g, fx = this.fx, L = this.L;
     this.t += dt;
     const t = this.t, me = f.me || f.players[0];
@@ -280,6 +281,8 @@ export class Renderer {
   // ───────── 敵人 ─────────
   enemy(g, e, t) {
     const def = ENEMY_LIST[e.d], el = e.fl & 1, spawning = e.fl & 64;
+    if (def.id === 'r9echo' || def.id === 'r9echo2') return this.echoDraw(g, e, def, t);
+    if (def.id === 'r9whale' && e.st === 5) return this.finDraw(g, e, def, t);
     const sp = enemySprite(e.d, Math.floor(t * (def.boss ? 4 : 7) + e.id) & 3, !!(e.fl & 2)), sc = (el ? 1.45 : 1) * (e.sx & 128 ? 1.45 : 1);      // sx 128：雪球機器人滾大了
     if (def.aura) this.bossAura(g, e, def, t, 0);
     g.fillStyle = 'rgba(0,0,0,.35)'; g.beginPath(); g.ellipse(e.x, e.y, def.r * sc * 1.05, def.r * sc * 0.4, 0, 0, TAU); g.fill();
@@ -302,6 +305,34 @@ export class Renderer {
       g.restore();
     }
     if (def.aura) this.bossAura(g, e, def, t, 1);
+  }
+  // 區域九・回聲：畫成目標玩家的角色（依 bx9_echo 標記的 aux 找出是哪一位），整個人染成冷色的倒影、加上掃描線
+  echoDraw(g, e, def, t) {
+    let slot = 0, best = 1e12;
+    for (const z of this.fz || []) if (ZONE_KINDS[z.k] === 'bx9_echo') { const d = (z.x - e.x) ** 2 + (z.y - e.y) ** 2; if (d < best) { best = d; slot = (z.aux | 0) - 1; } }
+    let info = null; for (const v of this.roster.values()) if (v.slot === slot) info = v;
+    const cid = info ? info.charId : 'tingge', s = def.boss ? 1.9 : 1.5, h = charHeight(cid) * s;
+    if (def.aura) this.bossAura(g, e, def, t, 0);
+    g.fillStyle = 'rgba(0,0,0,.35)'; g.beginPath(); g.ellipse(e.x, e.y, 22 * s, 8 * s, 0, 0, TAU); g.fill();
+    g.save(); g.translate(e.x + (e.fl & 4 ? 0 : Math.sin(t * 23 + e.id) * (Math.sin(t * 1.7) > 0.93 ? 3 : 0)), e.y); g.scale(s, s);
+    g.globalAlpha = e.fl & 64 ? 0.4 : 0.92;
+    g.filter = e.fl & 2 ? 'brightness(2.2)' : 'grayscale(0.75) sepia(0.35) hue-rotate(150deg) saturate(2.4) brightness(0.8)';
+    drawChar(g, cid, { t: t + e.id * 0.7, moving: true, atk: e.st === 2 ? 0.5 : 0, aim: 0, down: false, flip: !!(e.fl & 32), skin: 0, set: '' });
+    g.filter = 'none'; g.restore(); g.globalAlpha = 1;
+    g.save(); g.globalCompositeOperation = 'lighter';
+    for (let i = 0; i < 4; i++) { const y = e.y - ((t * 60 + i * h / 4) % h); g.fillStyle = 'rgba(120,230,255,.22)'; g.fillRect(e.x - 16 * s, y, 32 * s, 2); }
+    g.restore();
+    if (def.aura) this.bossAura(g, e, def, t, 1);
+  }
+  // 區域九・記憶之鯨潛水中：只露出背鰭和一圈水花
+  finDraw(g, e, def, t) {
+    const im = FXS.pfx_fin, w = 130;
+    g.save(); g.globalCompositeOperation = 'lighter';
+    for (let i = 0; i < 3; i++) { const k = ((t * 1.2 + i / 3) % 1); g.strokeStyle = `rgba(61,242,210,${0.5 * (1 - k)})`; g.lineWidth = 3; g.beginPath(); g.ellipse(e.x, e.y, 40 + k * 90, (40 + k * 90) * 0.4, 0, 0, TAU); g.stroke(); }
+    g.restore();
+    g.fillStyle = 'rgba(5,20,40,.45)'; g.beginPath(); g.ellipse(e.x, e.y, 90, 34, 0, 0, TAU); g.fill();
+    if (im) { const hh = w * im.height / im.width; g.save(); g.translate(e.x, e.y + 8); if (e.fl & 32) g.scale(-1, 1); g.drawImage(im, -w / 2, -hh, w, hh); g.restore(); }
+    else { g.fillStyle = '#1b3a66'; g.strokeStyle = '#0a1426'; g.lineWidth = 3; g.beginPath(); g.moveTo(e.x - 40, e.y); g.quadraticCurveTo(e.x - 10, e.y - 90, e.x + 30, e.y - 80); g.quadraticCurveTo(e.x + 10, e.y - 40, e.x + 40, e.y); g.closePath(); g.fill(); g.stroke(); }
   }
   // 首領氣場：腳下發光的法陣與旋轉刻度（底層）；往上飄的光粒、蓄力時的光暈、半血後身上竄的電光（上層）
   bossAura(g, e, def, t, top) {

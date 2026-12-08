@@ -441,6 +441,7 @@ body.touch .skbtn .nm { bottom: -17px; padding: 0; }
 .drops { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin: 8px 0; }
 .drops div { border: 1px solid var(--c); color: var(--c); border-radius: 3px; padding: 6px 12px; font-size: 13px; font-weight: 700; background: color-mix(in srgb, var(--c) 14%, transparent); }
 .elchip { position: absolute; top: 92px; left: 50%; transform: translateX(-50%); font-size: 12px; padding: 3px 10px; border: 1px solid var(--c); color: var(--c); border-radius: 12px; background: rgba(8, 10, 16, .7); white-space: nowrap; pointer-events: none; }
+.elchip.elrot { top: auto; bottom: 118px; }
 @media (max-width: 760px) { .gearpage { grid-template-columns: 1fr; overflow-y: auto; } .ghead, .grow { grid-template-columns: 62px repeat(4, 1fr); gap: 5px; } .gel span { display: none; } }
 
 .gic { position: relative; width: 46px; height: 46px; flex: none; display: grid; place-items: center; }

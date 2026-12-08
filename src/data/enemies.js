@@ -314,3 +314,27 @@ E('r8pylon', { name: '輸電者', hp: 50000, speed: 62, dmg: 62, r: 54, xp: 3000
 E('r8core', { name: '千核', hp: 40000, speed: 70, dmg: 62, r: 50, xp: 3100, ai: 'boss_r8core', kbRes: 1, boss: true, aura: '#b48cff', fxc: 5 });
 E('r8clone', { name: '千核', hp: 900, speed: 70, dmg: 30, r: 50, xp: 0, ai: 'r8clone', kbRes: 1, aura: '#b48cff', fxc: 5 });                                // 千核的行程分身：跟本體長得一樣；打錯了會分裂出更多
 E('r8hub', { name: '調度中樞', hp: 60000, speed: 0, dmg: 66, r: 64, xp: 3400, ai: 'boss_r8hub', kbRes: 1, boss: true, aura: '#8fd8ff', fxc: 5 });
+
+// ── 區域九：數據之海（Lv 81～90，混合屬性：每波大怪潮輪替一種屬性）──
+E('r9fish', { name: '位元魚群', hp: 24, speed: 128, dmg: 5, r: 10, xp: 1, ai: 'r9fish' });                                            // 一大群同時轉向、一起衝
+E('r9jelly', { name: '封包水母', hp: 78, speed: 50, dmg: 8, r: 15, xp: 2, ai: 'r9jelly', fly: true });                              // 飄過來，在身邊放電並緩速
+E('r9popup', { name: '彈出視窗蟹', hp: 175, speed: 36, dmg: 9, r: 20, xp: 3, ai: 'r9popup', kbRes: 1 });                            // 突然在你前方彈出來擋路，要打碎才過得去
+E('r9cursor', { name: '游標鳥', hp: 56, speed: 104, dmg: 8, r: 12, xp: 2, ai: 'r9cursor', fly: true });                             // 鎖定你，點下去的位置會爆炸
+E('r9ghost', { name: '404 幽靈', hp: 68, speed: 64, dmg: 8, r: 14, xp: 2, ai: 'r9ghost', ghost: true });                            // 消失之後從別處出現
+// 資料殘影：前面區域的怪，用像素化的特效重畫（def.img 沿用舊圖）；那一波的屬性決定出現哪一種
+E('r9g_ice', { name: '殘影・冷凍無人機', img: 'r2drone', glitch: true, hp: 34, speed: 112, dmg: 5, r: 12, xp: 1, ai: 'swarm', fly: true });
+E('r9g_fire', { name: '殘影・火星蟲', img: 'r3spark', glitch: true, hp: 26, speed: 148, dmg: 5, r: 10, xp: 1, ai: 'swarm', fly: true });
+E('r9g_poison', { name: '殘影・毒泡蛙', img: 'r4frog', glitch: true, hp: 62, speed: 74, dmg: 7, r: 14, xp: 2, ai: 'r4hop' });
+E('r9g_gold', { name: '殘影・金幣蟲', img: 'r5coin', glitch: true, hp: 32, speed: 138, dmg: 5, r: 10, xp: 1, ai: 'swarm' });
+E('r9g_wind', { name: '殘影・雜訊鳥群', img: 'r6bird', glitch: true, hp: 34, speed: 130, dmg: 5, r: 10, xp: 1, ai: 'r6bird', fly: true });
+E('r9g_earth', { name: '殘影・鼴鼠群', img: 'r7mole', glitch: true, hp: 42, speed: 122, dmg: 6, r: 11, xp: 1, ai: 'r7mole' });
+E('r9g_thunder', { name: '殘影・靜電毛球', img: 'r8fuzz', glitch: true, hp: 64, speed: 80, dmg: 6, r: 13, xp: 2, ai: 'r8fuzz' });
+// 精英
+E('r9wall', { name: '防火牆衛士', hp: 620, speed: 42, dmg: 20, r: 24, xp: 30, ai: 'r9wall', kbRes: 1, armor: 0.1 });               // 屬性盾：只怕剋它的屬性（盾每隔一陣子換一種，換盾的空檔沒有防護）
+E('r9gc', { name: '垃圾回收器', hp: 600, speed: 46, dmg: 19, r: 23, xp: 28, ai: 'r9gc', kbRes: 1 });                               // 吞掉附近的小怪，越吃越大、回血
+E('r9backup', { name: '備份祭司', hp: 680, speed: 52, dmg: 17, r: 20, xp: 28, ai: 'r9backup', kbRes: 0.7 });                       // 把附近剛死掉的怪還原回來
+// 首領
+E('r9whale', { name: '記憶之鯨', hp: 54000, speed: 74, dmg: 66, r: 58, xp: 3600, ai: 'boss_r9whale', kbRes: 1, boss: true, aura: '#3df2d2', fxc: 5 });
+E('r9echo', { name: '回聲', hp: 46000, speed: 118, dmg: 64, r: 34, xp: 3700, ai: 'boss_r9echo', kbRes: 1, boss: true, aura: '#cfe8ff', fxc: 5 });
+E('r9echo2', { name: '回聲', img: 'r9echo', hp: 2000, speed: 118, dmg: 40, r: 30, xp: 0, ai: 'r9echo2', kbRes: 1, aura: '#cfe8ff', fxc: 5 });      // 多人時：其他隊友各自的回聲
+E('r9source', { name: '原始碼', hp: 42000, speed: 48, dmg: 68, r: 60, xp: 4000, ai: 'boss_r9source', kbRes: 1, boss: true, aura: '#e8fff8', fxc: 5 });

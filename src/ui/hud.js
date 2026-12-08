@@ -16,7 +16,7 @@ import { save } from '../core/save.js';
 import { sfx } from '../core/audio.js';
 import { icon, optIcon, U } from './icons.js';
 import { dropsHtml } from './gearui.js';
-import { EL, FOE, SLOTS, BEATS, gearSummary, advMul, gearName } from '../data/gear.js';
+import { EL, EL_IDS, FOE, SLOTS, BEATS, gearSummary, advMul, gearName } from '../data/gear.js';
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const ICON = (id) => U('skills/' + id);
@@ -53,8 +53,10 @@ export class Hud {
       </div>`;
     { const cos = save.skinFor(def.id), slot = this.el.querySelector('#hp-port'), put = () => { const c = portrait(def.id, 62, cos); c.id = 'hp-port'; (this.el.querySelector('#hp-port') || slot).replaceWith(c); }; put(); if (cos) loadSet(def.id, cos).then(() => { if (this.rt === rt) put(); }); }      // 頭像顯示目前穿的造型
     // 章節屬性提示：這一關怪物的屬性、對我的影響、我的克制狀況
-    this.stageEl = msg.el || null;
-    if (this.stageEl) {
+    this.stageEl = msg.el || null; this.erKey = ''; this.erChip = null; this.myGs = save.gearSum(def.id);
+    if (this.stageEl === 'mix') {      // 區域九：屬性輪替。角落顯示這一波的屬性、下一波的屬性與倒數（內容在 update 依 L.er 更新）
+      const chip = document.createElement('div'); chip.className = 'elchip elrot'; this.el.appendChild(chip); this.erChip = chip;
+    } else if (this.stageEl) {
       const e = EL[this.stageEl], gs = save.gearSum(def.id), m = advMul(gs, this.stageEl), d = Math.round((m - 1) * 100);
       const chip = document.createElement('div'); chip.className = 'elchip'; chip.style.setProperty('--c', e.color);
       chip.innerHTML = `${e.name}屬性關卡：怪物${FOE[this.stageEl].text}${d ? `　｜　你的傷害 <b>${d > 0 ? '+' : ''}${d}%</b>` : ''}`;
@@ -120,6 +122,15 @@ export class Hud {
     const s = Math.floor(f.time); r.time.textContent = Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
     r.kills.textContent = h.ki; r.coins.textContent = h.co;
     for (const p of f.players) { if (p.id === this.myId) continue; const el = document.getElementById('mate' + p.id); if (!el) continue; el.classList.toggle('down', !!(p.fl & 1)); el.style.opacity = p.fl & 32 ? 0.3 : 1; el.querySelector('i').style.width = Math.max(0, p.hp / p.maxHp * 100) + '%'; }
+    if (this.erChip && h.L.er) {
+      const [ci, ni, left] = h.L.er, k = ci + ',' + ni + ',' + left;
+      if (k !== this.erKey) {
+        this.erKey = k;
+        const cur = EL[EL_IDS[ci]], nx = EL[EL_IDS[ni]], d = Math.round((advMul(this.myGs, cur.id) - 1) * 100);
+        this.erChip.style.setProperty('--c', cur.color);
+        this.erChip.innerHTML = `<b style="color:${cur.color}">${cur.name}</b>屬性浪潮：怪物${FOE[cur.id].text}${d ? `（你的傷害 <b>${d > 0 ? '+' : ''}${d}%</b>）` : ''}　｜　下一波 <b style="color:${nx.color}">${nx.name}</b>${left < 1000 ? ` ${left} 秒` : ``}`;
+      }
+    }
     // 目標
     const key = JSON.stringify(h.L.o) + (h.L.b ? h.L.b[1] : '');
     if (key !== this.objKey) {

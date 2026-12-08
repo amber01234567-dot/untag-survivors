@@ -14,7 +14,7 @@ export const ESLOTS = [
 ];
 export const ESLOT = Object.fromEntries(ESLOTS.map((s) => [s.id, s]));
 export const ESLOT_IDS = ESLOTS.map((s) => s.id);
-export const ILV_MAX = 80, ENH_MAX = 10, BAG_MAX = 300;
+export const ILV_MAX = 90, ENH_MAX = 10, BAG_MAX = 300;
 
 export const RARITY = [
   { name: '普通', color: '#c9ced8', aff: 0, mul: 1 },
@@ -190,6 +190,12 @@ export const SETS = [
     s2: { st: { cd: 0.05, crit: 0.04 } }, s4: { fx: [{ on: 'crit', k: 'chain', chance: 0.15, cd: 0.5, n: 4, mul: 0.6 }, { on: 'tick', k: 'shield', cd: 8, pct: 0.06 }] }, names: ['降噪耳機', '機房連帽外套', '多口袋工作褲', '防靜電拖鞋', '機房門禁卡'] },
   { id: 'r8core', region: 8, map: 'reactor', name: '斷電者', two: '最大生命 +6%，護甲 +1', four: '受傷時 15% 機率放出電磁脈衝，暈眩周圍的敵人 0.5 秒；擊殺時 8% 機率大招充能 +3%；對首領與精英傷害 +6%',
     s2: { st: { hp: 0.06, armor: 1 } }, s4: { f: { bossDmg: 0.06 }, fx: [{ on: 'hurt', k: 'nova', chance: 0.15, cd: 1.5, r: 150, mul: 1.6, stun: 0.5 }, { on: 'kill', k: 'ult', chance: 0.08, cd: 0.5, amt: 0.03 }] }, names: ['斷電者護目鏡', '絕緣防護甲', '高壓護腿', '接地長靴', '燒斷的保險絲'] },
+  { id: 'r9diver', region: 9, map: 'shallows', name: '潛水員', two: '移動速度 +5%，最大生命 +5%', four: '每 7 秒吐出一圈資料氣泡，震開並傷害周圍的敵人；受到的傷害 -4%',
+    s2: { st: { speed: 0.05, hp: 0.05 } }, s4: { f: { dr: 0.04 }, fx: [{ on: 'tick', k: 'nova', cd: 7, r: 170, mul: 1.6, kb: 300 }] }, names: ['像素潛水頭盔', '資料潛水衣', '防水潛水褲', '位元蛙鞋', '氧氣瓶吊飾'] },
+  { id: 'r9arch', region: 9, map: 'echosea', name: '資料考古學家', two: '掉寶率 +8%，暴擊率 +4%', four: '暴擊時 15% 機率挖出舊資料，在敵人之間彈跳 4 次；擊殺時 8% 機率大招充能 +3%',
+    s2: { st: { crit: 0.04 }, b: { drop: 0.08 } }, s4: { fx: [{ on: 'crit', k: 'chain', chance: 0.15, cd: 0.5, n: 4, mul: 0.6 }, { on: 'kill', k: 'ult', chance: 0.08, cd: 0.5, amt: 0.03 }] }, names: ['考古探照頭燈', '多口袋考古背心', '耐磨田野褲', '沙地考古靴', '修復用小刷子'] },
+  { id: 'r9echo', region: 9, map: 'trench', name: '回聲', two: '傷害 +5%，技能冷卻 -5%', four: '受傷時 15% 機率放出回聲，暈眩周圍的敵人 0.5 秒；每 8 秒獲得 6% 生命的護盾；對首領與精英傷害 +6%',
+    s2: { st: { dmg: 0.05, cd: 0.05 } }, s4: { f: { bossDmg: 0.06 }, fx: [{ on: 'hurt', k: 'nova', chance: 0.15, cd: 1.5, r: 150, mul: 1.6, stun: 0.5 }, { on: 'tick', k: 'shield', cd: 8, pct: 0.06 }] }, names: ['鏡面頭冠', '回聲長袍', '殘影護腿', '倒影長靴', '鏡片吊墜'] },
   { id: 'r3belt', region: 3, map: 'belt', name: '產線工人', two: '傷害 +5%，移動速度 +4%', four: '擊殺時 12% 機率引爆燃料，炸傷並燒傷周圍的敵人',
     s2: { st: { dmg: 0.05, speed: 0.04 } }, s4: { fx: [{ on: 'kill', k: 'nova', chance: 0.12, cd: 0.4, r: 110, mul: 1.5, burn: 1 }] }, names: ['產線安全帽', '燃料工連身服', '防火工作褲', '鋼頭工作靴', '產線識別證'] },
   { id: 'r3forge', region: 3, map: 'forge', name: '鍛造師', two: '護甲 +1，暴擊傷害 +10%', four: '暴擊時 20% 機率敲出火焰震波，燒傷並暈眩周圍的敵人 0.4 秒',
@@ -298,6 +304,13 @@ const R_LOOSE = {
     shoes: [['絕緣膠靴', 'eres'], ['磁浮鞋', 'speed'], ['靜電滑板鞋', 'haste'], ['電弧踏靴', 'dmg']],
     acc: [['電池吊墜', 'dmg'], ['隨身碟', 'drop'], ['小型線圈', 'critDmg'], ['磁鐵鑰匙圈', 'magnet']],
   },
+  9: {
+    head: [['像素泳帽', 'hp'], ['游標護目鏡', 'crit'], ['資料耳機', 'xp'], ['珊瑚頭飾', 'eres']],
+    top: [['防水連帽衣', 'dodge'], ['鯨骨胸甲', 'armor'], ['氣泡背心', 'speed'], ['亂碼毛衣', 'cd']],
+    pants: [['衝浪短褲', 'speed'], ['潛水綁腿', 'hp'], ['海溝工作褲', 'dr'], ['回收站長褲', 'luk']],
+    shoes: [['蛙鞋', 'haste'], ['沙灘涼鞋', 'magnet'], ['深海重靴', 'armor'], ['位元滑鞋', 'dmg']],
+    acc: [['貝殼隨身碟', 'drop'], ['水母吊飾', 'critDmg'], ['游標戒指', 'dmg'], ['舊磁碟片', 'xp']],
+  },
 };
 // 精英專屬（必定稀有以上）與首領專屬（必定史詩以上）：[id, 怪物 id, 部位, 名稱, 固定詞綴, 特效, 說明]
 const R_ELITE = [
@@ -349,6 +362,12 @@ const R_ELITE = [
   ['e_r8laser_acc', 'r8laser', 'acc', '工程師雷射筆', { st: { dmg: 0.05 } }, [{ on: 'crit', k: 'chain', chance: 0.15, cd: 0.5, n: 4, mul: 0.5 }], '傷害 +5%；暴擊時 15% 機率射出雷射，在敵人之間折射 4 次'],
   ['e_r8charger_shoes', 'r8charger', 'shoes', '充電步行鞋', { st: { speed: 0.05 } }, [{ on: 'tick', k: 'shield', cd: 9, pct: 0.05 }], '移動速度 +5%；每 9 秒獲得 5% 生命的護盾'],
   ['e_r8charger_acc', 'r8charger', 'acc', '充電樁鑰匙', { st: { cd: 0.05 } }, [{ on: 'kill', k: 'ult', chance: 0.06, cd: 0.5, amt: 0.03 }], '技能冷卻 -5%；擊殺時 6% 機率大招充能 +3%'],
+  ['e_r9wall_top', 'r9wall', 'top', '防火牆胸甲', { st: { armor: 2 }, el: { eres: 0.08 } }, [], '護甲 +2，屬性抗性 +8%'],
+  ['e_r9wall_head', 'r9wall', 'head', '屬性護盾頭盔', { st: { hp: 0.05 }, f: { dr: 0.04 } }, [{ on: 'tick', k: 'shield', cd: 10, pct: 0.06 }], '最大生命 +5%，受到的傷害 -4%；每 10 秒獲得 6% 生命的護盾'],
+  ['e_r9gc_pants', 'r9gc', 'pants', '回收桶護腿', { st: { hp: 0.06 } }, [{ on: 'kill', k: 'heal', chance: 0.1, cd: 1, pct: 0.02 }], '最大生命 +6%；擊殺時 10% 機率恢復 2% 生命'],
+  ['e_r9gc_acc', 'r9gc', 'acc', '壓縮核心', { st: { dmg: 0.05 } }, [{ on: 'kill', k: 'nova', chance: 0.12, cd: 0.5, r: 120, mul: 1.5 }], '傷害 +5%；擊殺時 12% 機率把殘骸壓縮爆開，傷害周圍的敵人'],
+  ['e_r9backup_shoes', 'r9backup', 'shoes', '還原步伐', { st: { speed: 0.05 } }, [{ on: 'tick', k: 'heal', cd: 9, pct: 0.04, team: 220 }], '移動速度 +5%；每 9 秒替附近隊友恢復 4% 生命'],
+  ['e_r9backup_acc', 'r9backup', 'acc', '備份權杖吊飾', { st: { cd: 0.05 } }, [{ on: 'crit', k: 'chain', chance: 0.15, cd: 0.5, n: 4, mul: 0.5 }], '技能冷卻 -5%；暴擊時 15% 機率複製攻擊，在敵人之間彈跳 4 次'],
 ];
 const R_BOSS = [
   ['b_r1sweeper_top', 'R1-5', 'top', '清道夫吸塵背包', { b: { magnet: 0.4 } }, [{ on: 'tick', k: 'nova', cd: 8, r: 150, mul: 1.3, color: 1 }], '拾取範圍 +40%；每 8 秒噴出一圈垃圾打周圍的敵人'],
@@ -423,6 +442,15 @@ const R_BOSS = [
   ['b_r8hub_acc', 'R8-15', 'acc', '調度中樞的核心', { st: { dmg: 0.12, hp: 0.06 } }, [{ on: 'kill', k: 'ult', chance: 0.08, cd: 0.5, amt: 0.03 }], '傷害 +12%，最大生命 +6%；擊殺時 8% 機率大招充能 +3%'],
   ['b_r8hub_top', 'R8-15', 'top', '中樞電網鎧', { st: { hp: 0.12, armor: 2 }, el: { eres: 0.1 }, f: { dr: 0.04 } }, [], '最大生命 +12%，護甲 +2，屬性抗性 +10%，受到的傷害 -4%'],
   ['b_r8hub_head', 'R8-15', 'head', '總調度員的耳機', { st: { cd: 0.08 }, f: { bossDmg: 0.1 } }, [{ on: 'tick', k: 'nova', cd: 7, r: 200, mul: 1.8, kb: 300 }], '技能冷卻 -8%，對首領與精英傷害 +10%；每 7 秒放出脈衝，震開並傷害周圍的敵人'],
+  ['b_r9whale_acc', 'R9-5', 'acc', '鯨歌貝殼', { st: { dmg: 0.1, hp: 0.05 } }, [{ on: 'tick', k: 'nova', cd: 6, r: 190, mul: 1.8, kb: 320 }], '傷害 +10%，最大生命 +5%；每 6 秒發出鯨歌，震開並傷害周圍的敵人'],
+  ['b_r9whale_top', 'R9-5', 'top', '記憶鯨皮外套', { st: { hp: 0.1, armor: 2 }, el: { eres: 0.08 } }, [], '最大生命 +10%，護甲 +2，屬性抗性 +8%'],
+  ['b_r9whale_shoes', 'R9-5', 'shoes', '浪頭長靴', { st: { speed: 0.08 } }, [{ on: 'hurt', k: 'nova', chance: 0.15, cd: 1.5, r: 170, mul: 1.8, kb: 360 }], '移動速度 +8%；受傷時 15% 機率捲起浪花，震開周圍的敵人'],
+  ['b_r9echo_acc', 'R9-10', 'acc', '回聲的鏡片', { st: { dmg: 0.1, crit: 0.05 } }, [{ on: 'crit', k: 'chain', chance: 0.2, cd: 0.4, n: 5, mul: 0.6 }], '傷害 +10%，暴擊率 +5%；暴擊時 20% 機率打出回聲，在敵人之間跳 5 次'],
+  ['b_r9echo_head', 'R9-10', 'head', '倒影面具', { st: { critDmg: 0.12, cd: 0.06 } }, [], '暴擊傷害 +12%，技能冷卻 -6%'],
+  ['b_r9echo_pants', 'R9-10', 'pants', '鏡面護腿', { st: { hp: 0.08 }, f: { dodge: 0.05 } }, [{ on: 'tick', k: 'shield', cd: 8, pct: 0.07 }], '最大生命 +8%，閃避 +5%；每 8 秒獲得 7% 生命的護盾'],
+  ['b_r9source_acc', 'R9-15', 'acc', '第一行程式碼', { st: { dmg: 0.12, hp: 0.06 } }, [{ on: 'kill', k: 'ult', chance: 0.08, cd: 0.5, amt: 0.03 }], '傷害 +12%，最大生命 +6%；擊殺時 8% 機率大招充能 +3%'],
+  ['b_r9source_top', 'R9-15', 'top', '分類機外殼', { st: { hp: 0.12, armor: 2 }, el: { eres: 0.1 }, f: { dr: 0.04 } }, [], '最大生命 +12%，護甲 +2，屬性抗性 +10%，受到的傷害 -4%'],
+  ['b_r9source_head', 'R9-15', 'head', '失物招領天線', { st: { cd: 0.08 }, f: { bossDmg: 0.1 }, b: { drop: 0.1 } }, [], '技能冷卻 -8%，對首領與精英傷害 +10%，掉寶率 +10%'],
 ];
 export const BASES = [];
 for (const slot of ESLOT_IDS) LOOSE[slot].forEach(([name, fix], i) => BASES.push({ id: `l_${slot}${i}`, kind: 'loose', slot, name, fix }));
