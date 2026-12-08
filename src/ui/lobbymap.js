@@ -21,7 +21,7 @@ export const FAC = [
   { id: 'shop', img: 'store', name: '商店', x: 560, y: 1780, w: 400, cw: 0.9, cd: 130, act: 'shop', icon: '⚗' },
   { id: 'supply', name: '補給站', x: 1220, y: 1780, w: 300, cw: 0.85, cd: 110, icon: '▣' },
   { id: 'guild', name: '公會會館', x: 4080, y: 1290, w: 520, cw: 0.88, cd: 180, icon: '⛨' },
-  { id: 'memorial', name: '紀念碑', x: 4080, y: 1760, w: 200, cw: 0.7, cd: 70, icon: '✦' },
+  { id: 'memorial', name: '紀念碑', x: 4080, y: 1760, w: 200, cw: 0.7, cd: 70, act: 'memorial', icon: '✦' },
   { id: 'post', name: '郵局（信箱）', x: 560, y: 2400, w: 360, cw: 0.9, cd: 110, icon: '✉' },
   { id: 'stage', name: '舞台', x: 1360, y: 2420, w: 420, cw: 0.9, cd: 150, icon: '♪' },
   { id: 'arena', name: '小遊戲競技場', x: 2060, y: 2550, w: 520, cw: 0, cd: 0, icon: '🎮', walk: true, flat: true },

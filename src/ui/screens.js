@@ -8,6 +8,7 @@ import { Plaza, EMOTES as EMO } from './plaza.js';
 import { world } from '../net/world.js';
 import { wbInfo } from '../net/wbnet.js';
 import { rankInfo } from '../net/rank.js';
+import { memInfo } from '../net/memorial.js';
 import { itemName } from '../data/equip.js';
 import '../data/wboss.js';
 import { TRAINING_ID, HORDE_ID } from '../data/chapters.js';
@@ -102,6 +103,7 @@ export class Screens {
     if (name === 'home') startLogoFire(this.el);
     if (!this.wbRe) clearInterval(this.wbT);
     if (name === 'wboss' && !this.wbRe) { wbInfo.load(true).then(() => { if (this.cur === 'wboss') this.refresh(); }); this.wbT = setInterval(() => { if (this.cur !== 'wboss') return clearInterval(this.wbT); const w = wbInfo.st; if (!w || Date.now() - wbInfo.at > 15e3) { if (!this.wbBusy) { this.wbBusy = 1; wbInfo.load().then(() => { if (this.cur === 'wboss' && wbInfo.st && wbInfo.st !== w) this.refresh(); }).finally(() => { this.wbBusy = 0; }); } return; } const was = this.wbOpen, s = this.el.querySelector('.wbstate'); if (was !== (w.open && wbInfo.now() < w.end) || (!w.open && wbInfo.now() >= w.next)) { wbInfo.load(true).then(() => this.cur === 'wboss' && this.refresh()); return; } if (s) s.innerHTML = this.wbState(); }, 1000); }
+    if (name === 'memorial') { const was = memInfo.st; memInfo.load(true).then((st) => { if (this.cur === 'memorial' && st && st !== was) this.refresh(); }); }
     if (name === 'rank') { const was = rankInfo.st; rankInfo.load().then((st) => { if (this.cur === 'rank' && st && st !== was) this.refresh(); }); }      // 只有拿到新資料才重畫（重畫會再進來這裡）
     if (name === 'world' || name === 'region' || name === 'command') { world.onChange = () => { if (['world', 'region', 'command'].includes(this.cur)) this.refresh(); }; world.load(); }
   }
@@ -117,6 +119,7 @@ export class Screens {
     if (a === 'command') { this.back = 'plaza'; this.cmdBack = null; this.show('command'); return; }
     if (a === 'wboss') { this.back = 'plaza'; this.show('wboss'); return; }
     if (a === 'rank') { this.back = 'plaza'; this.show('rank'); return; }
+    if (a === 'memorial') { this.back = 'plaza'; this.memSel = null; this.memRes = null; this.show('memorial'); return; }
   }
   async act(a, v) {
     const app = this.app, ses = app.session;
@@ -133,6 +136,9 @@ export class Screens {
         case 'rsel': this.rsel = v; this.rclear = false; this.refresh(); break;
         case 'rclear': this.rclear = !this.rclear; this.refresh(); break;
         case 'cmd': this.cmdBack = this.cur; this.show('command'); break;
+        case 'memsel': this.memSel = this.memSel === +v ? null : +v; this.refresh(); break;
+        case 'memoffer': { if (this.memBusy) break; const inp = this.el.querySelector('#memmsg'), msg = inp ? inp.value : ''; this.memBusy = true;
+          memInfo.offer(msg).then((r) => { this.memBusy = false; this.memRes = r.ok ? (r.blocked ? 'blocked' : 'ok') : r.error === 'done_today' ? 'done' : 'fail'; if (r.ok) sfx('chest'); if (this.cur === 'memorial') this.refresh(); }); break; }
         case 'rtab': this.rtab = v; this.rpick = null; this.refresh(); break;
         case 'rper': this.rper = v; this.rpick = null; this.refresh(); break;
         case 'rpick': this.rpick = this.rpick === v ? null : v; this.refresh(); break;
@@ -670,6 +676,30 @@ export class Screens {
       <div class="topbar"><button class="btn small ghost" data-a="back">← 返回</button><div class="title">⚑ 戰況指揮所</div><div class="dim" style="font-size:12px">全服一起把世界拿回來。前線：區域${CN[W.front - 1]}・${nextTxt}</div><div class="sp"></div>${IS_TEST ? '<button class="btn small" data-a="wgo">打開世界地圖</button>' : ''}</div>
       <div class="cmhelp">在開放中的區域通關就會替那區加全服進度（首領關加得多、難度越高越多；同一天在同一區打越多，之後加得越少）。進度條滿了，區域首領才能挑戰；第一支打倒它的隊伍刻名紀念碑。前線那一區被攻克後，下一區開放（最快每週一區）。</div>
       <div class="cmlist scroll">${rows}</div></div>`;
+  }
+  // ───────── 紀念碑 ─────────
+  memorial() {
+    const M = memInfo.st, top = '<div class="topbar"><button class="btn small ghost" data-a="back">← 返回</button><div class="title">✦ 紀念碑</div></div>';
+    if (!M) return `<div class="page">${top}<div class="panel" style="margin:20px;padding:20px">${cloud.on ? '正在讀取紀念碑…' : '離線中，連上伺服器才能看紀念碑'}</div></div>`;
+    const byReg = {}; for (const p of M.plaques) byReg[p.region] = p;
+    const bossOf = (id) => { const R = REGIONS.find((r) => r.id === id); const m = R && R.maps[R.maps.length - 1]; const e = m && ENEMIES[m.boss]; return e ? e.name : ''; };
+    const plates = WORLD.map((R) => {
+      const p = byReg[R.id], sel = this.memSel === R.id;
+      return p ? `<div class="mplate on${sel ? ' sel' : ''}" data-a="memsel" data-v="${R.id}" style="--c:${R.col}"><i>${CN[R.id - 1]}</i><b>${esc(R.name)}</b><span>${fmtDate(p.at)}</span>${sel ? `<div class="mteam"><div class="dim">擊破 ${esc(bossOf(R.id))}・首次攻克</div>${p.team.map((n) => `<em>${esc(n)}</em>`).join('')}</div>` : `<div class="mnames">${p.team.map(esc).join('・')}</div>`}</div>`
+        : `<div class="mplate"><i>${CN[R.id - 1]}</i><b>？？？</b><span class="dim">尚未攻克</span></div>`;
+    }).join('');
+    const res = { ok: '獻上了一束花。謝謝你記得大家。', blocked: '花已經獻上了，不過留言含有不適合的字詞，沒有刻上去。', done: '今天已經獻過花了，明天再來吧。', fail: '連線失敗，晚點再試一次。' }[this.memRes] || '';
+    const left = Math.max(0, M.nextDay - Date.now());
+    const offer = M.offered ? `<div class="mdone">✿ 今天已經獻過花了（${fmtLeft(left)}後可以再獻）</div>`
+      : `<div class="moffer"><input id="memmsg" maxlength="20" placeholder="留一句話（可不填，20 字內）"><button class="btn primary" data-a="memoffer">✿ 獻花</button></div>`;
+    const msgs = M.msgs.length ? M.msgs.map((m) => `<div class="mmsg"><b>${esc(m[1])}</b><span>— ${esc(m[0])}・${fmtDate(m[2])}</span></div>`).join('') : '<div class="dim" style="padding:10px">還沒有留言</div>';
+    return `<div class="page memp">${top}
+      <div class="mbox">
+        <div class="mart"><img src="assets/lobby_city/memorial.webp" alt=""><div class="mcount"><b>${M.total.toLocaleString()}</b> 束花<span>今天 ${M.today} 束</span></div></div>
+        <div class="mmid"><div class="msub">每個區域第一支打倒區域首領的隊伍，名字會刻在這裡的銅牌上。點銅牌看完整名單。</div><div class="mplates">${plates}</div></div>
+        <div class="mright"><div class="msub">獻花・每人每天一束，全服的花會堆在大廳的紀念碑旁</div>${offer}${res ? `<div class="mres">${res}</div>` : ''}
+          <div class="msub" style="margin-top:10px">最近的留言</div><div class="mmsgs scroll">${msgs}</div></div>
+      </div></div>`;
   }
   // ───────── 排行榜塔 ─────────
   rank() {

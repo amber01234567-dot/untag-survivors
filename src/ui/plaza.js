@@ -8,6 +8,8 @@ import { CHARS } from '../data/characters.js';
 import { LW as W, LH as H, BOUND, SPAWN, loadLobby, drawGround, sprites, drawSprite, drawFlat, drawShadows, drawLights, drawGrade, drawGlow, drawSigns, drawFountain, drawLeaves, dayPhase, facilityAt, blocked, nearFacility, drawMini } from './lobbymap.js';
 import { Life } from './lobbylife.js';
 import { rankInfo } from '../net/rank.js';
+import { memInfo } from '../net/memorial.js';
+import { memItems } from './memfx.js';
 
 // 表情（鍵盤 1～6）。伺服器只轉發這幾種
 export const EMOTES = ['👋', '❤️', '😂', '🎉', '👍', '😢'];
@@ -18,7 +20,7 @@ const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&l
 export class Plaza {
   constructor(app) { this.app = app; this.on = false; this.peers = new Map(); this.me = null; this.ws = null; this.sent = 0; }
   start(root, look) {
-    this.root = root; this.on = true; this.look = look; this.peers.clear(); this.retry = 0; rankInfo.load();
+    this.root = root; this.on = true; this.look = look; this.peers.clear(); this.retry = 0; rankInfo.load(); memInfo.load();
     this.cv = root.querySelector('#plazacv'); this.g = this.cv.getContext('2d'); this.log = root.querySelector('#plazalog'); this.inp = root.querySelector('#plazain'); this.stat = root.querySelector('#plazastat');
     this.me = { id: cloud.id, name: this.app.saveName(), x: SPAWN.x + (Math.random() - 0.5) * 300, y: SPAWN.y + (Math.random() - 0.5) * 100, dx: 0, dy: 0, face: 1, t: 0, look, say: '', sayT: 0 };
     this.lastSent = { dx: 0, dy: 0, at: 0 }; this.pend = false;
@@ -147,7 +149,7 @@ export class Plaza {
     for (const p of [...this.peers.values(), me]) { g.fillStyle = 'rgba(26,20,48,.28)'; g.beginPath(); g.ellipse(p.x + 10, p.y + 2, 24, 8, -0.2, 0, 6.283); g.fill(); }
     // 自己腳下的青色圈：人多時一眼找到自己
     g.strokeStyle = 'rgba(45,226,230,.85)'; g.lineWidth = 2.5; g.beginPath(); g.ellipse(me.x, me.y + 2, 26, 10, 0, 0, 6.283); g.stroke();
-    const all = [...this.peers.values(), me].map((p) => ({ p, y: p.y })).concat(this.L.filter((s) => !s.flat && s.x > vx0 && s.x < vx1 && s.y + (s.oy || 0) > vy0 && s.y + (s.oy || 0) < vy1), this.life.items(vx0, vx1, vy0, vy1)).sort((a, b) => a.y - b.y);
+    const all = [...this.peers.values(), me].map((p) => ({ p, y: p.y })).concat(this.L.filter((s) => !s.flat && s.x > vx0 && s.x < vx1 && s.y + (s.oy || 0) > vy0 && s.y + (s.oy || 0) < vy1), this.life.items(vx0, vx1, vy0, vy1), memItems(memInfo.st, t).filter((o) => o.y > vy0 && o.y < vy1)).sort((a, b) => a.y - b.y);
     for (const o of all) { if (o.p) this.drawOne(g, o.p, t, o.p === me); else if (o.draw) o.draw(g); else drawSprite(g, o, me); }
     drawFountain(g, t); drawLeaves(g, vx0, vx1, vy0, vy1, this.dt || 0.016); this.life.drawHearts(g);
     drawLights(g, vx0, vx1, vy0 - 300, vy1, t);

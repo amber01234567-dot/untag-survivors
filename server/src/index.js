@@ -13,11 +13,14 @@
 //   /wb GET            （需登入）世界王：開放時段、血量、前五名、我的傷害、待領獎數
 //   /wb/claim POST     （需登入）領世界王獎勵（打倒的王裡有出手、還沒領的）
 //   /wbws              世界王戰場 WebSocket（開放時段才能進）
+//   /memorial GET      紀念碑（不用登入）：攻克銅牌、獻花總數、今天獻花數、最近留言；有登入附上今天獻過沒
+//   /memorial/flower POST（需登入）獻花，每人每天一束 { msg }（20 字內，不雅字詞與廣告會被擋，花照收）
 //   /rank GET          排行榜（不用登入；有登入附上自己的名次）：世界王傷害、攻克名人堂、主線進度、角色等級、擊殺（週＋總）、上週前三稱號
 // 帳號與存檔放在單一 Durable Object（SQLite）。幾百人以內夠用；之後要拆分只改這個檔。
 import { DurableObject } from 'cloudflare:workers';
 import { World } from './world.js';
 import { Rank } from './rank.js';
+import { Memorial } from './memorial.js';
 export { Lobby } from './lobby.js';
 export { WBoss } from './wboss.js';
 
@@ -44,6 +47,7 @@ export class Hub extends DurableObject {
     sql.exec(`CREATE TABLE IF NOT EXISTS limits (k TEXT PRIMARY KEY, n INTEGER NOT NULL, reset INTEGER NOT NULL)`);
     this.world = new World(ctx, env);
     this.rank = new Rank(ctx, env);
+    this.memorial = new Memorial(ctx, env);
   }
   one(q, ...a) { const r = this.ctx.storage.sql.exec(q, ...a).toArray(); return r[0] || null; }
   // 簡易頻率限制：同一個 key 在 windowSec 內最多 max 次
@@ -86,8 +90,17 @@ export class Hub extends DurableObject {
       const data = await this.rank.get(now), who = await this.auth(req);
       return json(Object.assign({}, data, { me: who ? Object.assign({ id: who.id }, this.rank.mine(who.id, now)) : null }));
     }
+    if (p === '/memorial' && req.method === 'GET') {      // 紀念碑：不用登入也能看；有登入附上「今天獻過花沒」
+      if (this.limited('mem:' + ip, 120, 3600)) return json({ error: 'rate_limited' }, 429);
+      const who = await this.auth(req);
+      return json(Object.assign({}, this.memorial.get(now), { offered: who ? this.memorial.mine(who.id, now) : false }));
+    }
     const me = await this.auth(req);
     if (!me) return json({ error: 'unauthorized' }, 401);
+    if (p === '/memorial/flower' && req.method === 'POST') {
+      if (this.limited('flower:' + me.id, 5, 3600)) return json({ error: 'rate_limited' }, 429);
+      return json(this.memorial.offer(me, body, now));
+    }
     if (p === '/me' && req.method === 'GET') {
       sql.exec('UPDATE accounts SET seen = ? WHERE id = ?', now, me.id);
       const s = this.one('SELECT rev, updated FROM saves WHERE id = ?', me.id);
@@ -135,7 +148,7 @@ export class Hub extends DurableObject {
 }
 
 // 測試網頁：直接讀 GitHub 上 v3-dev 分支的檔案（公開的 repo）。只有測試環境這樣做；正式版的網頁放在 GitHub Pages。
-const API = /^\/(auth|me|save|whoami|world|rank)(\/|$)/;
+const API = /^\/(auth|me|save|whoami|world|rank|memorial)(\/|$)/;
 const REPO = 'https://raw.githubusercontent.com/amber01234567-dot/untag-survivors/v3-dev';
 const TYPES = { html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8', mjs: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8', json: 'application/json; charset=utf-8', webp: 'image/webp', png: 'image/png', jpg: 'image/jpeg', svg: 'image/svg+xml', mp3: 'audio/mpeg', woff2: 'font/woff2', ico: 'image/x-icon' };
 async function site(req, url) {
