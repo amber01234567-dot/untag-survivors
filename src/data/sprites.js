@@ -7905,5 +7905,245 @@ export const SPRITE_SHEETS = {
    346,
    256
   ]
+ },
+ "yuanma_cowboy": {
+  "px": 250,
+  "walk": [
+   162,
+   256
+  ],
+  "attack": [
+   432,
+   255
+  ],
+  "one": 1
+ },
+ "yuanma_earth": {
+  "px": 250,
+  "walk": [
+   220,
+   256
+  ],
+  "attack": [
+   299,
+   254
+  ],
+  "one": 1
+ },
+ "yuanma_fire": {
+  "px": 250,
+  "walk": [
+   252,
+   258
+  ],
+  "attack": [
+   319,
+   254
+  ],
+  "one": 1
+ },
+ "yuanma_gold": {
+  "px": 250,
+  "walk": [
+   221,
+   257
+  ],
+  "attack": [
+   236,
+   181
+  ],
+  "one": 1
+ },
+ "yuanma_heavy": {
+  "px": 250,
+  "walk": [
+   214,
+   257
+  ],
+  "attack": [
+   305,
+   254
+  ],
+  "one": 1
+ },
+ "yuanma_ice": {
+  "px": 250,
+  "walk": [
+   226,
+   260
+  ],
+  "attack": [
+   288,
+   254
+  ],
+  "one": 1
+ },
+ "yuanma_longcoat": {
+  "px": 250,
+  "walk": [
+   214,
+   257
+  ],
+  "attack": [
+   288,
+   245
+  ],
+  "one": 1
+ },
+ "yuanma_market": {
+  "px": 250,
+  "walk": [
+   199,
+   257
+  ],
+  "attack": [
+   359,
+   254
+  ],
+  "one": 1
+ },
+ "yuanma_pilot": {
+  "px": 250,
+  "walk": [
+   203,
+   259
+  ],
+  "attack": [
+   262,
+   256
+  ],
+  "one": 1
+ },
+ "yuanma_pjdino": {
+  "px": 250,
+  "walk": [
+   196,
+   255
+  ],
+  "attack": [
+   335,
+   254
+  ],
+  "one": 1
+ },
+ "yuanma_pjlazy": {
+  "px": 250,
+  "walk": [
+   223,
+   254
+  ],
+  "attack": [
+   297,
+   254
+  ],
+  "one": 1
+ },
+ "yuanma_pjstar": {
+  "px": 250,
+  "walk": [
+   208,
+   257
+  ],
+  "attack": [
+   314,
+   255
+  ],
+  "one": 1
+ },
+ "yuanma_poison": {
+  "px": 250,
+  "walk": [
+   184,
+   256
+  ],
+  "attack": [
+   316,
+   254
+  ],
+  "one": 1
+ },
+ "yuanma_school": {
+  "px": 250,
+  "walk": [
+   202,
+   257
+  ],
+  "attack": [
+   329,
+   254
+  ],
+  "one": 1
+ },
+ "yuanma_thunder": {
+  "px": 250,
+  "walk": [
+   211,
+   255
+  ],
+  "attack": [
+   245,
+   254
+  ],
+  "one": 1
+ },
+ "yuanma_untaga": {
+  "px": 250,
+  "walk": [
+   191,
+   259
+  ],
+  "attack": [
+   310,
+   254
+  ],
+  "one": 1
+ },
+ "yuanma_untagb": {
+  "px": 250,
+  "walk": [
+   219,
+   257
+  ],
+  "attack": [
+   311,
+   256
+  ],
+  "one": 1
+ },
+ "yuanma_untagc": {
+  "px": 250,
+  "walk": [
+   192,
+   259
+  ],
+  "attack": [
+   293,
+   254
+  ],
+  "one": 1
+ },
+ "yuanma_wind": {
+  "px": 250,
+  "walk": [
+   206,
+   255
+  ],
+  "attack": [
+   345,
+   254
+  ],
+  "one": 1
+ },
+ "yuanma_xmas": {
+  "px": 250,
+  "walk": [
+   194,
+   258
+  ],
+  "attack": [
+   333,
+   254
+  ],
+  "one": 1
  }
 };
