@@ -7643,5 +7643,245 @@ export const SPRITE_SHEETS = {
    340,
    255
   ]
+ },
+ "diaodu_cowboy": {
+  "px": 250,
+  "walk": [
+   221,
+   254
+  ],
+  "attack": [
+   343,
+   254
+  ],
+  "one": 1
+ },
+ "diaodu_earth": {
+  "px": 250,
+  "walk": [
+   243,
+   257
+  ],
+  "attack": [
+   289,
+   254
+  ],
+  "one": 1
+ },
+ "diaodu_fire": {
+  "px": 250,
+  "walk": [
+   203,
+   255
+  ],
+  "attack": [
+   392,
+   255
+  ],
+  "one": 1
+ },
+ "diaodu_gold": {
+  "px": 250,
+  "walk": [
+   225,
+   256
+  ],
+  "attack": [
+   331,
+   254
+  ],
+  "one": 1
+ },
+ "diaodu_heavy": {
+  "px": 250,
+  "walk": [
+   235,
+   255
+  ],
+  "attack": [
+   290,
+   254
+  ],
+  "one": 1
+ },
+ "diaodu_ice": {
+  "px": 250,
+  "walk": [
+   218,
+   255
+  ],
+  "attack": [
+   341,
+   254
+  ],
+  "one": 1
+ },
+ "diaodu_longcoat": {
+  "px": 250,
+  "walk": [
+   207,
+   263
+  ],
+  "attack": [
+   277,
+   255
+  ],
+  "one": 1
+ },
+ "diaodu_market": {
+  "px": 250,
+  "walk": [
+   206,
+   255
+  ],
+  "attack": [
+   278,
+   255
+  ],
+  "one": 1
+ },
+ "diaodu_pilot": {
+  "px": 250,
+  "walk": [
+   261,
+   262
+  ],
+  "attack": [
+   302,
+   256
+  ],
+  "one": 1
+ },
+ "diaodu_pjdino": {
+  "px": 250,
+  "walk": [
+   190,
+   257
+  ],
+  "attack": [
+   334,
+   254
+  ],
+  "one": 1
+ },
+ "diaodu_pjlazy": {
+  "px": 250,
+  "walk": [
+   230,
+   254
+  ],
+  "attack": [
+   293,
+   254
+  ],
+  "one": 1
+ },
+ "diaodu_pjstar": {
+  "px": 250,
+  "walk": [
+   234,
+   254
+  ],
+  "attack": [
+   347,
+   254
+  ],
+  "one": 1
+ },
+ "diaodu_poison": {
+  "px": 250,
+  "walk": [
+   195,
+   256
+  ],
+  "attack": [
+   294,
+   256
+  ],
+  "one": 1
+ },
+ "diaodu_school": {
+  "px": 250,
+  "walk": [
+   197,
+   255
+  ],
+  "attack": [
+   253,
+   254
+  ],
+  "one": 1
+ },
+ "diaodu_thunder": {
+  "px": 250,
+  "walk": [
+   192,
+   255
+  ],
+  "attack": [
+   267,
+   254
+  ],
+  "one": 1
+ },
+ "diaodu_untaga": {
+  "px": 250,
+  "walk": [
+   228,
+   256
+  ],
+  "attack": [
+   297,
+   254
+  ],
+  "one": 1
+ },
+ "diaodu_untagb": {
+  "px": 250,
+  "walk": [
+   212,
+   257
+  ],
+  "attack": [
+   314,
+   254
+  ],
+  "one": 1
+ },
+ "diaodu_untagc": {
+  "px": 250,
+  "walk": [
+   190,
+   257
+  ],
+  "attack": [
+   308,
+   257
+  ],
+  "one": 1
+ },
+ "diaodu_wind": {
+  "px": 250,
+  "walk": [
+   242,
+   258
+  ],
+  "attack": [
+   400,
+   256
+  ],
+  "one": 1
+ },
+ "diaodu_xmas": {
+  "px": 250,
+  "walk": [
+   220,
+   255
+  ],
+  "attack": [
+   297,
+   254
+  ],
+  "one": 1
  }
 };

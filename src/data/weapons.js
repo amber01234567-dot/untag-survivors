@@ -439,6 +439,20 @@ W('signal', {
   ],
 });
 
+// 原始碼：源碼卷軸。射出像素彈，打中套用目前屬性的效果；屬性每 4 秒照冰→火→毒→金→風→土→雷輪替
+W('codescroll', {
+  name: '源碼卷軸', glyph: '碼', beh: 'codescroll',
+  base: { dmg: 17, cd: 0.6, count: 1, spread: 0.3, speed: 620, pierce: 0, life: 0.8, range: 480, projR: 10, rot: 4, elMul: 1, dual: 0 },
+  lv: [
+    ['傷害 +25%', { m: { dmg: 1.25 } }],
+    ['像素彈 +1', { a: { count: 1 } }],
+    ['屬性效果 +30%', { m: { elMul: 1.3 } }],
+    ['貫穿 +1、射程 +15%', { a: { pierce: 1 }, m: { range: 1.15 } }],
+    ['像素彈 +1、冷卻 -12%', { a: { count: 1 }, m: { cd: 0.88 } }],
+    ['傷害 +30%，屬性每 3 秒就換一次', { m: { dmg: 1.3 }, s: { rot: 3 } }],
+  ],
+});
+
 // ───────── 武器進化 ─────────
 // 條件：專屬武器升滿 + 指定被動達 EVO_NEED 級 → 下次升級保證出現金色「進化」卡。
 // EVO(原武器, 新武器 id, 對應被動, def)：新武器以原武器滿級數值為底，再套 mod（m 乘 / a 加 / s 設定）。
@@ -635,6 +649,12 @@ EVO('signal', 'hubtower', 'haste', {
   mod: { m: { dmg: 1.35, range: 1.15 }, a: { jumps: 2 }, s: { bolt: 2, whistle: 3 } },
 });
 
+EVO('codescroll', 'genesis', 'wisdom', {
+  name: '創世卷軸', glyph: '創', fx: 'teal',
+  evoDesc: '卷軸展開成環繞全身的金框全息卷軸：像素彈 +1、貫穿 +1，每一發同時帶目前和上一種屬性',
+  ult: { id: 'ym_genesis', name: '創世', desc: '以自己為中心展開 8 秒的創世領域：七種屬性輪流掃過整個領域，每一擊同時帶七種屬性，畫面內不斷落下程式碼雨。' },
+  mod: { m: { dmg: 1.35, elMul: 1.2 }, a: { count: 1, pierce: 1 }, s: { dual: 1 } },
+});
 // ───── 章節副武器：打倒特定首領後永久解鎖（unlock = 關卡 id，玩家事先不知道是哪一隻）。帶屬性 el：帶著上場時，對被該屬性克制的怪傷害 +1% ─────
 W('sub_icering', {
   name: '冰錐環', glyph: '錐', beh: 'icering', sub: true, el: 'ice', unlock: '8-B',

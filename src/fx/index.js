@@ -18,7 +18,8 @@ import P from './pack_p.js';      // 區域十（系統核心）的招式特效
 import Q from './pack_q.js';      // 劇情加入的角色（氣象官）
 import R from './pack_r.js';      // 劇情加入的角色（根母）
 import S from './pack_s.js';      // 劇情加入的角色（調度中樞）
-export const PACKS = [A, B, C, D, E, F, G, H, I, J, K, L, M, N, O, P, Q, R, S];
+import T from './pack_t.js';      // 劇情加入的角色（原始碼）
+export const PACKS = [A, B, C, D, E, F, G, H, I, J, K, L, M, N, O, P, Q, R, S, T];
 const merge = (key) => Object.assign({}, ...PACKS.map((P) => P[key] || {}));
 export const FX_PSPR = merge('pspr'), FX_PROJ = merge('projDraw'), FX_GROUND = merge('ground'), FX_BEAM = merge('beam'), FX_OVER = merge('over');
 export const FX_SPRITES = PACKS.flatMap((P) => P.sprites || []);

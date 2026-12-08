@@ -17,6 +17,7 @@ import * as GE from './br_tycoon.js';
 import * as GF from './br_weather.js';
 import * as GG from './br_root.js';
 import * as GH from './br_rail.js';
+import * as GI from './br_code.js';
 
 export const BRANCHES = {
   laoliu: [
@@ -157,7 +158,7 @@ const SK = {
     burst: { id: 'fj_bomb', name: '定時炸彈', cd: 8, desc: '在最近的 5 個敵人身上裝炸彈，隨後依序引爆。' },
   },
 };
-for (const g of [GA, GB, GC, GD, GE, GF, GG, GH]) { Object.assign(BRANCHES, g.BR); Object.assign(SK, g.SK); }
+for (const g of [GA, GB, GC, GD, GE, GF, GG, GH, GI]) { Object.assign(BRANCHES, g.BR); Object.assign(SK, g.SK); }
 for (const c in SK) for (const b of BRANCHES[c] || []) if (SK[c][b.id]) b.skill = SK[c][b.id];
 // 配點與選擇 → 實際使用的分支技能（沒解鎖或沒選就回傳 null，用角色原本的技能）
 export function branchSkill(charId, alloc, sel) {

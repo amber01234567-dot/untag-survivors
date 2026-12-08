@@ -90,6 +90,14 @@ C({
 });
 
 C({
+  id: 'yuanma', name: '原始碼', en: 'YUAN MA', role: 'ranged', cls: 'Archivist', species: '老分揀機器人',
+  hp: 115, speed: 145, armor: 1, weapon: 'codescroll', unlock: 0, story: 'R9-15', sheet: true,
+  quote: '每一行，都可以重寫。',
+  desc: '數據之海最深處的老分揀機器人，也是系統最早的一支程式。撕下「原始碼」標籤後加入據點。源碼卷軸射出像素彈，屬性每 4 秒照冰→火→毒→金→風→土→雷輪替，打中就套用該屬性的效果。打倒區域九的首領後加入。',
+  skill: { id: 'ym_recompile', name: '重新編譯', cd: 10, desc: '改寫敵人最多的一塊區域：裡面的敵人受到 3 倍傷害並被套上目前屬性的強力效果，區域留下 3 秒持續套用效果。' },
+  ult: { id: 'ym_firstline', name: '第一行', charge: 200, desc: '想起自己的第一行程式碼：6 秒內每一擊同時帶七種屬性，畫面內不斷落下程式碼雨。' },
+});
+C({
   id: 'enjidou', name: '嗯雞抖', en: 'EN JI DOU', role: 'ranged', cls: 'Berserker', species: '擬人化雞',
   hp: 100, speed: 150, armor: 0, weapon: 'lasercannon', unlock: 0, sheet: true,
   quote: '嗯啊——！就讓你見識，真正的火力美學！',
