@@ -904,3 +904,4 @@ body.touch #chat .cbtn span { display: none; }
 .plazaquick { position: absolute; right: 12px; bottom: 12px; display: flex; flex-direction: column; gap: 6px; }
 .plazaquick .btn { background: rgba(10,14,22,.82); min-width: 92px; text-align: left; }
 @media (max-width: 700px) { .plazaquick { flex-direction: row; flex-wrap: wrap; justify-content: flex-end; width: 40vw; } .plazaquick .btn { min-width: 0; } .plazause { bottom: auto; top: 54px; } }
+.plazatop > span { background: rgba(10,14,22,.72); padding: 3px 10px; border-radius: 12px; color: #d9e0ea !important; }

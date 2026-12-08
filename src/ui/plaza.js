@@ -76,7 +76,7 @@ export class Plaza {
     // 方向量化成 8 向，避免搖桿的微小抖動一直觸發回報
     let qx = 0, qy = 0; if (l > 0.2) { const a = Math.round(Math.atan2(my, mx) / (Math.PI / 4)) * (Math.PI / 4); qx = Math.cos(a); qy = Math.sin(a); }
     { const nx = me.x + qx * SPEED * dt, ny = me.y + qy * SPEED * dt; if (!blocked(nx, me.y)) me.x = nx; if (!blocked(me.x, ny)) me.y = ny; }
-    const f = nearFacility(me.x, me.y); if (f !== this.fac) { this.fac = f; if (this.useBtn) { this.useBtn.hidden = !f; if (f) this.useBtn.textContent = f.name; } }
+    const f = nearFacility(me.x, me.y); if (f !== this.fac) { this.fac = f; if (this.useBtn) { this.useBtn.hidden = !f; if (f) this.useBtn.textContent = f.ready ? f.name : f.name + '（施工中）'; } }
     if (Math.abs(qx) > 0.15) me.face = qx > 0 ? 1 : -1;
     if (Math.abs(qx - me.dx) > 0.01 || Math.abs(qy - me.dy) > 0.01) { me.dx = qx; me.dy = qy; this.sendMove(false); }
     else if (this.pend && now - this.lastSent.at >= SEND_GAP) this.sendMove(false);
@@ -107,7 +107,7 @@ export class Plaza {
     const mw = Math.min(220, cw * 0.28); drawMini(g, cw - mw - 12, 54, mw, me, this.peers.values());
   }
   drawPrompt(g, f, t) {
-    const y = f.y - (f.flat ? 60 : f.w * 0.75) - 30 + Math.sin(t * 3) * 4, txt = (this.touchUI ? '' : '［E］') + f.name;
+    const y = f.y - (f.flat ? 60 : f.w * 0.75) - 30 + Math.sin(t * 3) * 4, txt = f.ready ? (this.touchUI ? '' : '［E］') + f.name : '🚧 ' + f.name + '（施工中）';
     g.font = '800 17px "Noto Sans TC", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
     const w = g.measureText(txt).width + 26;
     g.fillStyle = 'rgba(16,20,30,.88)'; g.beginPath(); g.roundRect(f.x - w / 2, y - 17, w, 34, 17); g.fill();
@@ -115,7 +115,7 @@ export class Plaza {
   }
   use() {
     const f = this.fac; if (!f) return;
-    if (!f.act) { this.app.toast(`${f.name}：即將開放`); return; }
+    if (!f.ready) { this.app.toast(`${f.name}：施工中，功能完成後就會蓋好`); return; }
     this.app.screens.fromPlaza(f.act);
   }
   drawOne(g, p, t, mine) {
