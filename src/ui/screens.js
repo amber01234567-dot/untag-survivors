@@ -13,7 +13,7 @@ import { memInfo } from '../net/memorial.js';
 import { itemName } from '../data/equip.js';
 import '../data/wboss.js';
 import { TRAINING_ID, HORDE_ID } from '../data/chapters.js';
-import { TUT_ID, REGIONS, GOAL_NAME, WORLD, BASE_POS, INTERLUDES, regionNodes } from '../data/regions.js';
+import { TUT_ID, REGIONS, GOAL_NAME, WORLD, BASE_POS, INTERLUDES } from '../data/regions.js';
 import { previewStats } from '../sim/player.js';
 import { WEAPONS, EVO_NEED, SUB_WEAPONS } from '../data/weapons.js';
 import { PASSIVES } from '../data/upgrades.js';
@@ -111,7 +111,6 @@ export class Screens {
     if (name === 'lobby') this.drawTopo();
     if (name === 'home') { startLogoFire(this.el); welcome(this); }
     if (name === 'backup') googleMount(this);
-    if (name === 'region') { const sc = this.el.querySelector('.rv3'), nx = this.el.querySelector('.rpad.sel') || this.el.querySelector('.rpad.next'); if (sc && nx && sc.scrollWidth > sc.clientWidth) sc.scrollLeft = Math.max(0, nx.offsetLeft - sc.clientWidth / 2); }      // 直向手機：選關地圖捲到下一關
     if (!this.wbRe) clearInterval(this.wbT);
     if (name === 'wboss' && !this.wbRe) { wbInfo.load(true).then(() => { if (this.cur === 'wboss') this.refresh(); }); this.wbT = setInterval(() => { if (this.cur !== 'wboss') return clearInterval(this.wbT); const w = wbInfo.st; if (!w || Date.now() - wbInfo.at > 15e3) { if (!this.wbBusy) { this.wbBusy = 1; wbInfo.load().then(() => { if (this.cur === 'wboss' && wbInfo.st && wbInfo.st !== w) this.refresh(); }).finally(() => { this.wbBusy = 0; }); } return; } const was = this.wbOpen, s = this.el.querySelector('.wbstate'); if (was !== (w.open && wbInfo.now() < w.end) || (!w.open && wbInfo.now() >= w.next)) { wbInfo.load(true).then(() => this.cur === 'wboss' && this.refresh()); return; } if (s) s.innerHTML = this.wbState(); }, 1000); }
     if (name === 'supply' && this.supTab === 'don') { const was = world.st; world.load().then((st) => { if (this.cur === 'supply' && st && st !== was) this.refresh(); }); }
@@ -157,6 +156,7 @@ export class Screens {
         case 'ilskip': if (this.il) this.endIl(); break;
         case 'ilplay': this.il = { key: v, i: 0, replay: true }; this.refresh(); break;
         case 'rsel': this.rsel = v; this.rclear = false; this.refresh(); break;
+        case 'rmap': this.rmapI = +v; this.rsel = null; this.refresh(); break;
         case 'rclear': this.rclear = !this.rclear; this.refresh(); break;
         case 'cmd': this.cmdBack = this.cur; this.show('command'); break;
         case 'suptab': case 'supcraft': case 'supcarry': case 'supcrate': case 'supdon': if (supplyAct(this, a, v, app)) { if (a === 'supcarry' && ses.lobby.players.length) ses.updateMe(); this.refresh(); } break;
@@ -661,18 +661,20 @@ export class Screens {
   // ───────── 正式版：區域選關（測試中）─────────
   region() {
     const R = REGIONS.find((x) => x.id === (this.rreg || 1)) || REGIONS[0], cl = save.data.cleared || {}, sel = this.rsel && STAGES[this.rsel], d = this.rdiff || 0;
-    const ICON = { survive: '守', hunt: '討', boss: '王' };
-    // 選關地圖：區域插圖上畫一條路線串起 15 個關卡平台；打過的路段點亮，下一關有箭頭
-    const all = R.maps.flatMap((M, mi) => M.stages.map((S, k) => ({ S, M, mi, k }))), N = regionNodes(R);
-    const nextI = all.findIndex((o) => !cl[o.S.id]), open = (i) => this.rOpen(all[i].S.id);      // 依序解鎖：打過上一關才能打下一關（跨區也一樣：區域二第一關要先打倒審查官）
-    const pts = (from, to) => N.slice(from, to + 1).map(([x, y]) => `${x},${(y * 0.5625).toFixed(2)}`).join(' ');
-    const lit = nextI < 0 ? all.length - 1 : nextI;
-    const path = `<svg class="rpath" viewBox="0 0 100 56.25" preserveAspectRatio="none"><polyline class="rp-dim" points="${pts(0, all.length - 1)}"/>${lit > 0 ? `<polyline class="rp-lit" points="${pts(0, lit)}"/>` : ''}</svg>`;
-    const zones = R.maps.map((M, mi) => { const xs = N.slice(mi * 5, mi * 5 + 5).map((p) => p[0]); return `<div class="rzone" style="left:${(Math.min(...xs) + Math.max(...xs)) / 2}%"><b>${esc(M.name)}</b><span>${M.sub}・Lv ${M.lv[0]}～${M.lv[1]}</span></div>`; }).join('');
-    const nodes = all.map((o, i) => { const st = STAGES[o.S.id], c = cl[o.S.id] || 0, [x, y] = N[i];
-      return `<button class="rpad rp-${o.S.goal}${c ? ' done' : ''}${i === nextI ? ' next' : ''}${open(i) ? '' : ' locked'}${this.rsel === o.S.id ? ' sel' : ''}" style="left:${x}%;top:${y}%" data-a="rsel" data-v="${o.S.id}" title="${esc(o.S.name)}">
-        <i>${!open(i) ? '🔒' : o.S.goal === 'boss' ? '王' : o.k + 1}</i>${c ? `<em>${'★'.repeat(c)}</em>` : ''}<b>${esc(o.S.name)}</b><small>${ICON[o.S.goal]}・${GOAL_NAME[o.S.goal]}</small></button>`; }).join('');
-    const maps = `<div class="rv3"><div class="rv3in" style="background-image:url(assets/ui/${R.art}.webp)">${path}${zones}${nodes}<div class="rlegend"><span style="--c:#3df2d2">生存</span><span style="--c:#ffb52f">精英討伐</span><span style="--c:#ff2d86">首領</span><span style="--c:#7ee08a">已通關</span></div></div></div>`;
+    // 選關：上方三個地點分頁＋該地點插圖橫幅＋五張關卡卡片（依序解鎖：打過上一關才能打下一關，跨區也一樣）
+    const all = R.maps.flatMap((M, mi) => M.stages.map((S, k) => ({ S, M, mi, k })));
+    const nextI = all.findIndex((o) => !cl[o.S.id]), open = (i) => this.rOpen(all[i].S.id);
+    const selO = sel && all.find((o) => o.S.id === sel.id);
+    if (this.rmapReg !== R.id) { this.rmapReg = R.id; this.rmapI = null; }
+    const mi = this.rmapI != null ? this.rmapI : selO ? selO.mi : nextI < 0 ? R.maps.length - 1 : all[nextI].mi, M = R.maps[mi], bx = R.maps.length > 1 ? mi / (R.maps.length - 1) * 100 : 50;
+    const tabs = R.maps.map((m, i) => { const lockAll = !all.some((o, j) => o.mi === i && open(j)), done = m.stages.filter((S) => cl[S.id]).length;
+      return `<button class="stab${i === mi ? ' on' : ''}${lockAll ? ' lock' : ''}" data-a="rmap" data-v="${i}"><b>${lockAll ? '🔒 ' : ''}${esc(m.name)}</b><span>Lv ${m.lv[0]}～${m.lv[1]}・${done}/${m.stages.length}</span></button>`; }).join('');
+    const COL = { survive: '#3df2d2', hunt: '#ffb52f', boss: '#ff2d86', hold: '#8fa8ff', explore: '#b98bff' };
+    const cards = all.map((o, i) => ({ o, i })).filter(({ o }) => o.mi === mi).map(({ o, i }) => { const c = cl[o.S.id] || 0, op = open(i), s = c ? 'done' : i === nextI ? 'next' : op ? '' : 'lock', boss = o.S.goal === 'boss';
+      return `<button class="rcard ${s}${boss ? ' boss' : ''}${this.rsel === o.S.id ? ' sel' : ''}" style="--c:${COL[o.S.goal] || '#3df2d2'}" data-a="rsel" data-v="${o.S.id}">
+        <span class="rcn">${boss ? 'BOSS' : mi * 5 + o.k + 1}</span><span class="rcs">${!op ? '🔒 未解鎖' : i === nextI && !c ? '▶ 下一關' : '★'.repeat(c) + '<i>' + '★'.repeat(Math.max(0, 3 - c)) + '</i>'}</span>
+        <b>${op || c ? esc(o.S.name) : '？？？'}</b><small>${GOAL_NAME[o.S.goal]}・Lv ${STAGES[o.S.id].lv}</small></button>`; }).join('');
+    const maps = `<div class="rv3"><div class="stabs">${tabs}</div><div class="rban" style="background-image:url(assets/ui/${R.art}.webp);--bx:${bx}%"><div class="rbt"><b>${esc(M.name)}</b><span>${esc(M.sub)}</span></div></div><div class="rcards">${cards}</div></div>`;
     let detail = '';
     if (sel) {
       const lines = (this.rclear && sel.clearStory ? sel.clearStory : sel.story) || [];
