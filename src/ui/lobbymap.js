@@ -3,6 +3,7 @@
 // 所有立體物件由程式加上同方向的影子（光從左上來），最後整個畫面套同一層午後暖光，讓素材看起來在同一個場景裡。
 // 之後「大廳隨全服進度長大」會從四面的入口往外接新街區。
 const IMG = {};
+let STATIC = false;      // 畫地面快取時跳過會動的部分（波紋、霧）
 const SRC = 'assets/lobby_city/';
 export const LW = 4800, LH = 2700;
 const WALL = 120;                       // 據點邊界離地圖邊的距離
@@ -287,6 +288,8 @@ function pattern(g, k, size) {
   if (!pat[k]) { pat[k] = g.createPattern(im, 'repeat'); const s = size / im.width; pat[k].setTransform(new DOMMatrix([s, 0, 0, s, 0, 0])); }
   return pat[k];
 }
+// 水面波紋（會動，不進地面快取）
+function canalRipples(g, t) { const c = CANAL; g.save(); g.strokeStyle = 'rgba(255,255,255,.35)'; g.lineWidth = 3; for (let i = 0; i < 6; i++) { const k = (t * 0.2 + i / 6) % 1, x = c.x0 + 120 + i * 160, y = c.y0 + 80 + (i % 3) * 60; g.globalAlpha = 0.5 * (1 - k); g.beginPath(); g.ellipse(x, y, 20 + k * 50, 6 + k * 14, 0, 0, 6.283); g.stroke(); } g.restore(); }
 export function drawGround(g, vx, vy, vw, vh, t) {
   // 據點外：還沒開拓、系統的霧
   g.fillStyle = '#e8ecf1'; g.fillRect(vx - 2, vy - 2, vw + 4, vh + 4);
@@ -303,7 +306,7 @@ export function drawGround(g, vx, vy, vw, vh, t) {
   { const c = CANAL; g.fillStyle = '#8e877b'; g.fillRect(c.x0 - 22, c.y0 - 22, c.x1 - c.x0 + 44, c.y1 - c.y0 + 30); g.fillStyle = '#d9d3c6'; g.fillRect(c.x0 - 22, c.y0 - 22, c.x1 - c.x0 + 44, 12);
     g.fillStyle = pattern(g, 'water', 300) || '#3f8fa0'; g.fillRect(c.x0, c.y0, c.x1 - c.x0, c.y1 - c.y0);
     g.fillStyle = 'rgba(0,0,0,.22)'; g.fillRect(c.x0, c.y0, c.x1 - c.x0, 18);
-    g.save(); g.strokeStyle = 'rgba(255,255,255,.35)'; g.lineWidth = 3; for (let i = 0; i < 6; i++) { const k = (t * 0.2 + i / 6) % 1, x = c.x0 + 120 + i * 160, y = c.y0 + 80 + (i % 3) * 60; g.globalAlpha = 0.5 * (1 - k); g.beginPath(); g.ellipse(x, y, 20 + k * 50, 6 + k * 14, 0, 0, 6.283); g.stroke(); } g.restore(); }
+    if (!STATIC) canalRipples(g, t); }
   // 巷道：緣石＋柏油
   g.lineCap = 'butt'; g.lineJoin = 'round';
   g.strokeStyle = '#e4ddcf'; g.lineWidth = ROAD_W + 22; g.stroke(ROAD);
@@ -330,6 +333,10 @@ export function drawGround(g, vx, vy, vw, vh, t) {
     g.save(); g.globalAlpha = d.a; g.translate(d.x, d.y); g.rotate(d.r); g.drawImage(im, -d.w / 2, -h / 2, d.w, h); g.restore();
   }
   // 據點外的霧：主大廳與開放街區的外圍（落在已開放地面上的雲不畫）
+  if (!STATIC) drawClouds(g, vx, vy, vw, vh, t);
+}
+// 據點外的霧（會飄，不進地面快取）
+function drawClouds(g, vx, vy, vw, vh, t) {
   if (IMG.cloud) {
     const open = [{ x0: WALL - 60, y0: WALL - 60, x1: LW - WALL + 60, y1: LH - WALL + 60 }, ...DIST.filter((d) => d.open).map((d) => d.ground)], inOpen = (x, y) => open.some((G) => x > G.x0 - 20 && x < G.x1 + 20 && y > G.y0 - 20 && y < G.y1 + 20);
     const ring = (seed, n, x0, y0, x1, y1) => {
@@ -346,6 +353,7 @@ export function drawGround(g, vx, vy, vw, vh, t) {
     for (const d of DIST) if (d.open) { const G = d.ground; ring(d.need * 31, 40, G.x0 + 60, G.y0 + 60, G.x1 - 60, G.y1 - 60); }
   }
 }
+function riverRipples(g, G, t) { const y0 = 3660; g.save(); g.strokeStyle = 'rgba(255,255,255,.35)'; g.lineWidth = 3; for (let i = 0; i < 8; i++) { const k = (t * 0.2 + i / 8) % 1, x = G.x0 + 200 + i * 270, y = y0 + 70 + (i % 3) * 45; g.globalAlpha = 0.5 * (1 - k); g.beginPath(); g.ellipse(x, y, 20 + k * 50, 6 + k * 14, 0, 0, 6.283); g.stroke(); } g.restore(); }
 function distGround(g, d, t) {
   const G = d.ground;
   g.fillStyle = pattern(g, 'sidewalk', 300) || '#cfcac0'; g.fillRect(G.x0, G.y0, G.x1 - G.x0, G.y1 - G.y0);
@@ -365,7 +373,7 @@ function distGround(g, d, t) {
     g.strokeStyle = 'rgba(245,235,215,.6)'; g.lineWidth = 9; for (const r of [300, 420]) { g.beginPath(); g.arc(0, 0, r, 0, 6.283); g.stroke(); } g.restore();
     const y0 = 3660; g.fillStyle = '#8e877b'; g.fillRect(G.x0, y0 - 22, G.x1 - G.x0, G.y1 - y0 + 22); g.fillStyle = '#d9d3c6'; g.fillRect(G.x0, y0 - 22, G.x1 - G.x0, 12);
     g.fillStyle = pattern(g, 'water', 300) || '#3f8fa0'; g.fillRect(G.x0, y0, G.x1 - G.x0, G.y1 - y0); g.fillStyle = 'rgba(0,0,0,.22)'; g.fillRect(G.x0, y0, G.x1 - G.x0, 18);
-    g.save(); g.strokeStyle = 'rgba(255,255,255,.35)'; g.lineWidth = 3; for (let i = 0; i < 8; i++) { const k = (t * 0.2 + i / 8) % 1, x = G.x0 + 200 + i * 270, y = y0 + 70 + (i % 3) * 45; g.globalAlpha = 0.5 * (1 - k); g.beginPath(); g.ellipse(x, y, 20 + k * 50, 6 + k * 14, 0, 0, 6.283); g.stroke(); } g.restore();
+    if (!STATIC) riverRipples(g, G, t);
   }
 }
 // 路燈上的旗子：攻克的區域顏色輪流掛（跟人物一起排序）
@@ -551,4 +559,34 @@ export function drawMini(g, x, y, w, me, peers) {
   g.fillStyle = '#ff9f5a'; for (const p of peers) { g.beginPath(); g.arc(p.x, p.y, 45, 0, 6.283); g.fill(); }
   g.fillStyle = '#2de2e6'; g.strokeStyle = '#063'; g.lineWidth = 20; g.beginPath(); g.arc(me.x, me.y, 80, 0, 6.283); g.fill(); g.stroke();
   g.restore();
+}
+
+// 地面快取：地面（人行道、草地、巷道、廣場、運河、貼花）是靜態的，卻是大廳最吃效能的一層（大片花紋填色與粗線條）。
+// 依目前的縮放切成 512 像素的格子，畫一次存起來，之後每格只貼圖；會動的波紋與霧另外每格畫。
+const GT = 512, gCache = new Map();
+let gScale = 0, gKey = '';
+function groundTile(ix, iy, s) {
+  const k = ix + ',' + iy; let c = gCache.get(k);
+  if (c) { gCache.delete(k); gCache.set(k, c); return c; }      // 最近用過的排到最後
+  c = document.createElement('canvas'); c.width = c.height = GT;
+  const g = c.getContext('2d'), T = GT / s, x0 = ix * T, y0 = iy * T;
+  g.setTransform(s, 0, 0, s, -x0 * s, -y0 * s);
+  STATIC = true; try { drawGround(g, x0, y0, T, T, 0); } finally { STATIC = false; }
+  gCache.set(k, c);
+  while (gCache.size > 40) gCache.delete(gCache.keys().next().value);
+  return c;
+}
+// s：每個世界單位對應幾個螢幕像素（縮放×dpr）；畫完後 g 的變換會被改成單位矩陣，呼叫端要自己再設回去
+export function drawGroundCached(g, vx, vy, vw, vh, t, s) {
+  s = Math.round(s * 100) / 100;
+  const key = Object.keys(IMG).length + '|' + GKEY;      // 圖片陸續載入、新街區開放時重畫
+  if (s !== gScale || key !== gKey) { gCache.clear(); gScale = s; gKey = key; }
+  const T = GT / s, ox = Math.round(vx * s), oy = Math.round(vy * s);
+  g.setTransform(1, 0, 0, 1, 0, 0); g.imageSmoothingEnabled = false;
+  for (let iy = Math.floor(vy / T); iy * T < vy + vh; iy++) for (let ix = Math.floor(vx / T); ix * T < vx + vw; ix++) g.drawImage(groundTile(ix, iy, s), ix * GT - ox, iy * GT - oy);
+  g.imageSmoothingEnabled = true;
+  g.setTransform(s, 0, 0, s, -ox, -oy);
+  canalRipples(g, t);
+  for (const d of DIST) if (d.open && d.id !== 'east' && d.id !== 'west') { const G = d.ground; if (G.x1 > vx && G.x0 < vx + vw && G.y1 > vy && G.y0 < vy + vh) riverRipples(g, G, t); }
+  drawClouds(g, vx, vy, vw, vh, t);
 }

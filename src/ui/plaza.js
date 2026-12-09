@@ -1,11 +1,12 @@
 // 據點大廳：城市祕密據點。可以走動、看到其他玩家、聊天、做表情，走到設施前按 E（手機點按鈕）使用設施；
 // 也可以直接點地面走過去、點建築走過去並打開。鴿子、街貓、落葉、晝夜都只在各自畫面上跑，不佔伺服器流量。
 // 省伺服器用量：位置只在改變方向 / 停下時送出，而且最快每 2 秒一次；其他人的位置由各自畫面依方向推算（含碰撞），收到新位置再平滑修正。
+import { perf } from '../core/perf.js';
 import { SERVER } from '../core/config.js';
 import { cloud } from '../net/cloud.js';
 import { drawChar, charHeight, loadSet } from '../render/chibi.js';
 import { CHARS } from '../data/characters.js';
-import { FAC, LW as W, LH as H, BOUND, SPAWN, loadLobby, drawGround, sprites, drawSprite, drawFlat, drawShadows, drawLights, drawGrade, drawGlow, drawSigns, drawFountain, drawLeaves, dayPhase, facilityAt, blocked, nearFacility, drawMini, setGrowth, worldBox, flagItems } from './lobbymap.js';
+import { FAC, LW as W, LH as H, BOUND, SPAWN, loadLobby, drawGroundCached, sprites, drawSprite, drawFlat, drawShadows, drawLights, drawGrade, drawGlow, drawSigns, drawFountain, drawLeaves, dayPhase, facilityAt, blocked, nearFacility, drawMini, setGrowth, worldBox, flagItems } from './lobbymap.js';
 import { Residents } from './residents.js';
 import { save } from '../core/save.js';
 import { MATS } from '../data/supply.js';
@@ -56,7 +57,7 @@ export class Plaza {
     else if (!save.data.open && !(save.data.cleared || {})['R1-1']) this.hint = FAC.find((f) => f.id === 'portal') || null;
     { const ng = newGates(); if (ng.length) setTimeout(() => { if (this.on) { this.app.toast('新功能開放：' + ng.join('、')); this.sys('新功能開放：' + ng.join('、')); } }, 900); }
     this.last = performance.now();
-    const loop = (now) => { if (!this.on) return; const dt = Math.min(0.05, (now - this.last) / 1000); this.last = now; this.update(dt, now); this.draw(now / 1000); this.raf = requestAnimationFrame(loop); };
+    const loop = (now) => { if (!this.on) return; const dt = Math.min(0.05, (now - this.last) / 1000); this.last = now; this.update(dt, now); perf.tick(dt); this.draw(now / 1000); this.raf = requestAnimationFrame(loop); };
     this.raf = requestAnimationFrame(loop);
   }
   stop() {
@@ -225,17 +226,18 @@ export class Plaza {
     this.dt = dt;
   }
   draw(t) {
-    const cv = this.cv, g = this.g, dpr = Math.min(2, window.devicePixelRatio || 1), cw = cv.clientWidth, ch = cv.clientHeight;
+    const cv = this.cv, g = this.g, dpr = perf.dpr(), cw = cv.clientWidth, ch = cv.clientHeight;
     if (cv.width !== Math.round(cw * dpr) || cv.height !== Math.round(ch * dpr)) { cv.width = Math.round(cw * dpr); cv.height = Math.round(ch * dpr); }
     const sc = Math.max(cw / 1280, ch / 720) * (cw < 700 ? 1.25 : 1), vw = cw / sc, vh = ch / sc, me = this.me;
     const B = worldBox(), clamp = (v, a, b) => (a > b ? (a + b) / 2 : Math.max(a, Math.min(b, v)));
     // 鏡頭：平常跟著自己；導覽時平滑移到要介紹的建築
     const fx = this.camT ? this.camT.x : me.x, fy = this.camT ? this.camT.y : me.y - 40;
-    if (!this.camP) this.camP = { x: fx, y: fy }; else if (this.camT || Math.hypot(this.camP.x - fx, this.camP.y - fy) > 4) { const k = Math.min(1, (this.dt || 0.016) * 4); this.camP.x += (fx - this.camP.x) * k; this.camP.y += (fy - this.camP.y) * k; } else { this.camP.x = fx; this.camP.y = fy; }
+    if (this.camT) this.camGlide = true;      // 鏡頭只在導覽移動、導覽結束回到角色時平滑；平常走路直接跟住角色，不會拖在後面
+    if (!this.camP || !this.camGlide) this.camP = { x: fx, y: fy }; else { const k = Math.min(1, (this.dt || 0.016) * 5); this.camP.x += (fx - this.camP.x) * k; this.camP.y += (fy - this.camP.y) * k; if (!this.camT && Math.hypot(this.camP.x - fx, this.camP.y - fy) < 6) this.camGlide = false; }
     const cx = clamp(this.camP.x, B.x0 + vw / 2, B.x1 - vw / 2), cy = clamp(this.camP.y, B.y0 + vh / 2, B.y1 - vh / 2);
     g.setTransform(dpr * sc, 0, 0, dpr * sc, 0, 0); g.fillStyle = '#07090f'; g.fillRect(0, 0, vw, vh);
     g.translate(vw / 2 - cx, vh / 2 - cy); this.view = { sc, cx, cy, vw, vh };
-    drawGround(g, cx - vw / 2, cy - vh / 2, vw, vh, t);
+    drawGroundCached(g, cx - vw / 2, cy - vh / 2, vw, vh, t, dpr * sc); g.setTransform(dpr * sc, 0, 0, dpr * sc, 0, 0); g.translate(vw / 2 - cx, vh / 2 - cy);      // 地面用快取貼圖
     // 點地面的落點標記
     if (this.mark) { const k = this.mark.t / 0.8; g.strokeStyle = `rgba(45,226,230,${1 - k})`; g.lineWidth = 3; g.beginPath(); g.ellipse(this.mark.x, this.mark.y, 10 + k * 18, (10 + k * 18) * 0.45, 0, 0, 6.283); g.stroke(); }
     drawFlat(g, this.L);

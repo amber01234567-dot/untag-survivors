@@ -1,5 +1,6 @@
 // 進入點：把存檔、連線、畫面、輸入串起來。
 import { save, DEV } from './core/save.js';
+import { perf } from './core/perf.js';
 import { SUP } from './data/supply.js';
 import { sfx, setVolume, setMusicVolume, music, unlockAudio } from './core/audio.js';
 import { Session } from './net/session.js';
@@ -133,6 +134,7 @@ function loop(t) {
   const dt = Math.min(0.1, (t - last) / 1000); last = t;
   const rt = app.rt;
   if (!rt || !app.renderer) return;
+  if (perf.tick(dt) && app.renderer) app.renderer.resize();      // 手機跟不上：自動降一階解析度
   const inp = app.input.read();
   rt.setInput(inp.mx, inp.my, inp.k);
   rt.update(dt);

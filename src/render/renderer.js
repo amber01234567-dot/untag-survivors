@@ -1,4 +1,5 @@
 // 主繪製：鏡頭 → 地面層 → 地面效果 → 依 Y 排序的角色與敵人 → 子彈 / 特效 → 遮蔽層 → 光照 → 文字。
+import { perf } from '../core/perf.js';
 import { SKIN_IDS } from '../data/skins.js';
 import { CHARM, CHARM_IDS } from '../data/charms.js';
 import { VENT_PERIOD, VENT_WARN, SPIKE_PERIOD, SPIKE_WARN, SPIKE_UP, SPIKE_SIZE } from '../sim/const.js';
@@ -43,7 +44,7 @@ export class Renderer {
     this.resize();
   }
   resize() {
-    const dpr = Math.min(2, window.devicePixelRatio || 1), w = this.cv.clientWidth || innerWidth, h = this.cv.clientHeight || innerHeight;
+    const dpr = perf.dpr(), w = this.cv.clientWidth || innerWidth, h = this.cv.clientHeight || innerHeight;
     this.cv.width = Math.round(w * dpr); this.cv.height = Math.round(h * dpr);
     let sc = this.cv.height / VIEW_H;
     if (this.cv.width / sc > 1440) sc = this.cv.width / 1440;
